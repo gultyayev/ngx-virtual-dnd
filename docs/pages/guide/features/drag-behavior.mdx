@@ -82,14 +82,15 @@ What starts a drag depends on where the pointer press lands, or on which element
 | `dragThreshold` | `5`     | How far (px) the pointer must move before the drag starts. Stops clicks from turning into drags.                                                         |
 | `dragDelay`     | `0`     | How long (ms) the pointer must be held first. Moving past the threshold before the delay ends cancels the drag attempt, so touch users can still scroll. |
 
-When the delay has passed, the element gets the `vdnd-drag-pending` class. Style it so users can see the item is ready to move:
+When the delay passes, the row gets the `vdnd-drag-pending` class. A shadow or outline can show that the row is ready to move without changing its size or position.
 
 ```css
 .vdnd-drag-pending {
-  transform: scale(1.02);
   box-shadow: 0 4px 12px rgb(0 0 0 / 0.15);
 }
 ```
+
+The library removes the class before measuring the row. A transition that still moves or scales the row can affect the preview size and the source index in a virtual list. Apply those effects to an inner element or the contents of a [custom preview](/guide/features/preview-and-placeholder#custom-preview).
 
 A delay of 150–250 ms works well on touch devices.
 

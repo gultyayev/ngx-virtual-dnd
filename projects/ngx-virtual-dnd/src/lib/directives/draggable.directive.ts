@@ -501,7 +501,18 @@ export class DraggableDirective implements OnChanges, OnInit, OnDestroy {
 
     // Start keyboard drag. The document listener it adds must not receive this event.
     event.stopPropagation();
+    // Picked up during a press that went pending
+    this.#takeOffPendingLook();
     this.#keyboardHandler.activate();
+  }
+
+  /** The host binding updates after pickup. Clear the class before measuring and cloning the row. */
+  #takeOffPendingLook(): void {
+    this.#setPending(false);
+    const { classList } = this.#elementRef.nativeElement;
+    if (classList.contains('vdnd-drag-pending')) {
+      classList.remove('vdnd-drag-pending');
+    }
   }
 
   /** Whether the event goes to this draggable being a text-entry control (see isInTextEntryDraggable) */
@@ -581,8 +592,7 @@ export class DraggableDirective implements OnChanges, OnInit, OnDestroy {
    * Start the drag operation.
    */
   #startDrag(position: CursorPosition): void {
-    // Clear pending state - drag is now active
-    this.#setPending(false);
+    this.#takeOffPendingLook();
 
     const groupName = this.#effectiveGroup();
     if (!groupName) {

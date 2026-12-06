@@ -1143,6 +1143,68 @@ describe('DraggableDirective', () => {
     });
   });
 
+  // With dragDelay, the row has the vdnd-drag-pending class from the end of the delay until the
+  // drag starts. The class goes at the next render, after the drag measured and cloned the row:
+  // the preview would keep the pending look for the whole drag.
+  describe('pending look', () => {
+    let pendingWhenCloned: boolean | undefined;
+    let cloneElement: jest.SpyInstance;
+
+    beforeEach(() => {
+      component.dragDelay.set(100);
+      fixture.detectChanges();
+      pendingWhenCloned = undefined;
+      cloneElement = jest
+        .spyOn(TestBed.inject(ElementCloneService), 'cloneElement')
+        .mockImplementation((element) => {
+          pendingWhenCloned = element.classList.contains('vdnd-drag-pending');
+          return document.createElement('div');
+        });
+      jest.useFakeTimers();
+    });
+
+    afterEach(() => {
+      jest.useRealTimers();
+      cloneElement.mockRestore();
+    });
+
+    /** Press the row and hold it until the delay has passed */
+    function pressPastDelay(): void {
+      draggableNative.dispatchEvent(
+        new MouseEvent('mousedown', {
+          clientX: 100,
+          clientY: 100,
+          button: 0,
+          bubbles: true,
+          cancelable: true,
+        }),
+      );
+      jest.advanceTimersByTime(100);
+      fixture.detectChanges();
+      expect(draggableNative.classList.contains('vdnd-drag-pending')).toBe(true);
+    }
+
+    it('should clone the row without its pending class on pointer pickup', () => {
+      pressPastDelay();
+      document.dispatchEvent(new MouseEvent('mousemove', { clientX: 100, clientY: 120 }));
+
+      expect(dragStateService.isDragging()).toBe(true);
+      expect(pendingWhenCloned).toBe(false);
+    });
+
+    it('should clone the row without its pending look for a keyboard drag picked up during the press', () => {
+      pressPastDelay();
+
+      draggableNative.dispatchEvent(
+        new KeyboardEvent('keydown', { key: ' ', code: 'Space', bubbles: true, cancelable: true }),
+      );
+
+      expect(dragStateService.isDragging()).toBe(true);
+      expect(dragStateService.isKeyboardDrag()).toBe(true);
+      expect(pendingWhenCloned).toBe(false);
+    });
+  });
+
   describe('web component marked no-drag', () => {
     // Events from inside its shadow DOM reach the draggable retargeted to the component element
     let shadowHost: HTMLElement;

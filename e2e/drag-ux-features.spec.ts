@@ -191,3 +191,37 @@ test.describe('Drag UX Features - Preview destination', () => {
     );
   });
 });
+
+test.describe('Drag UX Features - Drag delay', () => {
+  test('pickup leaves an unrelated child transition to the browser', async ({ page }) => {
+    const demoPage = new DemoPage(page);
+    await demoPage.goto({ dragDelay: 200 });
+    const row = demoPage.list1Items.nth(1);
+    await row.scrollIntoViewIfNeeded();
+    const box = (await row.boundingBox())!;
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.mouse.down();
+    await expect(row).toHaveClass(/vdnd-drag-pending/);
+
+    // Hiding the source cancels the transition. Finishing it would signal completion to the app.
+    const child = await row.evaluateHandle((element) => {
+      const indicator = document.createElement('span');
+      indicator.style.cssText = 'position: absolute; width: 1px; transition: width 60s linear';
+      element.appendChild(indicator);
+      indicator.getBoundingClientRect();
+      indicator.style.width = '100px';
+      const [transition] = indicator.getAnimations();
+      return {
+        outcome: transition.finished.then(
+          () => 'finished',
+          () => 'cancelled',
+        ),
+      };
+    });
+
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2 + 20, { steps: 3 });
+    await expect(demoPage.dragPreview).toBeVisible();
+    expect(await child.evaluate(({ outcome }) => outcome)).toBe('cancelled');
+    await page.mouse.up();
+  });
+});
