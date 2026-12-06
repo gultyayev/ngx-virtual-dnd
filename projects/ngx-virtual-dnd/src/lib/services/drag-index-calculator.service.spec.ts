@@ -1442,6 +1442,57 @@ describe('DragIndexCalculatorService', () => {
     });
   });
 
+  describe('a plain list in a row of a vdnd-virtual-content list', () => {
+    /** A page-scroll list of 100 rows of 50px; its rendered row holds a plain list of 3 cards */
+    function createNestedList(): HTMLElement {
+      const content = document.createElement('vdnd-virtual-content');
+      content.setAttribute('data-droppable-id', 'board');
+      content.setAttribute('data-droppable-group', 'test-group');
+      content.setAttribute('data-item-height', '50');
+      content.setAttribute('data-total-items', '100');
+      const row = document.createElement('div');
+      row.setAttribute('data-draggable-id', 'column-0');
+      const column = createDroppable('column-list', 3);
+      row.appendChild(column);
+      content.appendChild(row);
+      return column;
+    }
+
+    it('measures the list itself, not the page-scroll list around it', () => {
+      expect(service.getScrollGeometry(createNestedList())).toEqual(
+        expect.objectContaining({ isVirtual: false }),
+      );
+    });
+
+    it('counts its own rows, not those of the page-scroll list', () => {
+      expect(
+        service.getTotalItemCount({
+          droppableElement: createNestedList(),
+          isSameList: false,
+          draggedItemHeight: 50,
+        }),
+      ).toBe(3);
+    });
+
+    it('still measures a list wrapped in layout markup inside the vdnd-virtual-content as its rows', () => {
+      const content = document.createElement('vdnd-virtual-content');
+      content.setAttribute('data-total-items', '100');
+      const wrapper = document.createElement('div');
+      const list = createDroppable('wrapped-list', 3);
+      wrapper.appendChild(list);
+      content.appendChild(wrapper);
+
+      expect(service.getScrollGeometry(list)).toEqual(expect.objectContaining({ isVirtual: true }));
+      expect(
+        service.getTotalItemCount({
+          droppableElement: list,
+          isSameList: false,
+          draggedItemHeight: 50,
+        }),
+      ).toBe(100);
+    });
+  });
+
   it('reads the scroll offset of a vdndScrollable ancestor outside the shadow root of a vdnd-virtual-content list', () => {
     const scrollable = document.createElement('div');
     scrollable.className = 'vdnd-scrollable';

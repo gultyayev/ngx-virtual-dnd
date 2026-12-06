@@ -2,7 +2,7 @@ import { inject, Injectable } from '@angular/core';
 import { type CursorPosition, END_OF_LIST, type GrabOffset } from '../models/drag-drop.models';
 import { PositionCalculatorService } from './position-calculator.service';
 import type { VirtualScrollStrategy } from '../models/virtual-scroll-strategy';
-import { closestAcrossShadow } from '../utils/composed-dom';
+import { closestAcrossShadow, parentAcrossShadow } from '../utils/composed-dom';
 import {
   listDraggables,
   listItems,
@@ -552,11 +552,23 @@ export class DragIndexCalculatorService {
     return listItems(droppableElement).length;
   }
 
-  /** The `vdnd-virtual-content` the droppable is or is inside (page-level scroll), if any. */
+  /**
+   * The `vdnd-virtual-content` that renders the droppable's rows (page-level scroll): the
+   * droppable itself, or the nearest one around it with no list or row in between. None for a
+   * list nested in a row of a page-scroll list: its rows are its own.
+   */
   #findVirtualContent(droppableElement: HTMLElement): HTMLElement | null {
-    return droppableElement.matches('vdnd-virtual-content')
-      ? droppableElement
-      : closestAcrossShadow<HTMLElement>(droppableElement, 'vdnd-virtual-content');
+    if (droppableElement.matches('vdnd-virtual-content')) {
+      return droppableElement;
+    }
+    const parent = parentAcrossShadow(droppableElement);
+    const owner =
+      parent &&
+      closestAcrossShadow<HTMLElement>(
+        parent,
+        'vdnd-virtual-content, [data-droppable-id], [data-draggable-id]',
+      );
+    return owner?.matches('vdnd-virtual-content') ? owner : null;
   }
 
   #getDraggedItemHeightFallback(height: number, fallback: number): number {
