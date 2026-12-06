@@ -421,6 +421,47 @@ describe('PositionCalculatorService', () => {
       expect(service.findDroppableAtPoint(200, 250, dragged, 'g')).toBe(drop);
     });
 
+    // A pointer held still hit-tests again when the lists may have moved under it
+    it('reports stale rects after a scroll, until the next hit-test', () => {
+      const dragged = document.createElement('div');
+      makeDroppable('list', 'g', { top: 100, left: 100, right: 300, bottom: 400 });
+      expect(service.hasStaleRects()).toBe(false);
+
+      service.beginDragSession('g');
+      expect(service.hasStaleRects()).toBe(false);
+
+      window.dispatchEvent(new Event('scroll'));
+      expect(service.hasStaleRects()).toBe(true);
+
+      service.findDroppableAtPoint(200, 250, dragged, 'g');
+      expect(service.hasStaleRects()).toBe(false);
+    });
+
+    it('reports stale rects when a list of the drag group is added or removed', () => {
+      const dragged = document.createElement('div');
+      makeDroppable('list', 'g', { top: 100, left: 100, right: 300, bottom: 400 });
+      service.beginDragSession('g');
+
+      service.notifyCandidatesChanged('other-group');
+      expect(service.hasStaleRects()).toBe(false);
+
+      service.notifyCandidatesChanged('g');
+      expect(service.hasStaleRects()).toBe(true);
+
+      service.findDroppableAtPoint(200, 250, dragged, 'g');
+      expect(service.hasStaleRects()).toBe(false);
+    });
+
+    it('reports no stale rects once the drag session ends', () => {
+      makeDroppable('list', 'g', { top: 100, left: 100, right: 300, bottom: 400 });
+      service.beginDragSession('g');
+      service.invalidateDroppableRects();
+
+      service.endDragSession();
+
+      expect(service.hasStaleRects()).toBe(false);
+    });
+
     it('follows a droppable that moves without resizing, scrolling or invalidation', () => {
       const dragged = document.createElement('div');
       const drop = makeDroppable('list', 'g', { top: 100, left: 100, right: 300, bottom: 400 });

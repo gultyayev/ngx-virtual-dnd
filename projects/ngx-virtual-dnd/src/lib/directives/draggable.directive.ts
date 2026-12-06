@@ -684,10 +684,17 @@ export class DraggableDirective implements OnChanges, OnInit, OnDestroy {
     });
 
     // Start the scheduler RAF loop (drives pointer-move updates + autoscroll participant).
-    // onTick is called each frame: when cursor is dirty, run full #updateDrag.
+    // onTick runs each frame: #updateDrag when the cursor is dirty or the lists moved under it.
     this.#scheduler.start((cursor, cursorDirty) => {
-      if (cursorDirty && cursor && this.#isOwnPointerDrag()) {
+      if (!this.#isOwnPointerDrag()) {
+        return;
+      }
+      if (cursorDirty && cursor) {
         this.#updateDrag(cursor);
+      } else if (this.#lastRawPosition && this.#positionCalculator.hasStaleRects()) {
+        // The lists moved under a pointer held still (a wheel scroll, a resize, a list added or
+        // removed): hit-test again where it is
+        this.#updateDrag(this.#lastRawPosition);
       }
     });
 
@@ -701,46 +708,18 @@ export class DraggableDirective implements OnChanges, OnInit, OnDestroy {
   }
 
   /**
-   * Recalculate placeholder position (called during auto-scroll).
-   *
-   * Scroll-only fast path: the cursor has not moved — only `scrollTop` changed.
-   * When the active droppable is already known, skip hit-testing entirely and
-   * recalculate only the placeholder index within that droppable. This avoids the
-   * `findDroppableAtPoint` geometry scan + the `invalidateDroppableRects` DOM round-trip
-   * on every autoscroll frame while still recomputing the correct insertion index.
-   *
-   * Falls back to the full `#updateDrag` pipeline when no droppable is active (e.g.
-   * cursor drifted outside all droppables before the scroll tick fired).
+   * Hit-test again after an autoscroll step, in the same frame (no RAF delay: Safari drifts with
+   * one). The scroll moved the lists under the pointer, so the placeholder moves, and scrolling a
+   * container around the list can bring another list under it.
    */
   #recalculatePlaceholder(): void {
-    const cursorPosition = this.#dragState.cursorPosition();
-    if (!cursorPosition || !this.#isOwnPointerDrag()) {
+    const position = this.#lastRawPosition ?? this.#dragState.cursorPosition();
+    if (!position || !this.#isOwnPointerDrag()) {
       return;
     }
-
-    const activeDroppableId = this.#dragState.activeDroppableId();
-    if (activeDroppableId) {
-      const droppableElement = this.#positionCalculator.getDroppableById(activeDroppableId);
-      if (droppableElement) {
-        const draggedItemHeight = this.#dragState.draggedItem()?.height ?? 50;
-        const indexResult = this.#dragIndexCalculator.calculatePlaceholderIndex({
-          droppableElement,
-          position: cursorPosition,
-          previousPosition: cursorPosition,
-          grabOffset: this.#dragState.grabOffset(),
-          draggedItemHeight,
-          sourceDroppableId: this.#dragState.sourceDroppableId(),
-          sourceIndex: this.#dragState.sourceIndex(),
-        });
-        this.#dragState.updateScrollOnlyPlaceholder(indexResult.placeholderId, indexResult.index);
-        return;
-      }
-    }
-
-    // Fallback: full recalculation when no active droppable is known.
-    // Mark rects dirty first since autoscroll moved the container before the scroll event fires.
+    // The container moved before its scroll event marks the rects stale
     this.#positionCalculator.invalidateDroppableRects();
-    this.#updateDrag(cursorPosition);
+    this.#updateDrag(position);
   }
 
   /**

@@ -190,6 +190,51 @@ test.describe('Scroll insets (nested and overlaid)', () => {
     });
   });
 
+  test.describe('a pointer held still while the page moves the lists under it', () => {
+    test('targets the list a scroll brings under it', async ({ page }) => {
+      await open(page);
+      const columnTop = await edge(column, 'top');
+      const box = (await column.boundingBox())!;
+      const x = box.x + box.width / 2;
+      const [row] = await rowsBetween(column, columnTop + 50, columnTop + 150);
+      await startDrag(page, row);
+      // 100px into the column, clear of every autoscroll edge
+      const y = columnTop + 100;
+      await moveTo(page, x, y);
+      await poll(async () => (await debugState(page)).activeDroppable).toBe('column');
+
+      // The page scrolls (a wheel, say) until the inner list's top is 120px above the pointer
+      const innerList = page.getByTestId('nested-inner-list');
+      const scrollBy = Math.round((await edge(innerList, 'top')) + 120 - y);
+      await scroll(pageScroller, scrollBy);
+      await poll(async () => (await debugState(page)).activeDroppable).toBe('inner');
+
+      await page.mouse.up();
+      await expect(preview).toBeHidden();
+    });
+
+    test('targets the list the page autoscroll brings under it', async ({ page }) => {
+      await open(page);
+      // The column can't scroll further down, so the page autoscrolls
+      await scroll(column, await column.evaluate((el) => el.scrollHeight - el.clientHeight));
+      const columnTop = await edge(column, 'top');
+      const box = (await column.boundingBox())!;
+      const x = box.x + box.width / 2;
+      // The first full row from 30px down: clear of the column's top and the page's bottom zones
+      const [row] = await rowsBetween(column, columnTop + 30, columnTop + 180);
+      await startDrag(page, row);
+
+      // Over the column, 25px above the page's bottom edge
+      await moveTo(page, x, (await edge(pageScroller, 'bottom')) - 25);
+      await poll(async () => (await debugState(page)).activeDroppable, {
+        message: 'the inner list, 16px below the column, comes under the pointer',
+      }).toBe('inner');
+
+      await page.mouse.up();
+      await expect(preview).toBeHidden();
+    });
+  });
+
   test.describe('a vdnd-sortable-list scrolling inside a page with a sticky header', () => {
     test('keeps the keyboard placeholder below the page header', async ({ page }) => {
       await open(page);

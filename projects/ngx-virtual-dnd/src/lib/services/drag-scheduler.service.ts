@@ -18,8 +18,9 @@ export type SchedulerTickFn = (cursor: CursorPosition | null, cursorDirty: boole
  *      the Safari synchronous-callback constraint.
  *   2. Main compute phase (COMPUTE+WRITE): onTick is called every frame with the
  *      latest cursor and a `cursorDirty` flag. Callers skip their hit-test when
- *      the flag is false, so autoscroll-only frames (cursor stationary) incur
- *      zero hit-test work.
+ *      the flag is false, unless the lists moved under the cursor held still
+ *      (`PositionCalculatorService.hasStaleRects()`: a scroll, a resize, a list
+ *      added or removed), so frames that change neither incur zero hit-test work.
  *   3. Frame writer phase (WRITE): registered writers apply the state computed this
  *      frame to the DOM. DragPreviewComponent writes the preview transform here, so
  *      the preview moves in the frame that processed the pointer instead of waiting

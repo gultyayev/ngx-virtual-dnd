@@ -174,6 +174,16 @@ export class PositionCalculatorService {
   }
 
   /**
+   * Whether the lists may have moved since the last hit-test: something scrolled or resized, or
+   * a list was added or removed. A pointer held still is then over another part of the lists, or
+   * another list. False without a drag session.
+   */
+  hasStaleRects(): boolean {
+    const session = this.#session;
+    return !!session && (session.dirty || session.candidatesStale);
+  }
+
+  /**
    * Re-read the candidate droppable *list* for the active session from the registry and
    * re-read their rects. Unlike {@link invalidateDroppableRects} (which only refreshes
    * rects), this picks up droppables added or removed since the snapshot was captured at
@@ -253,9 +263,6 @@ export class PositionCalculatorService {
    *
    * When a drag session is active, searches the cached candidate list. Otherwise looks the
    * ID up in the droppable registry. Neither queries the document.
-   *
-   * Intended for the autoscroll scroll-only fast path, where the active droppable is already
-   * known and only the placeholder index needs recalculation.
    */
   getDroppableById(id: string): HTMLElement | null {
     if (this.#session) {

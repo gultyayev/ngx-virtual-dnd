@@ -30,7 +30,7 @@ Example: `[A, B, C, D]`, dragging B (source 1) to the end. Placeholder index 4, 
 | `handlers/drag-source.ts`                     | Picking up: measure the item, its list and source index before it is hidden (`measureDragSource`), clone the preview and build the `DraggedItem` and `dragStart` event (both modalities)          |
 | `handlers/drag-end.ts`                        | Ending: the `dragEnd` event (live or picked-up item, source list, insertion index) and the order dragEnd → drag-state end (synchronous drop) → focus restore, in one zone entry (both modalities) |
 | `PointerDragHandler`                          | Press, threshold, delay, pointer listeners, pending state                                                                                                                                         |
-| `DraggableDirective` (pointer session)        | Grab offset, axis lock, container clamp, hit-testing per frame, scroll-only fast path                                                                                                             |
+| `DraggableDirective` (pointer session)        | Grab offset, axis lock, container clamp, hit-testing per frame and again after a scroll moves the lists                                                                                           |
 | `KeyboardDragHandler` + `KeyboardDragService` | Document key listener, arrow navigation between slots and lists, reveal, focus restore                                                                                                            |
 
 Keep modality-specific behaviour (thresholds, navigation, focus) in its handler; move a decision into the shared functions only when both modalities make it the same way.
