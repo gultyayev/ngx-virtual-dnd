@@ -132,7 +132,7 @@ export class KeyboardDragHandler {
       return false;
     }
 
-    const handled = this.#dispatchKey(event.key);
+    const handled = this.#dispatchKey(event.key, event.repeat);
 
     if (handled) {
       event.preventDefault();
@@ -145,11 +145,15 @@ export class KeyboardDragHandler {
   /**
    * Execute the drag action for a key. Returns true if the key maps to an action.
    */
-  #dispatchKey(key: string): boolean {
+  #dispatchKey(key: string, repeat: boolean): boolean {
     switch (key) {
       case ' ': // Space
       case 'Enter':
-        this.complete();
+        // A held key repeats its keydown: only the first one drops, so holding the Space that
+        // picked the item up doesn't drop it. The repeats are still consumed.
+        if (!repeat) {
+          this.complete();
+        }
         return true;
       case 'Escape':
       case 'Tab':

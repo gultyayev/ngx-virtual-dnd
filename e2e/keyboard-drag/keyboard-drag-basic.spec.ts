@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { DemoPage } from '../fixtures/demo.page';
-import { afterInputHandled } from '../fixtures/drag-sync';
+import { afterInputHandled, waitForFrames } from '../fixtures/drag-sync';
 
 test.describe('Keyboard Drag - Basic Operations', () => {
   let demoPage: DemoPage;
@@ -19,6 +19,32 @@ test.describe('Keyboard Drag - Basic Operations', () => {
     await expect(sourceItem).toHaveAttribute('aria-grabbed', 'true');
     await expect(demoPage.dragPreview).toBeVisible();
     await expect(demoPage.placeholder).toBeVisible();
+  });
+
+  test('holding Space keeps the item picked up until the next press', async ({ page }) => {
+    await demoPage.goto();
+    const itemId = await demoPage.getItemId('list1', 0);
+    const secondId = await demoPage.getItemId('list1', 1);
+    const item = page.locator(`[data-draggable-id="${itemId}"]`);
+    await demoPage.items('list1').nth(0).focus();
+
+    // The first keydown picks the item up; while the key is held, it repeats (repeat: true).
+    // Each repeat gets two frames to render what it changed before the check.
+    await page.keyboard.down('Space');
+    await expect(demoPage.dragPreview).toBeVisible();
+    for (let i = 0; i < 3; i++) {
+      await page.keyboard.down('Space');
+      await waitForFrames(page, 2);
+      await expect(item).toHaveAttribute('aria-grabbed', 'true');
+    }
+    await page.keyboard.up('Space');
+    await expect(demoPage.dragPreview).toBeVisible();
+
+    await demoPage.keyboardMoveDown();
+    await demoPage.keyboardDrop();
+    await expect(demoPage.dragPreview).not.toBeVisible();
+    expect(await demoPage.getItemId('list1', 0)).toBe(secondId);
+    expect(await demoPage.getItemId('list1', 1)).toBe(itemId);
   });
 
   test('Space on another item during a mouse drag does not start a keyboard drag', async ({

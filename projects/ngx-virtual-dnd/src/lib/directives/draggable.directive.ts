@@ -59,6 +59,9 @@ const KEY_NAMES: Record<string, string> = {
   Right: 'arrowright',
 };
 
+/** Whether the event is a keydown that a held key repeats */
+const isRepeat = (event: Event): boolean => event instanceof KeyboardEvent && event.repeat;
+
 /** The keys an item handles */
 const HANDLED_KEYS = new Set([
   'space',
@@ -474,6 +477,15 @@ export class DraggableDirective implements OnChanges, OnInit, OnDestroy {
 
     event.preventDefault();
 
+    // A held key repeats its keydown: only the first one picks the item up or drops it, so
+    // holding Space doesn't drop the item and pick it up again on every repeat. The repeats
+    // stop here, like a first keydown that picks up or drops (a keyboard drag's document
+    // listener only consumes repeats).
+    if (isRepeat(event)) {
+      event.stopPropagation();
+      return;
+    }
+
     // If we're in a keyboard drag, Space drops the item
     if (this.#keyboardHandler.isActive()) {
       event.stopPropagation(); // Prevent document listener from receiving this event
@@ -533,7 +545,10 @@ export class DraggableDirective implements OnChanges, OnInit, OnDestroy {
   protected onEnterKey(event: Event): void {
     if (this.#keyboardHandler.isActive()) {
       event.preventDefault();
-      this.#keyboardHandler.complete();
+      // A held Enter repeats: only its first keydown drops
+      if (!isRepeat(event)) {
+        this.#keyboardHandler.complete();
+      }
     }
   }
 

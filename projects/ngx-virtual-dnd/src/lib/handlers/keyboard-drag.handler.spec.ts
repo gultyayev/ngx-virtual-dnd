@@ -330,6 +330,25 @@ describe('KeyboardDragHandler', () => {
       expect(mockKeyboardDrag.moveDown).toHaveBeenCalled();
     });
 
+    // A held key repeats its keydown: holding the Space that picked the item up must not drop it
+    it.each([' ', 'Enter'])('should consume a repeated %p without dropping', (key) => {
+      const event = new KeyboardEvent('keydown', { key, repeat: true });
+      jest.spyOn(event, 'preventDefault');
+      jest.spyOn(event, 'stopPropagation');
+
+      expect(handler.handleKey(event)).toBe(true);
+      expect(event.preventDefault).toHaveBeenCalled();
+      expect(event.stopPropagation).toHaveBeenCalled();
+      expect(mockKeyboardDrag.endKeyboardDrag).not.toHaveBeenCalled();
+    });
+
+    it('should keep moving on a repeated arrow key', () => {
+      const event = new KeyboardEvent('keydown', { key: 'ArrowDown', repeat: true });
+
+      expect(handler.handleKey(event)).toBe(true);
+      expect(mockKeyboardDrag.moveDown).toHaveBeenCalled();
+    });
+
     it('should handle ArrowLeft key (cross-list)', () => {
       const element = createElement();
       mockPositionCalculator.findAdjacentDroppable.mockReturnValue({ element, id: 'list-2' });

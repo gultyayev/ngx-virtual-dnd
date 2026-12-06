@@ -791,12 +791,13 @@ describe('DraggableDirective', () => {
       });
 
       describe('with Space', () => {
-        const pressSpace = (target: Element): KeyboardEvent => {
+        const pressSpace = (target: Element, repeat = false): KeyboardEvent => {
           const space = new KeyboardEvent('keydown', {
             key: ' ',
             code: 'Space',
             bubbles: true,
             cancelable: true,
+            repeat,
           });
           target.dispatchEvent(space);
           return space;
@@ -810,6 +811,17 @@ describe('DraggableDirective', () => {
 
             expect(space.defaultPrevented).toBe(false);
             expect(TestBed.inject(KeyboardDragService).isActive()).toBe(false);
+            expect(dragStateService.isDragging()).toBe(false);
+          },
+        );
+
+        // A held Space types a run of spaces
+        it.each(['input-item', 'textarea-item', 'editable-item'])(
+          'should let a held Space reach %s',
+          (id) => {
+            const space = pressSpace(item(id), true);
+
+            expect(space.defaultPrevented).toBe(false);
             expect(dragStateService.isDragging()).toBe(false);
           },
         );
@@ -1818,6 +1830,91 @@ describe('DraggableDirective', () => {
   });
 
   describe('keyboard handling', () => {
+    describe('with a held key (auto-repeat)', () => {
+      const keydown = (key: string, repeat: boolean): KeyboardEvent =>
+        new KeyboardEvent('keydown', {
+          key,
+          code: key === ' ' ? 'Space' : key,
+          bubbles: true,
+          cancelable: true,
+          repeat,
+        });
+
+      it('should keep the drag that Space started while Space is held', () => {
+        const keyboardDrag = TestBed.inject(KeyboardDragService);
+        draggableNative.dispatchEvent(keydown(' ', false));
+        expect(keyboardDrag.isActive()).toBe(true);
+
+        // The repeats reach the item until it is hidden, then the page
+        const onItem = keydown(' ', true);
+        draggableNative.dispatchEvent(onItem);
+        document.body.dispatchEvent(keydown(' ', true));
+
+        expect(onItem.defaultPrevented).toBe(true);
+        expect(keyboardDrag.isActive()).toBe(true);
+        expect(component.dragEndEvents).toEqual([]);
+
+        // A new press drops it
+        document.body.dispatchEvent(keydown(' ', false));
+        expect(keyboardDrag.isActive()).toBe(false);
+        expect(component.dragEndEvents.length).toBe(1);
+      });
+
+      it('should not pick the item up with a repeated Space', () => {
+        const keyboardDrag = TestBed.inject(KeyboardDragService);
+        const space = keydown(' ', true);
+        draggableNative.dispatchEvent(space);
+
+        // The held key doesn't scroll the page either
+        expect(space.defaultPrevented).toBe(true);
+        expect(keyboardDrag.isActive()).toBe(false);
+        expect(component.dragStartEvents).toEqual([]);
+      });
+
+      it('should leave a held Space to a control inside the item, or to a disabled item', () => {
+        const input = draggableNative.querySelector('input') as HTMLInputElement;
+        const inInput = keydown(' ', true);
+        input.dispatchEvent(inInput);
+        expect(inInput.defaultPrevented).toBe(false);
+
+        component.disabled.set(true);
+        fixture.detectChanges();
+        const onDisabled = keydown(' ', true);
+        draggableNative.dispatchEvent(onDisabled);
+        expect(onDisabled.defaultPrevented).toBe(false);
+      });
+
+      // As the first keydown of the press (which picked the item up or dropped it) was
+      it('should not let a repeat that it consumed reach the elements around the item', () => {
+        const seen: boolean[] = [];
+        const record = (event: KeyboardEvent): void => {
+          seen.push(event.repeat);
+        };
+        const parent = draggableNative.parentElement as HTMLElement;
+        parent.addEventListener('keydown', record);
+        try {
+          draggableNative.dispatchEvent(keydown(' ', false));
+          draggableNative.dispatchEvent(keydown(' ', true));
+        } finally {
+          parent.removeEventListener('keydown', record);
+        }
+
+        expect(seen).toEqual([]);
+      });
+
+      it('should not drop with a repeated Enter on the item', () => {
+        const keyboardDrag = TestBed.inject(KeyboardDragService);
+        draggableNative.dispatchEvent(keydown(' ', false));
+
+        const enter = keydown('Enter', true);
+        draggableNative.dispatchEvent(enter);
+
+        expect(enter.defaultPrevented).toBe(true);
+        expect(keyboardDrag.isActive()).toBe(true);
+        expect(component.dragEndEvents).toEqual([]);
+      });
+    });
+
     it('should prevent default on space when not disabled', () => {
       const space = new KeyboardEvent('keydown', {
         key: ' ',
