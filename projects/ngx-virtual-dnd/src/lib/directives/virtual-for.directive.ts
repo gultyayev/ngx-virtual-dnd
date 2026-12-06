@@ -259,12 +259,13 @@ export class VirtualForDirective<T> implements OnInit, OnDestroy {
   });
 
   /**
-   * Without a viewport, the gap the placeholder opens among the absolutely positioned rows: the
-   * rows at or after `index` move down by `height` from their strategy offsets, the gap starting at
-   * `offset`. Null with a viewport (the placeholder pushes the rows in the flow) or no placeholder.
+   * The gap the placeholder opens among the rows: the rows at or after `index` move down by
+   * `height` from their strategy offsets, the gap starting at `offset`. Without a viewport
+   * `layoutRows` moves the absolutely positioned rows; with one the placeholder pushes them in the
+   * flow, before them all when its slot is above them. The range math counts it either way. Null
+   * with no placeholder.
    */
   readonly #gap = computed(() => {
-    if (this.#useViewportPositioning) return null;
     const index = this.#placeholderIndex();
     if (index < 0) return null;
     const strategy = this.#strategy();
@@ -274,6 +275,17 @@ export class VirtualForDirective<T> implements OnInit, OnDestroy {
       offset: strategy.getOffsetForIndex(index),
       height: this.#placeholderHeight(strategy, index),
     };
+  });
+
+  /**
+   * Height of all the rows. The placeholder adds to it, unless it fills the slot of the dragged
+   * item, which the strategy excludes (a drag within this list).
+   */
+  readonly #rowsHeight = computed(() => {
+    const strategy = this.#strategy();
+    strategy.version();
+    const gap = this.#excludedDraggedIndex() < 0 ? this.#gap() : null;
+    return strategy.getTotalHeight(this.vdndVirtualForOf().length) + (gap?.height ?? 0);
   });
 
   /**
@@ -295,7 +307,7 @@ export class VirtualForDirective<T> implements OnInit, OnDestroy {
    * end above the scroll position (a filter) leave it past the end until the browser lays the
    * shorter list out and clamps it, and the scroll event of that clamp comes a frame later:
    * rendered for the old position, that frame shows no row. Scrolled into content after the rows
-   * (a footer, a placeholder after the last row), the rows in view are the last ones either way.
+   * (a footer), the rows in view are the last ones either way.
    */
   #rowsScrollTop(): number {
     const scrollTop = this.#scrollContainer.scrollTop();
@@ -304,10 +316,9 @@ export class VirtualForDirective<T> implements OnInit, OnDestroy {
       viewport === null || viewport !== this.#viewport
         ? scrollTop
         : Math.max(0, scrollTop - viewport.rowsOffset());
-    const rowsHeight = this.#strategy().getTotalHeight(this.vdndVirtualForOf().length);
     return Math.min(
       rowsScrollTop,
-      Math.max(0, rowsHeight - this.#scrollContainer.containerHeight()),
+      Math.max(0, this.#rowsHeight() - this.#scrollContainer.containerHeight()),
     );
   }
 
@@ -598,18 +609,7 @@ export class VirtualForDirective<T> implements OnInit, OnDestroy {
     // Must pass injector since we're outside constructor
     effect(
       () => {
-        const total = this.vdndVirtualForOf().length;
-        const strategy = this.#strategy();
-        strategy.version();
-        const placeholderIndex = this.#placeholderIndex();
-
-        // Single spacer with full content height. The placeholder adds to it, unless it fills the
-        // slot of the dragged item, which the strategy excludes (a drag within this list).
-        let height = strategy.getTotalHeight(total);
-        if (placeholderIndex >= 0 && this.#excludedDraggedIndex() < 0) {
-          height += this.#placeholderHeight(strategy, placeholderIndex);
-        }
-        spacer.style.height = `${height}px`;
+        spacer.style.height = `${this.#rowsHeight()}px`;
       },
       { injector: this.#injector },
     );

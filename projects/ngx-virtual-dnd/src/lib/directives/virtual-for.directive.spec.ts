@@ -1979,3 +1979,124 @@ describe('VirtualForDirective (row root in a control flow block)', () => {
     expect(rendered.filter((row) => !observed().has(row))).toEqual([]);
   });
 });
+
+@Component({
+  template: `
+    <vdnd-virtual-viewport [itemHeight]="50">
+      <ng-container
+        *vdndVirtualFor="
+          let item of items;
+          trackBy: trackBy;
+          droppableId: 'list';
+          overscan: overscan()
+        "
+      >
+        <div class="item" [attr.data-id]="item">{{ item }}</div>
+      </ng-container>
+    </vdnd-virtual-viewport>
+  `,
+  imports: [VirtualViewportComponent, VirtualForDirective],
+})
+class SlotAboveRowsHostComponent {
+  readonly items = Array.from({ length: 60 }, (_, i) => `k${i}`);
+  readonly overscan = signal(3);
+  readonly trackBy = (_index: number, item: string): string => item;
+}
+
+// In a vdnd-virtual-viewport the placeholder is laid out in flow among the rows: with its slot
+// above them, it pushes every rendered row down by its height
+describe('VirtualForDirective (placeholder slot above the rows of a vdnd-virtual-viewport)', () => {
+  let fixture: ComponentFixture<SlotAboveRowsHostComponent>;
+  let dragState: DragStateService;
+  let viewport: HTMLElement;
+  const originalResizeObserver = globalThis.ResizeObserver;
+
+  const render = (): void => {
+    fixture.detectChanges();
+    TestBed.inject(ApplicationRef).tick();
+  };
+
+  /** What covers `y` in the viewport's content (jsdom has no layout: lay the rows out in flow) */
+  const whatCovers = (y: number): string => {
+    const wrapper = viewport.querySelector('.vdnd-viewport-content') as HTMLElement;
+    let top = parseFloat(/translateY\((-?[\d.]+)px\)/.exec(wrapper.style.transform)?.[1] ?? '0');
+    for (const child of Array.from(wrapper.children) as HTMLElement[]) {
+      const isPlaceholder = child.classList.contains('vdnd-drag-placeholder');
+      const height = isPlaceholder ? parseFloat(child.style.height) : 50;
+      if (y >= top && y < top + height) {
+        return isPlaceholder ? 'placeholder' : (child.dataset['id'] ?? '');
+      }
+      top += height;
+    }
+    return 'nothing';
+  };
+
+  /** Hold an item of another list, `height` px tall, over this one at index 2 */
+  const holdItemFromAnotherList = (height: number): void => {
+    const element = document.createElement('div');
+    dragState.startDrag(
+      { draggableId: 'other', droppableId: 'other', element, height, width: 100 },
+      { x: 0, y: 0 },
+      { x: 0, y: 0 },
+      null,
+      'list',
+      END_OF_LIST,
+      2,
+      null,
+    );
+    render();
+  };
+
+  const scrollTo = (scrollTop: number): void => {
+    viewport.scrollTop = scrollTop;
+    viewport.dispatchEvent(new Event('scroll'));
+    render();
+  };
+
+  beforeEach(() => {
+    globalThis.ResizeObserver = MockResizeObserver as unknown as typeof ResizeObserver;
+    // A 300px viewport: 6 rows of 50px
+    jest.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(300);
+    TestBed.configureTestingModule({ imports: [SlotAboveRowsHostComponent] });
+    dragState = TestBed.inject(DragStateService);
+    fixture = TestBed.createComponent(SlotAboveRowsHostComponent);
+    render();
+    viewport = fixture.debugElement.query(By.directive(VirtualViewportComponent)).nativeElement;
+  });
+
+  afterEach(() => {
+    dragState.endDrag();
+    fixture.destroy();
+    jest.restoreAllMocks();
+    globalThis.ResizeObserver = originalResizeObserver;
+  });
+
+  // The whole list has k(i) at i * 50 + 50 for i >= 2: k29 covers 1500-1550px, the top edge
+  it('renders the row at the top edge, not the placeholder, without overscan', () => {
+    fixture.componentInstance.overscan.set(0);
+    render();
+    holdItemFromAnotherList(50);
+
+    scrollTo(1500);
+
+    expect(whatCovers(1500)).toBe('k29');
+  });
+
+  // A 250px placeholder: the whole list has k(i) at i * 50 + 250 for i >= 2, k25 at the top edge
+  it('renders the rows at the top edge with a placeholder taller than the overscan', () => {
+    holdItemFromAnotherList(250);
+
+    scrollTo(1500);
+
+    expect([whatCovers(1500), whatCovers(1550)]).toEqual(['k25', 'k26']);
+  });
+
+  // The placeholder pushes the last row, k59, to 3200-3250px
+  it('renders the last row at the end of the scroll range', () => {
+    holdItemFromAnotherList(250);
+
+    scrollTo(2950);
+
+    expect([whatCovers(2950), whatCovers(3249)]).toEqual(['k54', 'k59']);
+  });
+});
