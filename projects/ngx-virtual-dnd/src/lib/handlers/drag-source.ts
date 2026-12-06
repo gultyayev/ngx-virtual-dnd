@@ -3,6 +3,7 @@ import type { DragIndexCalculatorService } from '../services/drag-index-calculat
 import type { ElementCloneService } from '../services/element-clone.service';
 import type { OverlayContainerService } from '../services/overlay-container.service';
 import type { PositionCalculatorService } from '../services/position-calculator.service';
+import { revealDropTargetIn } from '../utils/drop-animator';
 import { listItems, PLACEHOLDER_DRAGGABLE_ID } from '../utils/list-draggables';
 import type { ItemIndex } from '../utils/index-semantics';
 import { shiftOffsetY } from '../utils/shift-animator';
@@ -69,9 +70,13 @@ export function createDraggedItem(
   context: DragSourceContext,
   source: DragSource,
 ): DraggedItem {
-  const clonedElement = deps.overlayContainer.hasTemplatePreview()
-    ? undefined
-    : deps.elementClone.cloneElement(context.element);
+  let clonedElement: HTMLElement | undefined;
+  if (!deps.overlayContainer.hasTemplatePreview()) {
+    // A row picked up again while a drop animation hides it (until the last drop's preview
+    // lands on it) would be cloned invisible
+    revealDropTargetIn([context.element]);
+    clonedElement = deps.elementClone.cloneElement(context.element);
+  }
   return {
     draggableId: context.draggableId,
     droppableId: source.droppableId ?? '',

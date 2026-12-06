@@ -5,6 +5,7 @@ import {
   measureDragSource,
 } from './drag-source';
 import type { VirtualScrollStrategy } from '../models/virtual-scroll-strategy';
+import { DropAnimator } from '../utils/drop-animator';
 
 describe('drag source', () => {
   const rectAt = (top: number, height = 40): DOMRect =>
@@ -104,6 +105,34 @@ describe('drag source', () => {
         width: 200,
         data: { name: 'A' },
       });
+    });
+
+    // The drop animation hides the dropped row (opacity 0) until the preview lands on it.
+    // Picked up again meanwhile, the row would be cloned invisible.
+    it('shows a row a drop animation hides before cloning it', () => {
+      const originalAnimate = Element.prototype.animate;
+      const cancelled: Element[] = [];
+      Element.prototype.animate = function (this: Element) {
+        return { cancel: () => cancelled.push(this), onfinish: null } as unknown as Animation;
+      } as typeof Element.prototype.animate;
+      try {
+        new DropAnimator({}).play(
+          document.createElement('div'),
+          { element: rows[0], rect: rectAt(100) },
+          () => undefined,
+        );
+        let revealedWhenCloned = false;
+        deps.elementClone.cloneElement = () => {
+          revealedWhenCloned = cancelled.includes(rows[0]);
+          return clone;
+        };
+
+        createDraggedItem(deps, context(), measureDragSource(deps, rows[0], 'group'));
+
+        expect(revealedWhenCloned).toBe(true);
+      } finally {
+        Element.prototype.animate = originalAnimate;
+      }
     });
 
     it('clones nothing when a template preview renders the drag', () => {
