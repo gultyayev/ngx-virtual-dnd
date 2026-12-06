@@ -97,6 +97,8 @@ describe('VirtualViewportComponent', () => {
 
     expect(host.hasAttribute('data-virtual-viewport')).toBe(true);
     expect(host.getAttribute('data-content-offset')).toBe('0');
+    // Caps how deep a tall preview reaches into the rows, as in the other virtual lists
+    expect(host.getAttribute('data-item-height')).toBe('50');
   });
 
   it('should update fixed-height content transform when excluded index changes', () => {

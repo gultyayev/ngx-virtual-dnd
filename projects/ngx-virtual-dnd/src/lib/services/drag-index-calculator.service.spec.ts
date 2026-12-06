@@ -1291,6 +1291,25 @@ describe('DragIndexCalculatorService', () => {
       expect(result.index).toBe(1);
     });
 
+    // A tall card among 50px rows (dynamic heights): the probe reaches half a row below the
+    // preview's top, as in the other virtual lists, so the first slots stay within reach
+    it("caps the probe at half the list's row height for a preview taller than its rows", () => {
+      const viewport = createViewport(0);
+      viewport.setAttribute('data-item-height', '50');
+
+      const result = service.calculatePlaceholderIndex({
+        droppableElement: viewport,
+        position: { x: 10, y: 30 },
+        previousPosition: null,
+        grabOffset: { x: 10, y: 20 },
+        draggedItemHeight: 200,
+        sourceDroppableId: 'other-list',
+        sourceIndex: 0,
+      });
+
+      expect(result.index).toBe(0);
+    });
+
     it('reports the scroll offset of the rows below the content offset', () => {
       const viewport = createViewport(80);
       viewport.scrollTop = 200;

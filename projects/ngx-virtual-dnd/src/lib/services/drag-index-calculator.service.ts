@@ -139,9 +139,11 @@ export class DragIndexCalculatorService {
     }
 
     const droppableId = this.#positionCalculator.getDroppableId(droppableElement);
-    const itemHeightElement = [virtualScrollElement, virtualContentElement].find((element) =>
-      element?.hasAttribute('data-item-height'),
-    );
+    const itemHeightElement = [
+      isViewport ? droppableElement : null,
+      virtualScrollElement,
+      virtualContentElement,
+    ].find((element) => element?.hasAttribute('data-item-height'));
 
     const isConstrainedToContainer = droppableElement.hasAttribute('data-constrain-to-container');
 
