@@ -314,6 +314,95 @@ describe('DragStateService', () => {
     });
   });
 
+  describe('updateSourceIndex', () => {
+    it('should not update if not dragging', () => {
+      service.updateSourceIndex(3);
+      expect(service.sourceIndex()).toBeNull();
+    });
+
+    it('should move the source index of the drag, which the drop reports', () => {
+      service.startDrag(createMockDraggedItem(), undefined, undefined, null, 'list-1', null, 1, 2);
+
+      service.updateSourceIndex(3);
+
+      expect(service.sourceIndex()).toBe(3);
+      expect(service.draggedItem()?.draggableId).toBe('item-1');
+      expect(service.getStateSnapshot().sourceIndex).toBe(3);
+    });
+
+    // Items added above the item move the rows under a pointer held still: it is over the same slot
+    it.each([
+      { slot: 'the slot of the item itself', placeholderIndex: 3, expected: 2 },
+      { slot: 'a slot above the item', placeholderIndex: 1, expected: 1 },
+      { slot: 'a slot still below the item', placeholderIndex: 8, expected: 8 },
+    ])('should keep a pointer drag at $slot', ({ placeholderIndex, expected }) => {
+      startAt({ sourceIndex: 2, placeholderIndex, isKeyboardDrag: false });
+
+      service.updateSourceIndex(4);
+
+      expect(service.placeholderIndex()).toBe(expected);
+    });
+
+    // KeyboardDragService moves it on with the items around it
+    it.each([
+      { target: 1, placeholderIndex: 1 },
+      { target: 2, placeholderIndex: 2 },
+      { target: 6, placeholderIndex: 7 },
+    ])('should keep a keyboard drag at target $target', ({ target, placeholderIndex }) => {
+      startAt({ sourceIndex: 2, placeholderIndex: 3, isKeyboardDrag: true });
+      service.setKeyboardTargetIndex(target);
+
+      service.updateSourceIndex(4);
+
+      expect(service.keyboardTargetIndex()).toBe(target);
+      expect(service.placeholderIndex()).toBe(placeholderIndex);
+    });
+
+    it.each([true, false])(
+      'should keep the slot in another list (keyboard drag: %s)',
+      (isKeyboardDrag) => {
+        startAt({ sourceIndex: 2, placeholderIndex: 3, isKeyboardDrag });
+        if (isKeyboardDrag) {
+          service.setKeyboardActiveDroppable('list-2', 3);
+        } else {
+          service.setActiveDroppable('list-2');
+        }
+
+        service.updateSourceIndex(4);
+
+        expect(service.keyboardTargetIndex()).toBe(isKeyboardDrag ? 3 : null);
+        expect(service.placeholderIndex()).toBe(3);
+      },
+    );
+
+    it('should keep the placeholder of a drag that started without a source index', () => {
+      startAt({ sourceIndex: null, placeholderIndex: 3, isKeyboardDrag: false });
+
+      service.updateSourceIndex(2);
+
+      expect(service.sourceIndex()).toBe(2);
+      expect(service.placeholderIndex()).toBe(3);
+    });
+
+    function startAt(drag: {
+      sourceIndex: number | null;
+      placeholderIndex: number;
+      isKeyboardDrag: boolean;
+    }): void {
+      service.startDrag(
+        createMockDraggedItem(),
+        undefined,
+        undefined,
+        null,
+        'list-1',
+        null,
+        drag.placeholderIndex,
+        drag.sourceIndex,
+        drag.isKeyboardDrag,
+      );
+    }
+  });
+
   describe('setPlaceholder', () => {
     it('should not update if not dragging', () => {
       service.setPlaceholder('item-1');

@@ -1,9 +1,29 @@
-import { afterNextRender, computed, inject, Injectable, Injector, signal } from '@angular/core';
+import {
+  afterEveryRender,
+  afterNextRender,
+  computed,
+  inject,
+  Injectable,
+  Injector,
+  signal,
+} from '@angular/core';
 import { DragStateService } from './drag-state.service';
 import { DragIndexCalculatorService } from './drag-index-calculator.service';
 import { DroppableRegistryService } from './droppable-registry.service';
 import { DraggedItem, END_OF_LIST, GrabOffset } from '../models/drag-drop.models';
-import { insertionToPlaceholderIndex } from '../utils/index-semantics';
+import {
+  followInsertionIndex,
+  insertionToPlaceholderIndex,
+  type ItemIndex,
+} from '../utils/index-semantics';
+
+/** The items of the list a keyboard drag is in, as rendered */
+interface TargetListItems {
+  droppableId: string;
+  keys: readonly unknown[];
+  /** The dragged item's index among them, or null in a list other than its own */
+  sourceIndex: ItemIndex | null;
+}
 
 /**
  * Service for managing keyboard-initiated drag operations.
@@ -77,6 +97,7 @@ export class KeyboardDragService {
       sourceIndex,
       true, // isKeyboardDrag
     );
+    this.#followItems();
   }
 
   /**
@@ -227,6 +248,70 @@ export class KeyboardDragService {
    */
   setTotalItemCount(count: number): void {
     this.#totalItemCount.set(count);
+  }
+
+  /**
+   * Keep the target between the same items while the drag lasts: a live update can add, remove or
+   * sort items of the list it is in, and nothing hit-tests a keyboard drag again. The items are
+   * compared after each render, when the source index is on the dragged item again
+   * (`DragStateService.updateSourceIndex`).
+   */
+  #followItems(): void {
+    const item = this.#dragState.draggedItem();
+    let rendered = this.#targetListItems();
+    const follower = afterEveryRender(
+      {
+        read: () => {
+          if (this.#dragState.draggedItem() !== item) {
+            follower.destroy();
+            return;
+          }
+          const previous = rendered;
+          rendered = this.#targetListItems();
+          if (previous && rendered && previous.droppableId === rendered.droppableId) {
+            this.#followChange(previous, rendered);
+          }
+        },
+      },
+      { injector: this.#injector },
+    );
+  }
+
+  #followChange(previous: TargetListItems, current: TargetListItems): void {
+    const target = this.targetIndex();
+    if (
+      target === null ||
+      (previous.keys.length === current.keys.length &&
+        previous.keys.every((key, i) => key === current.keys[i]))
+    ) {
+      return;
+    }
+    const otherKeys = ({ keys, sourceIndex }: TargetListItems): readonly unknown[] =>
+      keys.filter((_, i) => i !== sourceIndex);
+    // New items next to an item that has not moved leave it where it is
+    const preferred = target === previous.sourceIndex ? current.sourceIndex : null;
+    const followed = followInsertionIndex(
+      target,
+      otherKeys(previous),
+      otherKeys(current),
+      preferred ?? target,
+    );
+    if (followed !== target) {
+      this.#dragState.setKeyboardTargetIndex(followed);
+      // Items added above it can move it out of view
+      this.#revealActivePlaceholder();
+    }
+  }
+
+  #targetListItems(): TargetListItems | null {
+    const droppableId = this.activeDroppableId();
+    const element = droppableId !== null ? this.#registry.getById(droppableId) : null;
+    const keys = element ? this.#dragIndexCalculator.getItemKeys(element) : null;
+    if (droppableId === null || !keys) {
+      return null;
+    }
+    const isSourceList = droppableId === this.#dragState.sourceDroppableId();
+    return { droppableId, keys, sourceIndex: isSourceList ? this.sourceIndex() : null };
   }
 
   #revealActivePlaceholder(): void {

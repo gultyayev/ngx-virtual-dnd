@@ -1755,6 +1755,25 @@ describe('VirtualScrollContainerComponent (item IDs)', () => {
     expect(strategy().getOffsetForIndex(6)).toBe(300);
   });
 
+  // The drop reports the source index, and moveItem removes the item there
+  it('moves the source index of the drag with its item when an item is added above it', () => {
+    startDragOf('item-5', 5);
+
+    host.items.update((items) => [{ id: 'added', name: 'Added' }, ...items]);
+    render();
+
+    expect(dragState.sourceIndex()).toBe(6);
+  });
+
+  it('leaves the source index of a drag from another list', () => {
+    startDragOf('elsewhere-5', 5, 'other-list');
+
+    host.items.update((items) => [{ id: 'added', name: 'Added' }, ...items]);
+    render();
+
+    expect(dragState.sourceIndex()).toBe(5);
+  });
+
   it('keeps rendering the dragged item once it scrolls out of the rendered rows', async () => {
     startDragOf('item-5');
 

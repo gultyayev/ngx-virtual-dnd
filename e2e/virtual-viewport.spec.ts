@@ -305,6 +305,72 @@ test.describe('Virtual viewport with a header and a footer overlaid on its rows'
   });
 });
 
+/** `?addOnDrag=true`: a drag start adds a task above the others, as a live update would. */
+test.describe('Virtual viewport with a task added during a drag', () => {
+  test.beforeEach(async ({ page }) => {
+    await page.goto('/virtual-viewport?addOnDrag=true', { waitUntil: 'domcontentloaded' });
+    await expect(row(page, 'a-1')).toBeVisible();
+  });
+
+  test('moves the row that was dragged', async ({ page }) => {
+    await startDrag(page, 'a-3');
+    // The new task is first, so Task 3 is at index 3
+    await expect(page.getByTestId('viewport-a-count')).toHaveText('61');
+
+    // Onto Task 4 where it is now (index 4), clear of the autoscroll edge
+    const target = await row(page, 'a-4').boundingBox();
+    if (!target) throw new Error('Row a-4 has no bounding box');
+    const x = target.x + target.width / 2;
+    const y = target.y + target.height / 2;
+    await page.mouse.move(x, y, { steps: 10 });
+    await settleDragPosition(page, x, y);
+    await waitForActiveDroppable(page, 'viewport-a');
+    await page.mouse.up();
+    await expect(preview(page)).toBeHidden();
+
+    await expectDrop(page, 3, 4);
+    await expectOrder(page, 'viewport-a', ['a-new-1', 'a-1', 'a-2', 'a-4', 'a-3', 'a-5']);
+  });
+
+  test('moves a row with the keyboard from where it is now', async ({ page }) => {
+    await row(page, 'a-3').focus();
+    await page.keyboard.press('Space');
+    await expect(preview(page)).toBeVisible();
+    await expect(page.getByTestId('viewport-a-count')).toHaveText('61');
+
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('Space');
+    await expect(preview(page)).toBeHidden();
+
+    await expectDrop(page, 3, 4);
+    await expectOrder(page, 'viewport-a', ['a-new-1', 'a-1', 'a-2', 'a-4', 'a-3', 'a-5']);
+  });
+
+  // The task added above moves the slot of a row picked up at the bottom of the view out of it
+  test('keeps the keyboard slot in view when the task added above moves it', async ({ page }) => {
+    // 50px rows in a 300px viewport: Task 6 is the last row in view
+    await row(page, 'a-6').focus();
+    await page.keyboard.press('Space');
+    await expect(page.getByTestId('viewport-a-count')).toHaveText('61');
+
+    await expect(async () => {
+      const view = (await viewport(page, 'viewport-a').boundingBox())!;
+      const slot = (await viewport(page, 'viewport-a')
+        .locator('.vdnd-drag-placeholder-visible')
+        .boundingBox())!;
+      expect(slot.y).toBeGreaterThanOrEqual(view.y - 1);
+      expect(slot.y + slot.height).toBeLessThanOrEqual(view.y + view.height + 1);
+    }).toPass();
+    // The preview shows on the slot
+    await expect(preview(page)).toBeVisible();
+
+    await page.keyboard.press('Space');
+    await expect(preview(page)).toBeHidden();
+    await expectDrop(page, 6, 6);
+    await expect(row(page, 'a-6')).toBeFocused();
+  });
+});
+
 function viewport(page: Page, id: ViewportId) {
   return page.locator(`[data-droppable-id="${id}"]`);
 }

@@ -19,6 +19,7 @@ Example: `[A, B, C, D]`, dragging B (source 1) to the end. Placeholder index 4, 
 
 - `insertionToPlaceholderIndex`: a slot at or after the source in its own list is one further on. Keyboard targets and the probe of a list whose rows close up over the hidden source use it.
 - `placeholderToInsertionIndex`: the reverse, for `dragEnd`, `drop` and `placeholderMove`.
+- `followInsertionIndex`: where a slot goes when its list's items change, so it stays between the same ones. Only a keyboard drag's slot: a pointer is hit-tested again.
 - A strategy with the source excluded (`setExcludedIndex`) maps its offsets back onto the list as it is: its `findIndexAtOffset` returns a placeholder index already. Before the exclusion applies (the first frames of a drag) it doesn't, which `calculatePlaceholderIndex` detects.
 
 ## Gestures
@@ -31,7 +32,7 @@ Example: `[A, B, C, D]`, dragging B (source 1) to the end. Placeholder index 4, 
 | `handlers/drag-end.ts`                        | Ending: the `dragEnd` event (live or picked-up item, source list, insertion index) and the order dragEnd → drag-state end (synchronous drop) → focus restore, in one zone entry (both modalities) |
 | `PointerDragHandler`                          | Press, threshold, delay, pointer listeners, pending state                                                                                                                                         |
 | `DraggableDirective` (pointer session)        | Grab offset, axis lock, container clamp, hit-testing per frame and again after a scroll moves the lists                                                                                           |
-| `KeyboardDragHandler` + `KeyboardDragService` | Document key listener, arrow navigation between slots and lists, reveal, focus restore                                                                                                            |
+| `KeyboardDragHandler` + `KeyboardDragService` | Document key listener, arrow navigation between slots and lists, keeping the slot between the same items when its list changes (after each render), reveal, focus restore                         |
 
 Keep modality-specific behaviour (thresholds, navigation, focus) in its handler; move a decision into the shared functions only when both modalities make it the same way.
 
@@ -41,7 +42,7 @@ Keep modality-specific behaviour (thresholds, navigation, focus) in its handler;
 
 ## Virtual list strategies
 
-`vdnd-virtual-scroll`, `vdnd-virtual-viewport` and `vdnd-virtual-content` create their strategy with `createHeightStrategy`; `*vdndVirtualFor` uses its viewport's, or creates its own. The two renderers keep their strategy in step through `bindListStrategy` (`lib/strategies/strategy-binding.ts`): three effects, created before the ones that render rows, for the items (count only for a fixed-height strategy), the registration under the droppable ID, and the dragged item's exclusion. Keep the exclusion apart from the items: a drag starting or ending must not enumerate every track key. Hand it a getter (`() => this.droppableId()`), not the signal, for a public member: a subclass can override it with a field, which it initializes only after the base constructor captured the reference.
+`vdnd-virtual-scroll`, `vdnd-virtual-viewport` and `vdnd-virtual-content` create their strategy with `createHeightStrategy`; `*vdndVirtualFor` uses its viewport's, or creates its own. The two renderers keep their strategy in step through `bindListStrategy` (`lib/strategies/strategy-binding.ts`): four effects, created before the ones that render rows, for the items (count only for a fixed-height strategy), the registration under the droppable ID (with a getter for the item keys, which a keyboard drag in the list compares), the dragged item's exclusion, and the drag's source index (`DragStateService.updateSourceIndex`: the list finds the dragged item by key, so items added or removed above it mid-drag move the index the drop reports). Keep the exclusion apart from the items: a drag starting or ending must not enumerate every track key. Hand it a getter (`() => this.droppableId()`), not the signal, for a public member: a subclass can override it with a field, which it initializes only after the base constructor captured the reference.
 
 ## Drag state
 

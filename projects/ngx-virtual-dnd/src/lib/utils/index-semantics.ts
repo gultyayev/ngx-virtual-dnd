@@ -81,3 +81,38 @@ export function placeholderToInsertionIndex({
 
   return placeholderIndex;
 }
+
+/**
+ * Where a slot goes when its list changes (a live update adds, removes or sorts items): it stays
+ * between the same items, which is where the fewest of them change sides. Next to items that are
+ * new, several slots do: then the one nearest to `preferred`.
+ *
+ * `before` and `after` are the keys of the list's items, both without the dragged item.
+ */
+export function followInsertionIndex(
+  index: InsertionIndex,
+  before: readonly unknown[],
+  after: readonly unknown[],
+  preferred: InsertionIndex = index,
+): InsertionIndex {
+  const above = new Set(before.slice(0, index));
+  const below = new Set(before.slice(index));
+  /** How many items are on the wrong side of the slot: at the top, all that were above it */
+  let misplaced = after.filter((key) => above.has(key)).length;
+  let best = 0;
+  let fewest = misplaced;
+  after.forEach((key, i) => {
+    if (above.has(key)) {
+      misplaced--;
+    } else if (below.has(key)) {
+      misplaced++;
+    }
+    const slot = i + 1;
+    const isNearer = Math.abs(slot - preferred) < Math.abs(best - preferred);
+    if (misplaced < fewest || (misplaced === fewest && isNearer)) {
+      best = slot;
+      fewest = misplaced;
+    }
+  });
+  return best;
+}

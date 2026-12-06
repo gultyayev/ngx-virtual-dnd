@@ -5,7 +5,9 @@ import { bindDragCursor } from '../utils/drag-cursor';
 import {
   type InsertionIndex,
   insertionToPlaceholderIndex,
+  type ItemIndex,
   type PlaceholderIndex,
+  placeholderToInsertionIndex,
 } from '../utils/index-semantics';
 
 /**
@@ -100,7 +102,7 @@ export class DragStateService {
   /** ID of the droppable where the drag started */
   readonly sourceDroppableId = computed(() => this.#state().sourceDroppableId);
 
-  /** Original index of the dragged item in the source list */
+  /** Index of the dragged item in the source list (see `DragState.sourceIndex`) */
   readonly sourceIndex = computed(() => this.#state().sourceIndex);
 
   /** ID of the droppable currently being hovered over */
@@ -204,6 +206,45 @@ export class DragStateService {
     this.#activeDroppableId.set(update.activeDroppableId);
     this.#placeholderId.set(update.placeholderId);
     this.#placeholderIndex.set(update.placeholderIndex);
+  }
+
+  /**
+   * Move the source index to where the source list has the dragged item now: items added or
+   * removed above it during the drag (a live update) moved it. The drop reports this index, and
+   * the placeholder is placed by it.
+   *
+   * The placeholder index in that list counts the hidden source, so it moves too: the insertion
+   * index stays. A pointer held still is over the same one (the rows moved under it), and a
+   * keyboard drag moves it on with the items around it (`KeyboardDragService`).
+   * @internal
+   */
+  updateSourceIndex(sourceIndex: ItemIndex): void {
+    const state = this.#state();
+    const previousIndex = state.sourceIndex;
+    if (!state.isDragging || previousIndex === sourceIndex) {
+      return;
+    }
+
+    this.#state.set({ ...state, sourceIndex });
+
+    const slot = this.#placeholderIndex();
+    const activeDroppableId = this.#activeDroppableId();
+    if (
+      previousIndex === null ||
+      slot === null ||
+      activeDroppableId === null ||
+      activeDroppableId !== state.sourceDroppableId
+    ) {
+      return;
+    }
+
+    const insertionIndex = placeholderToInsertionIndex({
+      sourceIndex: previousIndex,
+      placeholderIndex: slot,
+      sourceDroppableId: state.sourceDroppableId,
+      activeDroppableId,
+    });
+    this.#placeholderIndex.set(insertionToPlaceholderIndex(insertionIndex, sourceIndex, true));
   }
 
   /**

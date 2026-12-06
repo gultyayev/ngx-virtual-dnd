@@ -1,8 +1,17 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  inject,
+  signal,
+  untracked,
+} from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import {
   DraggableDirective,
   DragPreviewComponent,
+  DragStateService,
   DropEvent,
   DroppableDirective,
   DroppableGroupDirective,
@@ -29,6 +38,7 @@ function createRows(prefix: string, label: string, count: number): Row[] {
  * rendering their rows with `*vdndVirtualFor`. The second one reserves space above its rows with
  * `contentOffset`: 80px, or the `?contentOffset=` query parameter. `?insets=true` overlays a
  * 40px header and a 30px footer on the first one's rows (`scrollInsetTop` / `scrollInsetBottom`).
+ * `?addOnDrag=true` adds a task above the others when a drag starts, as a live update would.
  */
 @Component({
   selector: 'app-virtual-viewport-demo',
@@ -198,6 +208,19 @@ export class VirtualViewportDemoComponent {
 
   readonly tasks = signal<Row[]>(createRows('a', 'Task', 60));
   readonly backlog = signal<Row[]>(createRows('b', 'Backlog item', 30));
+
+  constructor() {
+    if (inject(ActivatedRoute).snapshot.queryParamMap.get('addOnDrag') === 'true') {
+      const dragState = inject(DragStateService);
+      let added = 0;
+      effect(() => {
+        if (!dragState.isDragging()) return;
+        added++;
+        const row = { id: `a-new-${added}`, name: `New task ${added}` };
+        untracked(() => this.tasks.update((rows) => [row, ...rows]));
+      });
+    }
+  }
 
   /** The last drop, mirrored onto data attributes for the E2E tests. */
   readonly lastDrop = signal<DropEvent | null>(null);

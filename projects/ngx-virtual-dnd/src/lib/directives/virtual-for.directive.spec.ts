@@ -1636,6 +1636,29 @@ describe('VirtualForDirective (standalone in vdndScrollable)', () => {
     });
   });
 
+  describe('items changed during a drag', () => {
+    beforeEach(() => render());
+
+    // The drop reports the source index, and moveItem removes the item there
+    it('moves the source index of the drag with its item when an item is added above it', () => {
+      startDrag('list', 0);
+
+      host.items.update((items) => [{ key: 'added' }, ...items]);
+      render();
+
+      expect(dragState.sourceIndex()).toBe(1);
+    });
+
+    it('leaves the source index of a drag from another list', () => {
+      startDrag('other', 2);
+
+      host.items.update((items) => [{ key: 'added' }, ...items]);
+      render();
+
+      expect(dragState.sourceIndex()).toBeNull();
+    });
+  });
+
   describe('rendered range', () => {
     const renderedKeys = (): string[] =>
       Array.from(fixture.nativeElement.querySelectorAll('.item') as NodeListOf<HTMLElement>).map(

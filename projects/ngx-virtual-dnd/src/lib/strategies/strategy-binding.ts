@@ -1,6 +1,7 @@
-import { effect, inject } from '@angular/core';
+import { effect, inject, untracked } from '@angular/core';
 import type { VirtualScrollStrategy } from '../models/virtual-scroll-strategy';
 import { DragIndexCalculatorService } from '../services/drag-index-calculator.service';
+import { DragStateService } from '../services/drag-state.service';
 import { DynamicHeightStrategy } from './dynamic-height.strategy';
 import { FixedHeightStrategy } from './fixed-height.strategy';
 
@@ -59,7 +60,10 @@ export interface ListStrategySource {
   strategy: () => VirtualScrollStrategy;
   /** The number of items */
   itemCount: () => number;
-  /** The items' track keys; only read when the strategy needs them (see `setStrategyItems`) */
+  /**
+   * The items' track keys; only read when the strategy needs them (see `setStrategyItems`) or a
+   * keyboard drag is in this list
+   */
   itemKeys: () => unknown[];
   /** The list's droppable ID, if it is one */
   droppableId: () => string | null | undefined;
@@ -68,9 +72,9 @@ export interface ListStrategySource {
 }
 
 /**
- * Keep a virtual list's strategy in step with the list, in three effects (call it from the
- * constructor of `vdnd-virtual-scroll` or `*vdndVirtualFor`, before the effects that render
- * rows, which read the strategy these update):
+ * Keep a virtual list's strategy and its drags in step with the list, in four effects (call it
+ * from the constructor of `vdnd-virtual-scroll` or `*vdndVirtualFor`, before the effects that
+ * render rows, which read the strategy these update):
  *
  * 1. Items: the strategy gets the item count, or their keys (see `setStrategyItems`). Kept apart
  *    from the exclusion, so a drag starting or ending never enumerates the keys again.
@@ -78,10 +82,14 @@ export interface ListStrategySource {
  *    (`DragIndexCalculatorService`). A changed ID or strategy unregisters the old one.
  * 3. Exclusion: during a drag from this list, the strategy closes up the dragged item's slot
  *    (`setExcludedIndex`); the total height keeps it.
+ * 4. Source index: the list finds the dragged item by its key, so items added or removed above
+ *    it during the drag (a live update) move the drag's source index with it. The drop reports
+ *    that index (`moveItem` removes the item there), and the placeholder is placed by it.
  * @internal
  */
 export function bindListStrategy(source: ListStrategySource): void {
   const dragIndexCalculator = inject(DragIndexCalculatorService);
+  const dragState = inject(DragStateService);
 
   effect(() => {
     setStrategyItems(source.strategy(), source.itemCount(), source.itemKeys);
@@ -91,7 +99,7 @@ export function bindListStrategy(source: ListStrategySource): void {
     const droppableId = source.droppableId();
     const strategy = source.strategy();
     if (droppableId) {
-      dragIndexCalculator.registerStrategy(droppableId, strategy);
+      dragIndexCalculator.registerStrategy(droppableId, strategy, source.itemKeys);
       onCleanup(() => dragIndexCalculator.unregisterStrategy(droppableId));
     }
   });
@@ -100,5 +108,13 @@ export function bindListStrategy(source: ListStrategySource): void {
     const strategy = source.strategy();
     const excludedIndex = source.excludedIndex();
     strategy.setExcludedIndex(excludedIndex >= 0 ? excludedIndex : null);
+  });
+
+  effect(() => {
+    const index = source.excludedIndex();
+    const droppableId = source.droppableId();
+    if (index >= 0 && droppableId && droppableId === dragState.sourceDroppableId()) {
+      untracked(() => dragState.updateSourceIndex(index));
+    }
   });
 }

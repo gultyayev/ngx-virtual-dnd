@@ -1,4 +1,8 @@
-import { insertionToPlaceholderIndex, placeholderToInsertionIndex } from './index-semantics';
+import {
+  followInsertionIndex,
+  insertionToPlaceholderIndex,
+  placeholderToInsertionIndex,
+} from './index-semantics';
 
 describe('index semantics', () => {
   describe('insertionToPlaceholderIndex', () => {
@@ -66,6 +70,48 @@ describe('index semantics', () => {
           insertion,
         );
       }
+    });
+  });
+
+  describe('followInsertionIndex', () => {
+    /** Follow the slot `|` marks in `before` into the items `after` */
+    const follow = (before: string, after: string, preferred?: number): string => {
+      const slots = before.split(' ');
+      const index = slots.indexOf('|');
+      const items = after.split(' ').filter(Boolean);
+      const followed = followInsertionIndex(
+        index,
+        slots.filter((key) => key !== '|'),
+        items,
+        preferred,
+      );
+      return [...items.slice(0, followed), '|', ...items.slice(followed)].join(' ');
+    };
+
+    it('stays between the same items when others are added or removed', () => {
+      expect(follow('a b | c d', 'x a b c d')).toBe('x a b | c d');
+      expect(follow('a b | c d', 'a b c x d')).toBe('a b | c x d');
+      expect(follow('a b | c d', 'b c d')).toBe('b | c d');
+      expect(follow('a b | c d', 'a d')).toBe('a | d');
+    });
+
+    it('stays at the end it is at', () => {
+      expect(follow('| a b', 'a c b')).toBe('| a c b');
+      expect(follow('a b c |', 'c a b')).toBe('c a b |');
+      expect(follow('a b c |', 'a')).toBe('a |');
+    });
+
+    it('lets an item sorted to the other side go', () => {
+      expect(follow('a b c | d e', 'd a b c e')).toBe('d a b c | e');
+      expect(follow('a b c | d e', 'b c d e a')).toBe('b c | d e a');
+    });
+
+    it('takes the slot nearest to the old one, or to the preferred one, among new items', () => {
+      expect(follow('a | b', 'a x y z b')).toBe('a | x y z b');
+      expect(follow('a | b', 'a x y z b', 3)).toBe('a x y | z b');
+      expect(follow('a b | c', 'x y z')).toBe('x y | z');
+      expect(follow('a b | c', 'x')).toBe('x |');
+      expect(follow('a b | c', '')).toBe('|');
     });
   });
 });

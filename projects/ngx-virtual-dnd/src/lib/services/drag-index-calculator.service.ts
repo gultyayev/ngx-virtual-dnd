@@ -76,15 +76,28 @@ export class DragIndexCalculatorService {
   /** Registered strategies by droppable ID */
   readonly #strategies = new Map<string, VirtualScrollStrategy>();
 
+  /** The item keys of the lists that registered a strategy with them, by droppable ID */
+  readonly #itemKeys = new Map<string, () => readonly unknown[]>();
+
   /** Cached droppable metadata to avoid repeated DOM queries during drag */
   readonly #droppableCache = new Map<HTMLElement, DroppableCache>();
 
   /**
    * Register a virtual scroll strategy for a droppable.
-   * Used by virtual scroll components to provide dynamic height lookups.
+   * Used by virtual scroll components to provide dynamic height lookups, with `itemKeys` to read
+   * the keys of their items (see getItemKeys).
    */
-  registerStrategy(droppableId: string, strategy: VirtualScrollStrategy): void {
+  registerStrategy(
+    droppableId: string,
+    strategy: VirtualScrollStrategy,
+    itemKeys?: () => readonly unknown[],
+  ): void {
     this.#strategies.set(droppableId, strategy);
+    if (itemKeys) {
+      this.#itemKeys.set(droppableId, itemKeys);
+    } else {
+      this.#itemKeys.delete(droppableId);
+    }
   }
 
   /**
@@ -92,6 +105,7 @@ export class DragIndexCalculatorService {
    */
   unregisterStrategy(droppableId: string): void {
     this.#strategies.delete(droppableId);
+    this.#itemKeys.delete(droppableId);
   }
 
   /**
@@ -100,6 +114,13 @@ export class DragIndexCalculatorService {
    */
   getStrategyForDroppable(droppableId: string): VirtualScrollStrategy | undefined {
     return this.#strategies.get(droppableId);
+  }
+
+  /** The keys a virtual list tracks its items by, in order, or null if it registered none. */
+  getItemKeys(droppableElement: HTMLElement): readonly unknown[] | null {
+    const droppableId = this.#positionCalculator.getDroppableId(droppableElement);
+    const itemKeys = droppableId ? this.#itemKeys.get(droppableId) : undefined;
+    return itemKeys?.() ?? null;
   }
 
   clearCache(): void {

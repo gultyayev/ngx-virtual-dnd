@@ -45,7 +45,10 @@ export interface DragState {
   draggedItem: DraggedItem | null;
   /** ID of the droppable where the drag started */
   sourceDroppableId: string | null;
-  /** Original index of the dragged item in the source list */
+  /**
+   * Index of the dragged item in the source list. A virtual list moves it with the item when
+   * items are added or removed above it during the drag.
+   */
   sourceIndex: number | null;
   /** ID of the droppable currently being hovered over */
   activeDroppableId: string | null;
@@ -175,7 +178,7 @@ export interface DragEndEvent {
   cancelled: boolean;
   /** Optional user-provided data associated with the item */
   data?: unknown;
-  /** Original 0-indexed position in source list (for cancel announcements) */
+  /** 0-indexed position of the item in the source list (for cancel announcements) */
   sourceIndex: number;
   /**
    * Final 0-indexed insertion position, or `null` when there is no valid drop target —

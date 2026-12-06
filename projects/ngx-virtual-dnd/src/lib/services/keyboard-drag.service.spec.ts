@@ -1,10 +1,64 @@
-import { TestBed } from '@angular/core/testing';
+import { Component, signal } from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { VirtualSortableListComponent } from '../components/virtual-sortable-list.component';
+import { DraggableDirective } from '../directives/draggable.directive';
+import { moveItem, reorderItems } from '../utils/drop-helpers';
 import { KeyboardDragService } from './keyboard-drag.service';
 import { DragStateService } from './drag-state.service';
-import { DraggedItem, END_OF_LIST } from '../models/drag-drop.models';
+import { DraggedItem, DropEvent, END_OF_LIST } from '../models/drag-drop.models';
+import type { PlaceholderMoveEvent } from '../models/drag-drop.models';
 import { DroppableRegistryService } from './droppable-registry.service';
 import { DragIndexCalculatorService } from './drag-index-calculator.service';
 import { FixedHeightStrategy } from '../strategies/fixed-height.strategy';
+
+/** Two lists of one-letter items, which a test changes during a drag */
+class LiveLists {
+  readonly ids = signal<string[]>([]);
+  readonly otherIds = signal<string[]>([]);
+  /** Called on each placeholderMove of the first list */
+  onMove: (event: PlaceholderMoveEvent) => void = () => undefined;
+
+  onDrop(event: DropEvent): void {
+    if (event.source.droppableId === event.destination.droppableId) {
+      reorderItems(event, this.ids);
+    } else {
+      moveItem(event, { list: this.ids, other: this.otherIds });
+    }
+  }
+}
+
+@Component({
+  template: `
+    <vdnd-sortable-list
+      droppableId="list"
+      group="g"
+      [items]="ids()"
+      [itemHeight]="50"
+      [containerHeight]="600"
+      [itemIdFn]="idOf"
+      [itemTemplate]="row"
+      (placeholderMove)="onMove($event)"
+      (drop)="onDrop($event)"
+    />
+    <vdnd-sortable-list
+      droppableId="other"
+      group="g"
+      [items]="otherIds()"
+      [itemHeight]="50"
+      [containerHeight]="600"
+      [itemIdFn]="idOf"
+      [itemTemplate]="row"
+      (drop)="onDrop($event)"
+    />
+    <ng-template #row let-id>
+      <div [vdndDraggable]="id" vdndDraggableGroup="g"></div>
+    </ng-template>
+  `,
+  imports: [DraggableDirective, VirtualSortableListComponent],
+})
+class VirtualLiveLists extends LiveLists {
+  readonly idOf = (id: string): string => id;
+}
 
 describe('KeyboardDragService', () => {
   let service: KeyboardDragService;
@@ -730,6 +784,144 @@ describe('KeyboardDragService', () => {
       expect(reveal).toHaveBeenCalled();
       expect(list.scrollTop).toBe(0);
       service.unregisterRevealer('list', reveal);
+    });
+  });
+
+  describe.each([
+    { kind: 'a virtual list', host: VirtualLiveLists },
+  ])('when $kind changes during the drag', ({ host }) => {
+    let fixture: ComponentFixture<LiveLists>;
+
+    /** Pick `id` up from a list of `items` */
+    const pickUp = (id: string, items: string): void => {
+      fixture = TestBed.createComponent<LiveLists>(host);
+      // Rows are 50px tall, from the top of the page
+      jest.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (
+        this: Element,
+      ) {
+        const index = fixture.componentInstance
+          .ids()
+          .indexOf(this.getAttribute('data-draggable-id') ?? '');
+        return index >= 0 ? new DOMRect(0, index * 50, 300, 50) : new DOMRect(0, 0, 300, 600);
+      });
+      change(items);
+      press(' ', fixture.nativeElement.querySelector(`[data-draggable-id="${id}"]`));
+    };
+
+    const press = (key: string, target: EventTarget = document): void => {
+      target.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+      fixture.detectChanges();
+    };
+
+    const change = (items: string, list: 'ids' | 'otherIds' = 'ids'): void => {
+      fixture.componentInstance[list].set(items.split(' '));
+      fixture.detectChanges();
+    };
+
+    const items = (list: 'ids' | 'otherIds' = 'ids'): string =>
+      fixture.componentInstance[list]().join(' ');
+
+    afterEach(() => {
+      dragState.cancelDrag();
+      fixture.destroy();
+      jest.restoreAllMocks();
+    });
+
+    it.each([
+      { drag: 'b', to: 'below', keys: ['ArrowDown'], added: 'x a b c d', dropped: 'x a c b d' },
+      { drag: 'd', to: 'above', keys: ['ArrowUp'], added: 'x a b c d', dropped: 'x a b d c' },
+      { drag: 'd', to: 'above', keys: ['ArrowUp'], added: 'b c d', dropped: 'b d c' },
+      {
+        drag: 'a',
+        to: 'below',
+        keys: ['ArrowDown', 'ArrowDown'],
+        added: 'a b x c d',
+        dropped: 'b x c a d',
+      },
+    ])(
+      'should keep a slot $to the item between the same items ($added)',
+      ({ drag, keys, added, dropped }) => {
+        pickUp(drag, 'a b c d');
+        keys.forEach((key) => press(key));
+
+        change(added);
+        press(' ');
+
+        expect(items()).toBe(dropped);
+      },
+    );
+
+    it.each(['x a b c d', 'a x b c d', 'a b x c d', 'b c d', 'x'])(
+      'should leave an item that has not moved where it is (%s)',
+      (changed) => {
+        pickUp('b', 'a b c d');
+
+        change(changed);
+        press(' ');
+
+        expect(items()).toBe(changed);
+      },
+    );
+
+    it('should keep the end slot when the dragged item is sorted to the top', () => {
+      pickUp('d', 'a b c d e');
+      press('ArrowDown');
+
+      change('d a b c e');
+      press(' ');
+
+      expect(items()).toBe('a b c e d');
+    });
+
+    it('should keep the end slot when the last item is sorted to the top', () => {
+      pickUp('a', 'a b c d');
+      press('ArrowDown');
+      press('ArrowDown');
+      press('ArrowDown');
+
+      change('d a b c');
+      expect(service.targetIndex()).toBe(3);
+      press('ArrowUp');
+      press(' ');
+
+      expect(items()).toBe('d b a c');
+    });
+
+    it('should keep the slot in another list between the same items', () => {
+      pickUp('a', 'a b');
+      change('p q r', 'otherIds');
+      service.moveToDroppable('other', 2, 3);
+      fixture.detectChanges();
+
+      change('x p q r', 'otherIds');
+      press(' ');
+
+      expect(items('otherIds')).toBe('x p q a r');
+      expect(items()).toBe('b');
+    });
+
+    it('should move one slot per key when the app moves the item along', () => {
+      const moves: number[] = [];
+      pickUp('a', 'a b c d e f');
+      fixture.componentInstance.onMove = ({ draggableId, currentIndex }) => {
+        moves.push(currentIndex);
+        fixture.componentInstance.ids.update((ids) => {
+          const next = ids.filter((id) => id !== draggableId);
+          next.splice(currentIndex, 0, draggableId);
+          return next;
+        });
+      };
+
+      press('ArrowDown');
+      expect({ items: items(), target: service.targetIndex() }).toEqual({
+        items: 'b a c d e f',
+        target: 1,
+      });
+      press('ArrowDown');
+      press(' ');
+
+      expect(items()).toBe('b c a d e f');
+      expect(moves).toEqual([1, 2]);
     });
   });
 });
