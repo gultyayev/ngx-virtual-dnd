@@ -165,11 +165,14 @@ test.describe('Scroll insets (nested and overlaid)', () => {
 
       // 30px below the column's hidden top edge: in its top zone, but over the page header. The
       // pointer crosses the column's visible top zone on the way, which may scroll it a little.
+      // Read before the move: frames far apart (a busy machine) can scroll the page to its top by
+      // the time the pointer gets there.
+      const pageScrollTop = await pageScroller.evaluate((el) => el.scrollTop);
       await moveTo(page, x, headerBottom - 30);
       await waitForFrames(page, 2);
       const columnScrollTop = await column.evaluate((el) => el.scrollTop);
-      const pageScrollTop = await pageScroller.evaluate((el) => el.scrollTop);
       await waitForAutoscroll(pageScroller, 'up', pageScrollTop - 60);
+      await waitForFrames(page, 2);
       expect(await column.evaluate((el) => el.scrollTop)).toBe(columnScrollTop);
 
       await page.mouse.up();
@@ -183,7 +186,23 @@ test.describe('Scroll insets (nested and overlaid)', () => {
       await startDrag(page, row);
 
       await moveTo(page, x, (await edge(pageScroller, 'top')) + 5);
-      await poll(async () => (await preview.boundingBox())!.y - headerBottom).toBeCloseTo(1, 0);
+      // At the top of the part of the column that shows. The page autoscrolls (the pointer is over
+      // its header) and takes the column down with it: frames far apart (a busy machine) can move
+      // the column clear of the header before the first read.
+      await poll(() =>
+        page.evaluate(
+          ({ header }) => {
+            const columnTop = document
+              .querySelector('[data-testid="nested-column"]')!
+              .getBoundingClientRect().top;
+            const previewTop = document
+              .querySelector('[data-testid="vdnd-drag-preview"]')!
+              .getBoundingClientRect().top;
+            return previewTop - Math.max(columnTop, header);
+          },
+          { header: headerBottom },
+        ),
+      ).toBeCloseTo(1, 0);
 
       await page.mouse.up();
       await expect(preview).toBeHidden();
