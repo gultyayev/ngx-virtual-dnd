@@ -1,4 +1,4 @@
-import { Injectable } from '@angular/core';
+import { Injectable, isDevMode } from '@angular/core';
 
 /** A CSS property to copy, or a shorthand with the longhands to copy in its place */
 type StyleToCopy = string | readonly [shorthand: string, longhands: readonly string[]];
@@ -181,13 +181,24 @@ export class ElementCloneService {
     const cloneCanvases = clone.querySelectorAll('canvas');
 
     sourceCanvases.forEach((srcCanvas, i) => {
-      const cloneCanvas = cloneCanvases[i] as HTMLCanvasElement;
-      if (cloneCanvas) {
-        const ctx = cloneCanvas.getContext('2d');
-        if (ctx) {
-          cloneCanvas.width = srcCanvas.width;
-          cloneCanvas.height = srcCanvas.height;
-          ctx.drawImage(srcCanvas, 0, 0);
+      const cloneCanvas = cloneCanvases[i] as HTMLCanvasElement | undefined;
+      // A canvas with no pixels (not drawn yet, or sized while hidden) has nothing to copy, and
+      // drawImage() throws for it
+      if (!cloneCanvas || srcCanvas.width === 0 || srcCanvas.height === 0) {
+        return;
+      }
+      const ctx = cloneCanvas.getContext('2d');
+      if (!ctx) {
+        return;
+      }
+      cloneCanvas.width = srcCanvas.width;
+      cloneCanvas.height = srcCanvas.height;
+      try {
+        ctx.drawImage(srcCanvas, 0, 0);
+      } catch (error) {
+        // The preview shows the canvas blank rather than the drag failing to start
+        if (isDevMode()) {
+          console.warn('[ngx-virtual-dnd] Could not copy a canvas into the drag preview', error);
         }
       }
     });

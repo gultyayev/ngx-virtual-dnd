@@ -466,6 +466,76 @@ describe('ElementCloneService', () => {
   });
 
   describe('special elements handling', () => {
+    describe('canvas', () => {
+      let drawImage: jest.Mock;
+
+      beforeEach(() => {
+        // jsdom has no canvas: stand in for a 2D context. Like browsers, drawImage throws
+        // InvalidStateError for a source canvas with no pixels.
+        drawImage = jest.fn((source: HTMLCanvasElement) => {
+          if (source.width === 0 || source.height === 0) {
+            throw new DOMException(
+              'The image argument is a canvas element with a width or height of 0.',
+              'InvalidStateError',
+            );
+          }
+        });
+        jest
+          .spyOn(HTMLCanvasElement.prototype, 'getContext')
+          .mockImplementation(() => ({ drawImage }) as unknown as CanvasRenderingContext2D);
+      });
+
+      it("should copy a canvas's pixels into the clone", () => {
+        const source = document.createElement('div');
+        const canvas = document.createElement('canvas');
+        canvas.width = 30;
+        canvas.height = 20;
+        source.appendChild(canvas);
+
+        const clonedCanvas = service.cloneElement(source).querySelector('canvas');
+
+        expect(drawImage).toHaveBeenCalledWith(canvas, 0, 0);
+        expect(clonedCanvas?.width).toBe(30);
+        expect(clonedCanvas?.height).toBe(20);
+      });
+
+      // A chart not drawn yet, or sized by a hidden parent, has no pixels to copy
+      it.each([
+        [0, 20],
+        [30, 0],
+      ])('should clone a row with a %ix%i canvas', (width, height) => {
+        const source = document.createElement('div');
+        const canvas = document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
+        source.appendChild(canvas);
+
+        const clone = service.cloneElement(source);
+
+        expect(clone.querySelector('canvas')).not.toBeNull();
+      });
+
+      it("should leave a canvas blank when the browser won't copy it", () => {
+        const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+        drawImage.mockImplementation(() => {
+          throw new DOMException('The canvas has been transferred.', 'InvalidStateError');
+        });
+        const source = document.createElement('div');
+        const canvas = document.createElement('canvas');
+        canvas.width = 30;
+        canvas.height = 20;
+        source.appendChild(canvas);
+
+        const clone = service.cloneElement(source);
+
+        expect(clone.querySelector('canvas')).not.toBeNull();
+        expect(warn).toHaveBeenCalledWith(
+          expect.stringContaining('Could not copy a canvas'),
+          expect.any(DOMException),
+        );
+      });
+    });
+
     it('should replace video elements with poster image', () => {
       const source = document.createElement('div');
       const video = document.createElement('video');
