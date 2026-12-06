@@ -118,14 +118,17 @@ export function reorderItems<T>(event: DropEvent, list: WritableSignal<T[]>): vo
  * Applies a move operation immutably, returning new array objects.
  * Useful for state management patterns that require immutable updates.
  *
+ * A destination list the record leaves out gets the item in a new array (a record built with
+ * `groupBy` has no key for an empty list). A missing source list or item changes nothing.
+ *
  * @example
  * ```typescript
  * onDrop(event: DropEvent): void {
- *   const { list1, list2 } = applyMove(event, {
+ *   const lists = applyMove(event, {
  *     'list-1': this.list1,
  *     'list-2': this.list2,
  *   });
- *   // Use the returned arrays with your state management
+ *   // Use lists['list-1'] and lists['list-2'] with your state management
  * }
  * ```
  *
@@ -140,10 +143,24 @@ export function applyMove<T>(event: DropEvent, lists: Record<string, T[]>): Reco
   const sourceIndex = event.source.index;
   const destIndex = event.destination.index;
 
-  const sourceItems = [...(lists[sourceKey] ?? [])];
+  // Checked for arrays: a droppable ID such as `constructor` reads a member of Object.prototype
+  const source = lists[sourceKey];
+  if (!Array.isArray(source)) {
+    if (isDevMode()) {
+      console.warn(
+        `[ngx-virtual-dnd] [applyMove] Could not find list for droppable "${sourceKey}"`,
+      );
+    }
+    return result;
+  }
+
+  const sourceItems = [...source];
   const item = sourceItems[sourceIndex];
 
   if (item === undefined) {
+    if (isDevMode()) {
+      console.warn(`[ngx-virtual-dnd] [applyMove] Could not find item at index ${sourceIndex}`);
+    }
     return result;
   }
 
@@ -153,19 +170,30 @@ export function applyMove<T>(event: DropEvent, lists: Record<string, T[]>): Reco
   if (sourceKey === destKey) {
     const [removed] = sourceItems.splice(sourceIndex, 1);
     sourceItems.splice(destIndex, 0, removed);
-    result[sourceKey] = sourceItems;
+    setList(result, sourceKey, sourceItems);
     return result;
   }
 
-  // Cross-list move
-  const destItems = [...(lists[destKey] ?? [])];
+  // Cross-list move. A destination the record leaves out starts empty.
+  const dest = lists[destKey];
+  const destItems = Array.isArray(dest) ? [...dest] : [];
   sourceItems.splice(sourceIndex, 1);
   destItems.splice(destIndex, 0, item);
 
-  result[sourceKey] = sourceItems;
-  result[destKey] = destItems;
+  setList(result, sourceKey, sourceItems);
+  setList(result, destKey, destItems);
 
   return result;
+}
+
+/** Set a list as an own key: assigning to `__proto__` would set the record's prototype instead */
+function setList<T>(lists: Record<string, T[]>, key: string, items: T[]): void {
+  Object.defineProperty(lists, key, {
+    value: items,
+    writable: true,
+    enumerable: true,
+    configurable: true,
+  });
 }
 
 /**

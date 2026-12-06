@@ -454,7 +454,7 @@ function removeAt<T>(list: T[], index: number): T[];
 
 - `moveItem` does nothing (dev-mode warning) if either droppable ID is missing from `lists` or the source item doesn't exist. Same-list drops delegate to `reorderItems`.
 - `reorderItems` handles same-list drops only; it does nothing (dev-mode warning) if the source item doesn't exist.
-- `applyMove` returns a shallow copy of `lists` with new arrays for the source/destination entries; if the source item doesn't exist, a shallow copy with the original arrays.
+- `applyMove` returns a shallow copy of `lists` with new arrays for the source/destination entries; a destination missing from `lists` gets a new array (a `groupBy` record has no key for an empty list). If the source list or item doesn't exist, a shallow copy with the original arrays (dev-mode warning).
 - `isNoOpDrop` is `true` when source and destination droppable and index are equal.
 
 ---

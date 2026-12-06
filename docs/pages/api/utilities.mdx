@@ -29,7 +29,7 @@ Reorders a single signal-based list. Use it for same-list drops only. If the sou
 function applyMove<T>(event: DropEvent, lists: Record<string, T[]>): Record<string, T[]>;
 ```
 
-Immutable version for stores. Returns a shallow copy of `lists` with new arrays for the source and destination. If the source item does not exist, it returns a shallow copy with the original arrays.
+Immutable version for stores. Returns a shallow copy of `lists` with new arrays for the source and destination. A destination missing from `lists` gets a new array, as a record built with `groupBy` has no key for an empty list. If the source list or the source item does not exist, it returns a shallow copy with the original arrays and logs a warning in dev mode.
 
 ## isNoOpDrop
 

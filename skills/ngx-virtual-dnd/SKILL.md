@@ -145,7 +145,7 @@ interface DropEvent {
 |---|---|
 | `moveItem(event, lists)` | Lists are `WritableSignal<T[]>`, keyed by droppable ID. Same-list and cross-list moves. A drop whose IDs are missing from `lists` is ignored (dev-mode warning). |
 | `reorderItems(event, list)` | One signal-based list. Reorders only — not for cross-list drops. |
-| `applyMove(event, lists)` | Immutable state (NgRx, services). Takes `Record<string, T[]>`, returns a new record with new arrays for the changed lists. |
+| `applyMove(event, lists)` | Immutable state (NgRx, services). Takes `Record<string, T[]>`, returns a new record with new arrays for the changed lists. A destination missing from the record gets a new array; a missing source list or item changes nothing (dev-mode warning). |
 | `isNoOpDrop(event)` | `true` when the item was dropped back at its own position. Use it to skip store dispatches or API calls. |
 | `insertAt(list, item, index)` | Returns a new array with `item` inserted. |
 | `removeAt(list, index)` | Returns a new array without the item at `index`. |
