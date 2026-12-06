@@ -1,5 +1,5 @@
 import { expect, Page, test } from '@playwright/test';
-import { settleDragPosition, waitForActiveDroppable } from './fixtures/drag-sync';
+import { settleDragPosition, waitForActiveDroppable, waitForFrames } from './fixtures/drag-sync';
 import { poll } from './fixtures/polling';
 
 type ViewportId = 'viewport-a' | 'viewport-b';
@@ -82,12 +82,7 @@ test.describe('Virtual viewport', () => {
 
   test('scrolls to follow a keyboard drag past its bottom edge', async ({ page }) => {
     // 6 rows show in the 300px viewport; target 12 is far below them
-    await row(page, 'a-1').focus();
-    await page.keyboard.press('Space');
-    await expect(preview(page), 'The keyboard drag should start').toBeVisible();
-    for (let step = 0; step < 12; step++) {
-      await page.keyboard.press('ArrowDown');
-    }
+    await keyboardHoldDown(page, 'a-1', 12);
 
     // The placeholder for target 12 (right below Task 13: Task 1 is the one held) shows inside
     // the viewport, within 2px
@@ -112,6 +107,30 @@ test.describe('Virtual viewport', () => {
 
     await page.keyboard.press('Space');
     await expectDrop(page, 0, 12);
+  });
+
+  // A jump (a dragged scrollbar thumb) renders rows that were not next to the slot. The placeholder
+  // goes where the whole list has it: after the rows above its slot, before the rows below it.
+  test('keeps the rows in place when a jump leaves the slot below them', async ({ page }) => {
+    // Target 29 is far below the rows rendered at the top
+    await keyboardHoldDown(page, 'a-1', 29);
+    await jumpTo(page, 'viewport-a', 0);
+
+    // Task 1 is the one held: Task 2 is the first row, with no placeholder above it
+    await poll(() => rowTop(page, 'viewport-a', 'a-2')).toBe(0);
+
+    await page.keyboard.press('Space');
+    await expectDrop(page, 0, 29);
+  });
+
+  test('keeps the rows below the slot when a jump leaves it above them', async ({ page }) => {
+    // Target 1 is far above the rows rendered 1500px down
+    await keyboardHoldDown(page, 'a-1', 1);
+    await jumpTo(page, 'viewport-a', 1500);
+
+    // 30 rows down with the slot among them (Task 1 is the one held): Task 31 at the top, as a
+    // scroll there shows it
+    await poll(() => rowTop(page, 'viewport-a', 'a-31')).toBe(0);
   });
 
   test('reorders a row below the content offset with the keyboard', async ({ page }) => {
@@ -312,6 +331,15 @@ async function scrollViewportTo(page: Page, id: ViewportId, scrollTop: number): 
   }).toPass();
 }
 
+/**
+ * Scroll away from the slot of a keyboard drag. Each key scrolls to its slot once more after the
+ * next render, which would undo a jump made before it.
+ */
+async function jumpTo(page: Page, id: ViewportId, scrollTop: number): Promise<void> {
+  await waitForFrames(page, 2);
+  await scrollViewportTo(page, id, scrollTop);
+}
+
 /** Press on the center of a row and move past the drag threshold. */
 async function startDrag(page: Page, rowId: string): Promise<void> {
   const box = await row(page, rowId).boundingBox();
@@ -349,16 +377,30 @@ async function dragRowOnto(
   await expect(preview(page)).toBeHidden();
 }
 
-/** Pick a row up with Space, move it down `steps` rows and drop it with Space. */
-async function keyboardMoveDown(page: Page, rowId: string, steps: number): Promise<void> {
+/** Pick a row up with Space and move it down `steps` rows, still holding it. */
+async function keyboardHoldDown(page: Page, rowId: string, steps: number): Promise<void> {
   await row(page, rowId).focus();
   await page.keyboard.press('Space');
   await expect(preview(page), 'The keyboard drag should start').toBeVisible();
   for (let step = 0; step < steps; step++) {
     await page.keyboard.press('ArrowDown');
   }
+}
+
+/** Pick a row up with Space, move it down `steps` rows and drop it with Space. */
+async function keyboardMoveDown(page: Page, rowId: string, steps: number): Promise<void> {
+  await keyboardHoldDown(page, rowId, steps);
   await page.keyboard.press('Space');
   await expect(preview(page)).toBeHidden();
+}
+
+/** How far below the top edge of its viewport a rendered row starts (px), or null if not rendered */
+async function rowTop(page: Page, list: ViewportId, rowId: string): Promise<number | null> {
+  return viewport(page, list).evaluate((element, id) => {
+    const rendered = element.querySelector(`[data-draggable-id="${id}"]`);
+    if (!rendered) return null;
+    return Math.round(rendered.getBoundingClientRect().top - element.getBoundingClientRect().top);
+  }, rowId);
 }
 
 async function expectDrop(page: Page, sourceIndex: number, destinationIndex: number) {

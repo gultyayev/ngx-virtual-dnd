@@ -809,22 +809,28 @@ export class VirtualForDirective<T> implements OnInit, OnDestroy {
     } = params;
     const trackByFn = this.vdndVirtualForTrackBy();
     const itemsToRender: RenderEntry<T>[] = [];
+    const placeholder: RenderEntry<T> | null =
+      showPlaceholder && placeholderIndex >= 0
+        ? {
+            type: 'placeholder',
+            key: PLACEHOLDER_KEY,
+            context: null,
+            visualIndex: placeholderIndex,
+          }
+        : null;
 
-    // Track placeholder insertion with a flag instead of re-scanning itemsToRender
-    // with `.some()` on every iteration (which made the build loop O(n²)).
-    let placeholderInserted = false;
+    // The placeholder goes where the whole list has it: before the item at its index, before the
+    // rows when its slot is above them and after them when below. A slot that a jump moved out of
+    // the range never leaves it among the rows: with a viewport, it would push them out of place.
+    if (placeholder && placeholderIndex < start) {
+      itemsToRender.push(placeholder);
+    }
 
     // Build render list for visible range
     for (let i = start; i <= end && i < items.length; i++) {
       // Insert placeholder before item at placeholderIndex
-      if (showPlaceholder && placeholderIndex === i && !placeholderInserted) {
-        itemsToRender.push({
-          type: 'placeholder',
-          key: PLACEHOLDER_KEY,
-          context: null,
-          visualIndex: placeholderIndex,
-        });
-        placeholderInserted = true;
+      if (placeholder && placeholderIndex === i) {
+        itemsToRender.push(placeholder);
       }
 
       const item = items[i];
@@ -842,14 +848,9 @@ export class VirtualForDirective<T> implements OnInit, OnDestroy {
       });
     }
 
-    // Add placeholder at end if needed
-    if (showPlaceholder && placeholderIndex >= items.length && !placeholderInserted) {
-      itemsToRender.push({
-        type: 'placeholder',
-        key: PLACEHOLDER_KEY,
-        context: null,
-        visualIndex: placeholderIndex,
-      });
+    // After the rows: a slot below them or past the last item
+    if (placeholder && placeholderIndex > Math.min(end, items.length - 1)) {
+      itemsToRender.push(placeholder);
     }
 
     // Keep dragged item view alive when scrolled out of range
