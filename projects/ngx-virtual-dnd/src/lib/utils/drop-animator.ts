@@ -1,3 +1,4 @@
+import { isDevMode } from '@angular/core';
 import {
   DEFAULT_DROP_DURATION,
   DEFAULT_DROP_EASING,
@@ -72,41 +73,22 @@ export class DropAnimator {
     };
 
     let ghostAnimation: Animation;
-    if (target) {
-      const from = ghost.getBoundingClientRect();
-      const dx = target.rect.left - from.left;
-      const dy = target.rect.top - from.top;
-      // Travel on top of the preview's own position transform (width/height must not be
-      // composited, so the base transform is repeated instead of using composite: 'add').
-      // Not with the `translate` property: these keyframes replace what they animate, and
-      // the app may set its own `translate` on the preview (a nudge off the pointer).
-      const base = ghost.style.transform;
-      ghostAnimation = ghost.animate(
-        [
-          {
-            transform: `${base} translate(0px, 0px)`,
-            width: `${from.width}px`,
-            height: `${from.height}px`,
-          },
-          {
-            transform: `${base} translate(${dx}px, ${dy}px)`,
-            width: `${target.rect.width}px`,
-            height: `${target.rect.height}px`,
-          },
-        ],
-        timing,
-      );
-      // Keep the real item invisible until the ghost lands on it, so it is never seen twice.
-      const hideAnimation = target.element.animate([{ opacity: 0 }, { opacity: 0 }], {
-        duration: timing.duration,
-      });
-      this.#hidden = { element: target.element, animation: hideAnimation };
-      hiddenTargets.set(target.element, hideAnimation);
-    } else {
-      ghostAnimation = ghost.animate([{ opacity: 1 }, { opacity: 0 }], timing);
+    try {
+      ghostAnimation = this.#animate(ghost, target, timing);
+    } catch (error) {
+      // The browser rejected the animation (an easing it doesn't support, for example): end
+      // the drop now, with the item shown, instead of leaving the ghost on screen
+      this.cancel();
+      if (isDevMode()) {
+        console.warn(
+          '[ngx-virtual-dnd] The drop animation failed; the drop ends without it',
+          error,
+        );
+      }
+      onDone();
+      return;
     }
 
-    this.#ghostAnimation = ghostAnimation;
     ghostAnimation.onfinish = () => {
       if (this.#ghostAnimation !== ghostAnimation) return;
       this.cancel();
@@ -127,6 +109,53 @@ export class DropAnimator {
       }
       hidden.animation.cancel();
     }
+  }
+
+  /**
+   * Start the ghost's animation (and the one hiding the target), recording them so `cancel()`
+   * stops them. Throws what `animate()` throws.
+   */
+  #animate(
+    ghost: HTMLElement,
+    target: DropAnimationTarget | null,
+    timing: KeyframeAnimationOptions,
+  ): Animation {
+    if (target) {
+      const from = ghost.getBoundingClientRect();
+      const dx = target.rect.left - from.left;
+      const dy = target.rect.top - from.top;
+      // Travel on top of the preview's own position transform (width/height must not be
+      // composited, so the base transform is repeated instead of using composite: 'add').
+      // Not with the `translate` property: these keyframes replace what they animate, and
+      // the app may set its own `translate` on the preview (a nudge off the pointer).
+      const base = ghost.style.transform;
+      const ghostAnimation = ghost.animate(
+        [
+          {
+            transform: `${base} translate(0px, 0px)`,
+            width: `${from.width}px`,
+            height: `${from.height}px`,
+          },
+          {
+            transform: `${base} translate(${dx}px, ${dy}px)`,
+            width: `${target.rect.width}px`,
+            height: `${target.rect.height}px`,
+          },
+        ],
+        timing,
+      );
+      this.#ghostAnimation = ghostAnimation;
+      // Keep the real item invisible until the ghost lands on it, so it is never seen twice.
+      const hideAnimation = target.element.animate([{ opacity: 0 }, { opacity: 0 }], {
+        duration: timing.duration,
+      });
+      this.#hidden = { element: target.element, animation: hideAnimation };
+      hiddenTargets.set(target.element, hideAnimation);
+      return ghostAnimation;
+    }
+    const ghostAnimation = ghost.animate([{ opacity: 1 }, { opacity: 0 }], timing);
+    this.#ghostAnimation = ghostAnimation;
+    return ghostAnimation;
   }
 
   #duration(): number {

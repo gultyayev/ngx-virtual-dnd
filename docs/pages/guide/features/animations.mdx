@@ -40,6 +40,7 @@ export const appConfig: ApplicationConfig = {
 
 - The slide animates the `translate` CSS property, so it runs on the compositor. It works with virtual scrolling and with [dynamic heights](/guide/features/dynamic-heights).
 - It is skipped when the user has turned on reduced motion (`prefers-reduced-motion: reduce`).
+- An easing the browser doesn't support skips the slide or the drop animation, with a warning in dev mode.
 - If the placeholder moves again mid-slide, rows continue from where they currently are.
 - Drop positions are calculated from geometry, so a row that is still sliding never changes where an item lands.
 - Rows also slide on drop or cancel. After a drop they usually already sit in their final slots, so a slide in progress simply finishes. After a cancel, displaced rows slide back.

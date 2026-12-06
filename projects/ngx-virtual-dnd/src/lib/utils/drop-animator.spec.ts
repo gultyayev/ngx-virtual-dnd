@@ -95,6 +95,56 @@ describe('DropAnimator', () => {
     expect(last(element).cancel).toHaveBeenCalled();
   });
 
+  // An easing the browser doesn't support (a consumer's dropEasing) makes animate() throw
+  it('ends at once, with the target shown, when the browser rejects the animation', () => {
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const ghost = createGhost();
+    const element = document.createElement('div');
+    const onDone = jest.fn();
+    const hide = jest.fn();
+    Element.prototype.animate = function (this: Element) {
+      if (this === ghost) {
+        throw new TypeError("'bounce' is not a valid value for easing");
+      }
+      hide();
+      return { cancel: hide, onfinish: null } as unknown as Animation;
+    } as typeof Element.prototype.animate;
+    const animator = new DropAnimator({ dropEasing: 'bounce' });
+
+    expect(() =>
+      animator.play(ghost, { element, rect: rect(0, 0, 200, 50) }, onDone),
+    ).not.toThrow();
+
+    expect(onDone).toHaveBeenCalledTimes(1);
+    expect(warn).toHaveBeenCalledTimes(1);
+    // The glide failed first: the target was never hidden
+    expect(hide).not.toHaveBeenCalled();
+    warn.mockRestore();
+  });
+
+  it('cancels the glide when the browser rejects the animation that hides the target', () => {
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const ghost = createGhost();
+    const element = document.createElement('div');
+    const onDone = jest.fn();
+    const glide = { cancel: jest.fn(), onfinish: null } as unknown as Animation;
+    Element.prototype.animate = function (this: Element) {
+      if (this === element) {
+        throw new TypeError("'bounce' is not a valid value for easing");
+      }
+      return glide;
+    } as typeof Element.prototype.animate;
+    const animator = new DropAnimator({});
+
+    animator.play(ghost, { element, rect: rect(0, 0, 200, 50) }, onDone);
+
+    expect(glide.cancel).toHaveBeenCalled();
+    expect(glide.onfinish).toBeNull();
+    expect(onDone).toHaveBeenCalledTimes(1);
+    expect(warn).toHaveBeenCalledTimes(1);
+    warn.mockRestore();
+  });
+
   it('cancel() reveals the target immediately without reporting completion', () => {
     const ghost = createGhost();
     const element = document.createElement('div');

@@ -1,4 +1,4 @@
-import { afterNextRender, Injector } from '@angular/core';
+import { afterNextRender, Injector, isDevMode } from '@angular/core';
 import {
   DEFAULT_SHIFT_DURATION,
   DEFAULT_SHIFT_EASING,
@@ -82,6 +82,9 @@ export class ShiftAnimator {
   readonly #running = new Map<HTMLElement, RunningShift>();
   #snapshot: Map<HTMLElement, MeasuredPosition> | null = null;
   readonly #motion = new MotionPreference();
+
+  /** Whether a failed animation was reported (once per animator, not per row and frame) */
+  #warned = false;
   #wasDragging = false;
   #lastPlaceholderIndex = -1;
 
@@ -252,11 +255,23 @@ export class ShiftAnimator {
   #start({ element, x, y, additive }: PendingShift): void {
     this.#running.get(element)?.animation.cancel();
 
-    const animation = element.animate([{ translate: `${x}px ${y}px` }, { translate: '0px 0px' }], {
-      duration: this.#duration(),
-      easing: this.#config.shiftEasing ?? DEFAULT_SHIFT_EASING,
-      composite: additive ? 'add' : 'replace',
-    });
+    let animation: Animation;
+    try {
+      animation = element.animate([{ translate: `${x}px ${y}px` }, { translate: '0px 0px' }], {
+        duration: this.#duration(),
+        easing: this.#config.shiftEasing ?? DEFAULT_SHIFT_EASING,
+        composite: additive ? 'add' : 'replace',
+      });
+    } catch (error) {
+      // The browser rejected the animation (an easing it doesn't support, for example). The row
+      // is in its slot already (layout moved it), so it just doesn't slide.
+      this.#forget(element);
+      if (!this.#warned && isDevMode()) {
+        this.#warned = true;
+        console.warn('[ngx-virtual-dnd] The shift animation failed; rows move without it', error);
+      }
+      return;
+    }
     const shift = { animation, x, y, additive };
     this.#running.set(element, shift);
     runningShifts.set(element, shift);

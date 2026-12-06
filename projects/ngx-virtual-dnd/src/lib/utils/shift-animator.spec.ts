@@ -137,6 +137,30 @@ describe('ShiftAnimator', () => {
     );
   });
 
+  // An easing the browser doesn't support (a consumer's shiftEasing) makes animate() throw
+  it('leaves the rows in place, warning once, when the browser rejects the animation', () => {
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const error = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    Element.prototype.animate = () => {
+      throw new TypeError("'bounce' is not a valid value for easing");
+    };
+    const a = createElement(0);
+    const b = createElement(50);
+    entries = [
+      ['a', a],
+      ['b', b],
+    ];
+    const animator = createAnimator({ shiftDuration: 150, shiftEasing: 'bounce' });
+    render(animator, true, 1);
+
+    render(animator, true, 2, () => tops.set(b, 100));
+    render(animator, true, 1, () => tops.set(b, 50));
+
+    expect(error).not.toHaveBeenCalled();
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(shiftOffsetY(b)).toBe(0);
+  });
+
   it('animates the translate property with a replace effect so it can run on the compositor', () => {
     const b = createElement(50);
     entries = [['b', b]];
