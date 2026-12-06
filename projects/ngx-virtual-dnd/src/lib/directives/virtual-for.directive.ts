@@ -414,6 +414,8 @@ export class VirtualForDirective<T> implements OnInit, OnDestroy {
       itemKeys: this.#itemKeys,
       droppableId: this.#effectiveDroppableId,
       excludedIndex: this.#excludedDraggedIndex,
+      // The dragged item's (see #placeholderHeight)
+      placeholderHeight: () => this.#dragState.draggedItem()?.height ?? 0,
     });
 
     // Measure item heights in dynamic height mode: the directive's own input, or the viewport's

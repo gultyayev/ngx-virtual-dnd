@@ -651,6 +651,7 @@ export class VirtualScrollContainerComponent<T>
       // Read when the effect runs: a subclass can override the input with a field of its own
       droppableId: () => this.droppableId(),
       excludedIndex: this.#draggedItemIndex,
+      placeholderHeight: this.placeholderHeight,
     });
 
     // Keyboard drag autoscroll: keep the placeholder visible. Arrow keys call

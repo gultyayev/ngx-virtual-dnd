@@ -128,6 +128,9 @@ Scroll insets in nested scrollers, list components and plain `@for` lists are te
 `/nested-scroll` (`?constrain=true`), and overlaid content on a `vdnd-virtual-viewport` on
 `/virtual-viewport?insets=true`.
 
+`/tall-card` drags cards 200px tall into lists of 50px rows, one of each kind (`?rows=3` for lists
+too short to scroll).
+
 ### 9) Scrub animations instead of waiting for them
 
 Shift animations are WAAPI animations: start them with a long duration

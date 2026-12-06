@@ -1328,6 +1328,225 @@ describe('DragIndexCalculatorService', () => {
     });
   });
 
+  // A 200px card among 50px rows, in a 300px list of 30 rows. Grabbed below its middle, its probe
+  // (half a row below its top) can't reach the last rows of a list that makes room for one row:
+  // with the pointer at the bottom edge of the list scrolled to its end, it is still above them.
+  describe('a tall preview grabbed below its middle at the end of a list', () => {
+    const rowOffsets = Array.from({ length: 31 }, (_, i) => i * 50);
+
+    /** A list's scroll element, scrolled to `scrollTop` of a range of rows and `room` px below */
+    function scrollTo(element: HTMLElement, scrollTop: number, room = 0): void {
+      Object.defineProperty(element, 'scrollTop', { value: scrollTop, writable: true });
+      Object.defineProperty(element, 'scrollHeight', { value: 1500 + room, configurable: true });
+      Object.defineProperty(element, 'clientHeight', { value: 300, configurable: true });
+    }
+
+    interface TestList {
+      name: string;
+      droppable: HTMLElement;
+      scroller: HTMLElement;
+      /** The room the list makes below its rows for the placeholder of a drag from another list */
+      room: number;
+    }
+
+    /** A vdnd-virtual-scroll of fixed rows, which makes room for one row */
+    function createRowList(): TestList {
+      const droppable = createVirtualDroppable('virtual-scroll', {
+        itemHeight: 50,
+        totalItems: 30,
+        containerHeight: 300,
+      });
+      service.registerStrategy(
+        'virtual-scroll',
+        new MockStrategy(rowOffsets, (offset) => Math.floor(offset / 50), 30),
+        { placeholderHeight: () => 50 },
+      );
+      const scroller = droppable.querySelector<HTMLElement>('vdnd-virtual-scroll')!;
+      return { name: 'vdnd-virtual-scroll', droppable, scroller, room: 50 };
+    }
+
+    /** A vdnd-virtual-viewport, which makes room for the whole card */
+    function createCardList(): TestList {
+      const viewport = document.createElement('vdnd-virtual-viewport');
+      viewport.setAttribute('data-virtual-viewport', '');
+      viewport.setAttribute('data-droppable-id', 'viewport');
+      viewport.setAttribute('data-droppable-group', 'test-group');
+      viewport.setAttribute('data-item-height', '50');
+      jest.spyOn(viewport, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 300, 300));
+      service.registerStrategy(
+        'viewport',
+        new MockStrategy(rowOffsets, (offset) => Math.floor(offset / 50), 30),
+      );
+      return { name: 'vdnd-virtual-viewport', droppable: viewport, scroller: viewport, room: 200 };
+    }
+
+    const indexAt = (droppable: HTMLElement, pointerY: number, grabY: number, height = 200) =>
+      service.calculatePlaceholderIndex({
+        droppableElement: droppable,
+        position: { x: 10, y: pointerY },
+        previousPosition: null,
+        grabOffset: { x: 10, y: grabY },
+        draggedItemHeight: height,
+        sourceDroppableId: 'other-list',
+        sourceIndex: 0,
+      }).index;
+
+    it.each([100, 180])('reaches the end slot when grabbed %spx down', (grabY) => {
+      for (const { name, droppable, scroller, room } of [createRowList(), createCardList()]) {
+        scrollTo(scroller, 1200 + room, room);
+        expect({ name, index: indexAt(droppable, 290, grabY) }).toEqual({ name, index: 30 });
+      }
+    });
+
+    // The placeholder renders a frame after the slot is known, and its room only then adds to the
+    // scroll range: the slots must not change with it
+    it('keeps each slot when the list makes room for the placeholder', () => {
+      const pointers = [60, 120, 160, 200, 240, 270, 290];
+      for (const { name, droppable, scroller, room } of [createRowList(), createCardList()]) {
+        for (const scrollTop of [1200, 1100]) {
+          scrollTo(scroller, scrollTop);
+          const before = pointers.map((y) => indexAt(droppable, y, 180));
+          scrollTo(scroller, scrollTop, room);
+          const after = pointers.map((y) => indexAt(droppable, y, 180));
+          expect({ name, scrollTop, slots: after }).toEqual({ name, scrollTop, slots: before });
+        }
+      }
+    });
+
+    // Its probe reaches the last row only with the pointer on the last pixel of the list
+    it('reaches the end slot as easily when the preview is hardly too tall', () => {
+      const { droppable, scroller } = createRowList();
+      scrollTo(scroller, 1250, 50);
+      const slots = [240, 260, 270, 299].map((y) => indexAt(droppable, y, 74, 75));
+      expect(slots).toEqual([28, 29, 29, 30]);
+    });
+
+    // constrainToContainer clamps the items of the list that sets it, not those from other lists
+    it('reaches the end slot of a list that constrains its own items', () => {
+      for (const { name, droppable, scroller, room } of [createRowList(), createCardList()]) {
+        droppable.setAttribute('data-constrain-to-container', '');
+        scrollTo(scroller, 1200 + room, room);
+        expect({ name, index: indexAt(droppable, 290, 180) }).toEqual({ name, index: 30 });
+      }
+    });
+
+    // Rows 25-29 show, and the room for one row below them: the probe goes through each row, the
+    // last one too, before the room below it snaps to the end slot
+    it('reaches the slots before the end too, one after the other', () => {
+      for (const height of [50, 200]) {
+        const { droppable, scroller } = createRowList();
+        scrollTo(scroller, 1250, 50);
+        const slots: number[] = [];
+        for (let y = 0; y < 300; y += 0.5) {
+          const slot = indexAt(droppable, y, height - 20, height);
+          if (slots.at(-1) !== slot) slots.push(slot);
+        }
+        expect({ height, slots: slots.filter((slot) => slot >= 25) }).toEqual({
+          height,
+          slots: [25, 26, 27, 28, 29, 30],
+        });
+      }
+    });
+
+    // Autoscroll takes the list on towards its end: the slot slides on with it, rather than
+    // jumping to the end slot once the list gets there
+    it('slides on as the list scrolls to its end', () => {
+      const { droppable, scroller } = createRowList();
+      const slots = [1150, 1175, 1200, 1225, 1250].map((scrollTop) => {
+        scrollTo(scroller, scrollTop, 50);
+        return indexAt(droppable, 290, 180);
+      });
+      expect(slots).toEqual([26, 27, 28, 30, 30]);
+    });
+
+    // Rows still below the list scroll into view (autoscroll): the end is not under the pointer
+    it('keeps the probed slot while the list can scroll further', () => {
+      for (const { name, droppable, scroller, room } of [createRowList(), createCardList()]) {
+        scrollTo(scroller, 600, room);
+        expect({ name, index: indexAt(droppable, 290, 100) }).toEqual({ name, index: 16 });
+      }
+    });
+
+    // A list that makes room for the whole card: the probe reaches the end by itself, and an item
+    // picked up there leaves its slot as soon as its probe does
+    it('keeps the probed slot where the probe can reach the end', () => {
+      const { droppable, scroller } = createCardList();
+      scrollTo(scroller, 1400, 200);
+      // The probe is 155px above the pointer, in row 28 (1400-1450px)
+      expect(indexAt(droppable, 200, 180)).toBe(28);
+    });
+
+    // A droppable can go on below the rows it scrolls: a footer with an "Add a card" button
+    it('keeps the end slot with the pointer below the rows', () => {
+      const { droppable, scroller } = createRowList();
+      scrollTo(scroller, 1250, 50);
+      const slots = [295, 305, 330, 355].map((y) => indexAt(droppable, y, 180));
+      expect(slots).toEqual([30, 30, 30, 30]);
+    });
+  });
+
+  // At the bottom edge of a list scrolled to its end, with a preview no taller than its rows
+  describe('the slots before the end of a list', () => {
+    it('are reachable in a plain list that shrinks as its last row is dragged', () => {
+      // The second of two rows is dragged: hidden, so the list is only as tall as the first, plus
+      // its 12px padding
+      const droppable = createDroppable('plain-list', 2);
+      jest.spyOn(droppable, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 300, 74));
+
+      const slots = [
+        { pointerY: 30, grabY: 25 },
+        { pointerY: 30, grabY: 45 },
+        { pointerY: 65, grabY: 45 },
+      ].map(
+        ({ pointerY, grabY }) =>
+          service.calculatePlaceholderIndex({
+            droppableElement: droppable,
+            position: { x: 10, y: pointerY },
+            previousPosition: null,
+            grabOffset: { x: 10, y: grabY },
+            draggedItemHeight: 50,
+            sourceDroppableId: 'plain-list',
+            sourceIndex: 1,
+          }).index,
+      );
+
+      expect(slots).toEqual([0, 0, 0]);
+    });
+
+    it('are reachable in a list of rows shorter than its height estimate', () => {
+      // 30 rows of 40px, estimated at 120px, scrolled to the end: rows 22.5-30 show
+      const viewport = document.createElement('vdnd-virtual-viewport');
+      viewport.setAttribute('data-virtual-viewport', '');
+      viewport.setAttribute('data-droppable-id', 'dynamic');
+      viewport.setAttribute('data-item-height', '120');
+      jest.spyOn(viewport, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 300, 300));
+      Object.defineProperty(viewport, 'scrollTop', { value: 900, writable: true });
+      Object.defineProperty(viewport, 'scrollHeight', { value: 1200 });
+      Object.defineProperty(viewport, 'clientHeight', { value: 300 });
+      const rowOffsets = Array.from({ length: 31 }, (_, i) => i * 40);
+      service.registerStrategy(
+        'dynamic',
+        new MockStrategy(rowOffsets, (offset) => Math.floor(offset / 40), 30),
+      );
+
+      // The middle of rows 26, 27 and 28, with the item held by its middle
+      const slots = [160, 200, 240].map(
+        (y) =>
+          service.calculatePlaceholderIndex({
+            droppableElement: viewport,
+            position: { x: 10, y },
+            previousPosition: null,
+            grabOffset: { x: 10, y: 20 },
+            draggedItemHeight: 40,
+            sourceDroppableId: 'other-list',
+            sourceIndex: 0,
+          }).index,
+      );
+
+      expect(slots).toEqual([26, 27, 28]);
+    });
+  });
+
   it('measures the rows of a vdnd-virtual-scroll from below its top inset', () => {
     // The rows start 40px down its scroll area: scrolled 120px, they are scrolled 80px
     const droppable = createVirtualDroppable('inset-list', { itemHeight: 50, totalItems: 20 });

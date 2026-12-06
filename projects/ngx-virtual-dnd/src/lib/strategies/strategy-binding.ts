@@ -69,6 +69,8 @@ export interface ListStrategySource {
   droppableId: () => string | null | undefined;
   /** The dragged item's index while the drag is from this list, otherwise -1 */
   excludedIndex: () => number;
+  /** The height of the placeholder the list renders for an item dragged in from another list */
+  placeholderHeight: () => number;
 }
 
 /**
@@ -79,7 +81,8 @@ export interface ListStrategySource {
  * 1. Items: the strategy gets the item count, or their keys (see `setStrategyItems`). Kept apart
  *    from the exclusion, so a drag starting or ending never enumerates the keys again.
  * 2. Registration: drag code finds the strategy by the list's droppable ID
- *    (`DragIndexCalculatorService`). A changed ID or strategy unregisters the old one.
+ *    (`DragIndexCalculatorService`), with the item keys and the placeholder's height. A changed
+ *    ID or strategy unregisters the old one.
  * 3. Exclusion: during a drag from this list, the strategy closes up the dragged item's slot
  *    (`setExcludedIndex`); the total height keeps it.
  * 4. Source index: the list finds the dragged item by its key, so items added or removed above
@@ -99,7 +102,10 @@ export function bindListStrategy(source: ListStrategySource): void {
     const droppableId = source.droppableId();
     const strategy = source.strategy();
     if (droppableId) {
-      dragIndexCalculator.registerStrategy(droppableId, strategy, source.itemKeys);
+      dragIndexCalculator.registerStrategy(droppableId, strategy, {
+        itemKeys: source.itemKeys,
+        placeholderHeight: source.placeholderHeight,
+      });
       onCleanup(() => dragIndexCalculator.unregisterStrategy(droppableId));
     }
   });

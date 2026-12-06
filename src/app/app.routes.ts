@@ -17,6 +17,11 @@ export const routes: Routes = [
       import('./dynamic-height-demo/dynamic-height-demo').then((m) => m.DynamicHeightDemoComponent),
   },
   {
+    path: 'tall-card',
+    loadComponent: () =>
+      import('./tall-card-demo/tall-card-demo').then((m) => m.TallCardDemoComponent),
+  },
+  {
     path: 'mid-drag-mount',
     loadComponent: () =>
       import('./mid-drag-mount-demo/mid-drag-mount-demo').then((m) => m.MidDragMountDemoComponent),

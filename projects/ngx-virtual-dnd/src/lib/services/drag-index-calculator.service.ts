@@ -79,24 +79,40 @@ export class DragIndexCalculatorService {
   /** The item keys of the lists that registered a strategy with them, by droppable ID */
   readonly #itemKeys = new Map<string, () => readonly unknown[]>();
 
+  /**
+   * The height of the placeholder each list that registered a strategy renders for an item dragged
+   * in from another list, by droppable ID
+   */
+  readonly #placeholderHeights = new Map<string, () => number>();
+
   /** Cached droppable metadata to avoid repeated DOM queries during drag */
   readonly #droppableCache = new Map<HTMLElement, DroppableCache>();
 
   /**
    * Register a virtual scroll strategy for a droppable.
    * Used by virtual scroll components to provide dynamic height lookups, with `itemKeys` to read
-   * the keys of their items (see getItemKeys).
+   * the keys of their items (see getItemKeys) and `placeholderHeight`, the height of the
+   * placeholder they render for an item dragged in from another list (the dragged item's when not
+   * given).
    */
   registerStrategy(
     droppableId: string,
     strategy: VirtualScrollStrategy,
-    itemKeys?: () => readonly unknown[],
+    {
+      itemKeys,
+      placeholderHeight,
+    }: { itemKeys?: () => readonly unknown[]; placeholderHeight?: () => number } = {},
   ): void {
     this.#strategies.set(droppableId, strategy);
     if (itemKeys) {
       this.#itemKeys.set(droppableId, itemKeys);
     } else {
       this.#itemKeys.delete(droppableId);
+    }
+    if (placeholderHeight) {
+      this.#placeholderHeights.set(droppableId, placeholderHeight);
+    } else {
+      this.#placeholderHeights.delete(droppableId);
     }
   }
 
@@ -106,6 +122,7 @@ export class DragIndexCalculatorService {
   unregisterStrategy(droppableId: string): void {
     this.#strategies.delete(droppableId);
     this.#itemKeys.delete(droppableId);
+    this.#placeholderHeights.delete(droppableId);
   }
 
   /**
@@ -319,15 +336,6 @@ export class DragIndexCalculatorService {
     const previewCenterY = previewTopY + previewHeight / 2;
 
     const isSameList = sourceDroppableId !== null && sourceDroppableId === currentDroppableId;
-    let placeholderIndex = probePlaceholderIndex({
-      previewTopY,
-      previewHeight,
-      itemHeight,
-      listTopY: rect.top,
-      scrollTop: currentScrollTop,
-      strategy,
-      sourceIndex: isSameList ? sourceIndex : null,
-    });
 
     // Get total items using cached strategy to avoid duplicate DOM queries
     let totalItems: number;
@@ -338,16 +346,61 @@ export class DragIndexCalculatorService {
       totalItems = this.#getTotalItemCount(droppableElement, draggedItemHeight, cache);
     }
 
-    // Edge detection: allow dropping at the END of the list when cursor is near bottom edge.
-    // Due to max scroll limits, the math alone can't reach totalItems when the list is longer
-    // than the viewport. If cursor is in the bottom portion of the container and we're at
-    // or past the last visible slot, snap to totalItems.
     // The bottom edge is that of the part of the container nothing pinned over it covers.
     const uncovered = uncoveredRect(cache.scrollContainer, rect);
-    const isNearBottomEdge = uncovered !== null && uncovered.bottom - previewCenterY < itemHeight;
-    if (isNearBottomEdge && placeholderIndex >= totalItems - 1) {
-      placeholderIndex = totalItems;
+
+    /**
+     * The slot of the preview moved down by `offset` px, the end slot once its probe is at the last
+     * row within a row of `edge`
+     */
+    const slotAt = (offset: number, edge = uncovered?.bottom): number => {
+      const index = probePlaceholderIndex({
+        previewTopY: previewTopY + offset,
+        previewHeight,
+        itemHeight,
+        listTopY: rect.top,
+        scrollTop: currentScrollTop,
+        strategy,
+        sourceIndex: isSameList ? sourceIndex : null,
+      });
+      // Edge detection: allow dropping at the END of the list when cursor is near bottom edge.
+      // Due to max scroll limits, the math alone can't reach totalItems when the list is longer
+      // than the viewport. If cursor is in the bottom portion of the container and we're at
+      // or past the last visible slot, snap to totalItems. Measured from the probe (the center,
+      // capped half a row below the preview's top): the center of a preview more than three rows
+      // tall is that near while the probe is still on the last row, which would never show.
+      const probeY = Math.min(previewCenterY, previewTopY + itemHeight / 2) + offset;
+      const isNearBottomEdge = edge !== undefined && edge - probeY < itemHeight;
+      return isNearBottomEdge && index >= totalItems - 1 ? totalItems : index;
+    };
+
+    // A preview taller than the rows, held far below its probe (half a row below its top): even
+    // with the pointer at the end of the list, the probe can be above the last rows. When the end
+    // slot is not reached with the pointer half a row above that end, the probe slides down to the
+    // pointer as it nears the end: it is no further above the pointer than the end is below it,
+    // so each slot up to the end gets its turn. The end is known before the placeholder renders
+    // (see #listEnd), so a slot stays when the list makes room for it.
+    let slide = 0;
+    if (previewHeight > itemHeight && uncovered !== null) {
+      const end = this.#listEnd(cache, {
+        rowsEnd:
+          rect.top -
+          currentScrollTop +
+          (strategy?.getTotalHeight(totalItems) ?? totalItems * itemHeight),
+        // A placeholder that takes the dragged item's own slot adds nothing
+        room: isSameList ? 0 : this.#placeholderHeightOf(cache, draggedItemHeight),
+        uncovered,
+      });
+      const toEnd = Math.max(0, end - position.y);
+      const pointerBelowProbe = position.y - (previewTopY + itemHeight / 2);
+      if (
+        pointerBelowProbe > toEnd &&
+        slotAt(end - position.y - itemHeight / 2, end) < totalItems
+      ) {
+        slide = pointerBelowProbe - toEnd;
+      }
     }
+    let placeholderIndex = slotAt(slide);
 
     // When the preview is constrained to the container bounds, large dragged items can
     // cover the first/last slots while their center never reaches them. Snap to edges
@@ -381,6 +434,32 @@ export class DragIndexCalculatorService {
     placeholderIndex = Math.max(0, Math.min(placeholderIndex, totalItems));
 
     return { index: placeholderIndex, placeholderId: END_OF_LIST };
+  }
+
+  /**
+   * The viewport Y where a pointer moving down a droppable ends once the list is scrolled to its
+   * end: the end of its rows (`rowsEnd`) with the `room` it makes below them for the placeholder,
+   * or for a list that scrolls its rows itself the uncovered bottom edge of its scroll element
+   * when that is lower (the rows end above it). A pointer below it, over a footer inside the
+   * droppable, counts as at the end. Page-scroll content ends with its rows: its droppable spans
+   * them, and the placeholder moves the rows after it on past its box.
+   */
+  #listEnd(
+    cache: DroppableCache,
+    { rowsEnd, room, uncovered }: { rowsEnd: number; room: number; uncovered: DOMRect },
+  ): number {
+    if (cache.containerType === 'virtualContent') {
+      return rowsEnd;
+    }
+    return Math.max(uncovered.bottom, rowsEnd + room);
+  }
+
+  /** The height of the placeholder a list renders for an item dragged in from another list */
+  #placeholderHeightOf(cache: DroppableCache, draggedItemHeight: number): number {
+    const placeholderHeight = cache.droppableId
+      ? this.#placeholderHeights.get(cache.droppableId)
+      : undefined;
+    return placeholderHeight?.() ?? draggedItemHeight;
   }
 
   /** The strategy the list has registered now, if any */

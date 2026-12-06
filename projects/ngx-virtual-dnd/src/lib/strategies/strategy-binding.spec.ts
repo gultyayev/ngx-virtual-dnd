@@ -39,6 +39,7 @@ describe('strategy binding', () => {
           },
           droppableId,
           excludedIndex,
+          placeholderHeight: () => 50,
         }),
       );
       TestBed.tick();

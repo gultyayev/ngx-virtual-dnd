@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { DemoPage, ListName } from './fixtures/demo.page';
-import { waitForFrames } from './fixtures/drag-sync';
+import { settleDragPosition, waitForActiveDroppable, waitForFrames } from './fixtures/drag-sync';
 
 test.describe('Drop Position Accuracy', () => {
   let demoPage: DemoPage;
@@ -174,4 +174,37 @@ test.describe('Drop Position Accuracy', () => {
     // Verify the order: item1, item2, item0
     expect((await demoPage.getItemIds('list1')).slice(0, 3)).toEqual([id1, id2, id0]);
   });
+});
+
+// An `@for` of draggables is only as tall as the rows it shows, and renders no placeholder: while
+// its last row is dragged, it ends below the row before
+test('the last row of a plain list moves up by one', async ({ page }) => {
+  await page.goto('/interactive-children', { waitUntil: 'domcontentloaded' });
+  const list = page.locator('[data-droppable-id="buttons"]');
+  await list.scrollIntoViewIfNeeded();
+  const centerOf = async (id: string): Promise<{ x: number; y: number }> => {
+    const box = await list.locator(`[data-draggable-id="${id}"]`).boundingBox();
+    if (!box) throw new Error(`Could not get the bounding box of ${id}`);
+    return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  };
+
+  const source = await centerOf('button-3');
+  await page.mouse.move(source.x, source.y);
+  await page.mouse.down();
+  await page.mouse.move(source.x, source.y - 10, { steps: 2 });
+  await expect(page.getByTestId('vdnd-drag-preview')).toBeVisible();
+
+  // Measured after the drag starts: the page centers the list, which has shrunk by a row
+  const target = await centerOf('button-2');
+  await page.mouse.move(target.x, target.y, { steps: 10 });
+  await settleDragPosition(page, target.x, target.y);
+  await waitForActiveDroppable(page, 'buttons');
+  await page.mouse.up();
+
+  await expect(async () => {
+    const ids = await list
+      .locator('[data-draggable-id]')
+      .evaluateAll((rows) => rows.map((row) => row.getAttribute('data-draggable-id')));
+    expect(ids).toEqual(['button-1', 'button-3', 'button-2']);
+  }).toPass();
 });
