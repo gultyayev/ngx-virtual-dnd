@@ -177,7 +177,7 @@ describe('ElementCloneService', () => {
       expect(clone.querySelector('[data-draggable-id], [data-droppable-id]')).toBeNull();
     });
 
-    it('should disable interactive elements', () => {
+    it('should take clicks and focus from interactive elements', () => {
       const source = document.createElement('div');
       source.innerHTML = `
         <button>Click me</button>
@@ -194,7 +194,8 @@ describe('ElementCloneService', () => {
       expect(button.style.pointerEvents).toBe('none');
       expect(button.getAttribute('tabindex')).toBe('-1');
       expect(button.getAttribute('aria-hidden')).toBe('true');
-      expect(button.hasAttribute('disabled')).toBe(true);
+      // Enabled, as in the item: `disabled` would give it the item's `:disabled` look
+      expect(button.hasAttribute('disabled')).toBe(false);
 
       expect(input.style.pointerEvents).toBe('none');
       expect(link.style.pointerEvents).toBe('none');
@@ -212,7 +213,7 @@ describe('ElementCloneService', () => {
       expect(clone.hasAttribute('inert')).toBe(true);
     });
 
-    it('should disable an interactive root like an interactive descendant', () => {
+    it('should treat an interactive root like an interactive descendant', () => {
       const source = document.createElement('button');
       source.setAttribute('onclick', 'alert(1)');
 
@@ -220,8 +221,37 @@ describe('ElementCloneService', () => {
 
       expect(clone.style.pointerEvents).toBe('none');
       expect(clone.getAttribute('tabindex')).toBe('-1');
-      expect(clone.hasAttribute('disabled')).toBe(true);
+      expect(clone.hasAttribute('inert')).toBe(true);
+      expect(clone.hasAttribute('disabled')).toBe(false);
       expect(clone.hasAttribute('onclick')).toBe(false);
+    });
+
+    it("should show the item's controls as the item does, not in their disabled style", () => {
+      // The row component's own rule, which now reaches the clone (see the scoping test)
+      addStyles(
+        'button[_ngcontent-abc-c1]:disabled .icon[_ngcontent-abc-c1] { visibility: hidden; }',
+      );
+      const source = attach(document.createElement('div'));
+      source.innerHTML =
+        '<button type="button" _ngcontent-abc-c1><span class="icon" _ngcontent-abc-c1>x</span></button>';
+
+      const clone = attach(service.cloneElement(source));
+
+      expect(getComputedStyle(clone.querySelector('.icon') as HTMLElement).visibility).toBe(
+        getComputedStyle(source.querySelector('.icon') as HTMLElement).visibility,
+      );
+    });
+
+    // A control joins the form its `form` attribute names wherever it is: a submit would send
+    // the clone's values along with the item's
+    it("should keep the clone's controls out of the item's form", () => {
+      const source = document.createElement('div');
+      source.innerHTML =
+        '<input name="title" form="edit-form" /><button type="submit" form="edit-form">Save</button>';
+
+      const clone = service.cloneElement(source);
+
+      expect(clone.querySelector('[form]')).toBeNull();
     });
 
     it('should take focusable descendants out of the tab order', () => {
@@ -279,15 +309,31 @@ describe('ElementCloneService', () => {
       expect(clonedChild.style.color).toBe('rgb(0, 0, 255)');
     });
 
-    it('should remove Angular-specific attributes', () => {
+    it("should keep Angular's style scoping attributes, so component styles style the clone", () => {
+      // Emulated encapsulation scopes a component's rules with these attributes: `_nghost-*`
+      // for its host, `_ngcontent-*` for the elements of its template.
+      addStyles(
+        '[_nghost-abc-c1] { cursor: grab; } .cell[_ngcontent-abc-c1] { white-space: nowrap; }',
+      );
+      const source = attach(document.createElement('div'));
+      source.setAttribute('_nghost-abc-c1', '');
+      source.innerHTML = '<span class="cell" _ngcontent-abc-c1>Title</span>';
+
+      const clone = attach(service.cloneElement(source));
+
+      expect(getComputedStyle(clone).cursor).toBe('grab');
+      expect(getComputedStyle(clone.querySelector('.cell') as HTMLElement).whiteSpace).toBe(
+        'nowrap',
+      );
+    });
+
+    it("should remove Angular's binding reflections", () => {
       const source = document.createElement('div');
       source.setAttribute('ng-reflect-value', 'test');
-      source.setAttribute('_ngcontent-abc-123', '');
 
       const clone = service.cloneElement(source);
 
       expect(clone.hasAttribute('ng-reflect-value')).toBe(false);
-      expect(clone.hasAttribute('_ngcontent-abc-123')).toBe(false);
     });
 
     it('should remove vdnd-draggable-dragging class', () => {

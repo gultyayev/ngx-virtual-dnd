@@ -409,7 +409,7 @@ By default the preview is a styled clone of the dragged element. Supply a templa
 - The preview box is sized to the dragged element and keeps the point where the user grabbed the item under the pointer. `cursorOffset` (default `{ x: 8, y: 8 }`) is only a fallback for when no grab offset is known; library-started drags always have one.
 - The preview element (class `vdnd-drag-preview`) is `inert` and `aria-hidden="true"`: focus and screen readers skip it, so announce drags yourself.
 - It is moved into a body-level `div.vdnd-overlay-container` (this escapes ancestor `transform`s that would break `position: fixed`). Your component's styles still apply to elements in the preview template, but selectors that depend on ancestors (e.g. `.board .card`) no longer match — style the preview by its own classes.
-- The default clone keeps the item's `id` attributes (ID-based styles still apply), so during a drag the document has each of those IDs twice; a custom template avoids that.
+- The default clone keeps the item's `id` attributes and Angular's style scoping attributes, so ID-based rules and the item's component styles still apply (selectors through its ancestors, such as `.board .card` or `:host .card` in the list's component, don't: the clone renders under `<body>`). During a drag the document has each of those IDs twice; a custom template avoids that.
 
 The drop-position placeholder rendered inside lists is an empty element with the dragged item's height and the classes `vdnd-drag-placeholder vdnd-drag-placeholder-visible`. Style it globally:
 

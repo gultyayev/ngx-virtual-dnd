@@ -234,21 +234,22 @@ export class ElementCloneService {
   /**
    * Sanitize the clone to prevent interaction issues. The clone is a picture of the row: the
    * root gets the same treatment as its descendants, and nothing in it can take focus or reach
-   * assistive technology. Ids stay, so rules that style the row through an id style the clone.
+   * assistive technology. Ids and Angular's style scoping attributes (`_nghost-*`,
+   * `_ngcontent-*`) stay, so rules that style the row through an id or from its component's
+   * styles style the clone: the copied computed styles cover only some properties.
    */
   #sanitizeClone(clone: HTMLElement): void {
     const elements = [clone, ...Array.from(clone.querySelectorAll('*'))];
     for (const el of elements) {
       if (!(el instanceof HTMLElement)) continue;
 
-      // Remove event-related and Angular-specific attributes
+      // Remove event handler attributes and Angular's binding reflections (`ng-reflect-*`)
       const attrs = Array.from(el.attributes);
       attrs.forEach((attr) => {
         if (
           attr.name.startsWith('on') ||
           attr.name.startsWith('(') ||
-          attr.name.startsWith('ng-') ||
-          attr.name.startsWith('_ng')
+          attr.name.startsWith('ng-')
         ) {
           el.removeAttribute(attr.name);
         }
@@ -259,12 +260,18 @@ export class ElementCloneService {
       el.removeAttribute('data-draggable-id');
       el.removeAttribute('data-droppable-id');
 
+      // A control joins the form its `form` attribute names wherever it is in the document,
+      // and the clone's values would be submitted along with the item's
+      el.removeAttribute('form');
+
       if (el.hasAttribute('tabindex')) {
         el.setAttribute('tabindex', '-1');
       }
     }
 
-    // Disable interactive elements, the root included
+    // Interactive elements, the root included, take no clicks. They stay enabled, as in the
+    // item: `disabled` would show them in their `:disabled` style. The root is inert, so nothing
+    // in the clone takes focus or input either.
     const interactiveSelector = 'button, input, textarea, select, a, [contenteditable]';
     const interactiveElements = Array.from(clone.querySelectorAll(interactiveSelector));
     if (clone.matches(interactiveSelector)) {
@@ -275,7 +282,6 @@ export class ElementCloneService {
         el.style.pointerEvents = 'none';
         el.setAttribute('tabindex', '-1');
         el.setAttribute('aria-hidden', 'true');
-        el.setAttribute('disabled', 'true');
       }
     });
 

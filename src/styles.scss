@@ -4,7 +4,7 @@
  * (https://claude.ai/artifact/178zESCbcsVoQpsAPpKqAf; the demo app's class mapping is in its
  * project/rspress.md, "Demo app"). Shared classes live here (not in component SCSS) because
  * several are applied to elements rendered outside a single component's view: the library's
- * drag placeholder / drag-preview clone (which teleports to a body-level overlay) and Ionic
+ * drag placeholder / drag preview (which teleports to a body-level overlay) and Ionic
  * light-DOM content.
  *
  * DO NOT import Ionic's structure.css — it sets body { position: fixed; overflow: hidden }.
@@ -1046,8 +1046,8 @@ select.input {
 .task.is-done .task-desc {
   color: var(--ink-faint);
 }
-/* Ionic checkbox as the Night checkbox (Field): 18px, line-strong edge, accent fill. Global, so
-   the drag preview's clone of a task row (outside the component) gets it too. */
+/* Ionic checkbox as the Night checkbox (Field): 18px, line-strong edge, accent fill. Shared by
+   the page scroll and dynamic height demos. */
 ion-checkbox.task-check {
   --size: 18px;
   --border-radius: 5px;

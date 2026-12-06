@@ -529,7 +529,7 @@ Internal service for cloning DOM elements for drag previews. Exported for advanc
 
 | Method | Signature | Description |
 |--------|-----------|-------------|
-| `cloneElement` | `(source: HTMLElement) => HTMLElement` | Deep-clone an element with its computed styles inlined, for use as drag preview. The clone root drops its own placement (margin, `top`/`right`/`bottom`/`left`, translation; `absolute`/`fixed`/`sticky` becomes `relative`) so it fills the preview box from its origin. The clone is presentation only: `tabindex` becomes `-1`, interactive elements (the root too) are disabled, and the root gets `inert` and `aria-hidden="true"`. `id` attributes are kept, so the document has duplicate IDs while the clone is shown |
+| `cloneElement` | `(source: HTMLElement) => HTMLElement` | Deep-clone an element with its computed styles inlined, for use as drag preview. The clone root drops its own placement (margin, `top`/`right`/`bottom`/`left`, translation; `absolute`/`fixed`/`sticky` becomes `relative`) so it fills the preview box from its origin. The clone is presentation only: `tabindex` becomes `-1`, interactive elements (the root too) get `pointer-events: none` but stay enabled (no `:disabled` look), `form` attributes are removed, and the root gets `inert` and `aria-hidden="true"`. `id` attributes and Angular's style scoping attributes (`_nghost-*`, `_ngcontent-*`) are kept, so the item's component styles apply to the clone (not rules through its ancestors, such as `:host .card` in the list's component), and the document has duplicate IDs while it is shown |
 
 ### KeyboardDragService
 

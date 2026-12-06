@@ -14,7 +14,9 @@ During a drag the original element is hidden. Two elements take its place:
 
 `<vdnd-drag-preview />` clones the dragged element, copies its computed styles and sizes the clone to match the original. The point where the user grabbed the item stays under the pointer.
 
-The clone is a picture of the item: its controls are disabled and out of the tab order. It keeps the item's `id` attributes, so rules that style the item through an ID style the clone too. That means the document has each of those IDs twice during a drag; see [Known limitations](/guide/more/limitations#drag-preview).
+The clone is a picture of the item: nothing in it takes clicks, focus or input, and its controls look as they do in the item. It keeps the item's `id` attributes and Angular's style scoping attributes, so your component's styles for the item, and rules that style it through an ID, style the clone too. The document has each of those IDs twice during a drag; see [Known limitations](/guide/more/limitations#drag-preview).
+
+Rules that reach the item through its ancestors (`.board .card`, or `:host .card` in the list's component) don't match the clone, which renders under `<body>`, and rules that depend on the item's place among its siblings (`:first-child`, `:nth-child()`, counters) see the clone as an only child. The clone still copies part of each element's computed style: sizes, spacing, background, borders that match on all four sides, radius, shadow, colors, font, display, flex direction, alignment and gap, overflow, opacity and transform. Anything else such rules set, such as grid tracks, flex wrapping, positioning or `white-space`, is lost, so set it through the item's own classes.
 
 The clone is made in the frame the item lifts, and copying the styles takes longer the more elements the row has. For rows with many elements on low-end devices, a [custom preview](#custom-preview) is cheaper: with a template, drags skip the clone.
 

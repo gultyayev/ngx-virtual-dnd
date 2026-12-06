@@ -209,7 +209,7 @@ Lists, items and `<vdnd-drag-preview />` work inside an open shadow root (e.g. a
 
 - Keep each `vdndDraggable` in the same DOM tree as its list: a list finds its items with `querySelectorAll()`, which does not enter shadow roots. For a shadow-DOM row component, put `vdndDraggable` on its host element, and don't slot items into a list rendered inside a web component's shadow root.
 - Closed shadow roots are not supported.
-- The preview moves under `<body>`, where the shadow root's styles don't apply. The default clone still looks right (it gets the item's computed styles inline), but a custom preview template declared in a shadow-DOM component loses that component's styles (style it globally), and an item that is itself a shadow host previews without its shadow content (give it a custom template).
+- The preview moves under `<body>`, where the shadow root's styles don't apply. The default clone keeps only the computed styles it copies inline (sizes, spacing, colors, font, borders, display, flex direction and alignment; not grid tracks, flex wrapping or `white-space`). A custom preview template declared in a shadow-DOM component loses that component's styles (style it globally), and an item that is itself a shadow host previews without its shadow content (give it a custom template).
 - The drag's `cursor: grabbing` does not reach into shadow roots.
 
 ## Testing
