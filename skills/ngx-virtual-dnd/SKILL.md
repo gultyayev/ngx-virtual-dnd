@@ -482,7 +482,7 @@ Useful signals: `isDragging`, `draggedItem`, `draggedItemId`, `sourceDroppableId
 | `Space` | Picks up the focused item | Drops |
 | `Enter` | — | Drops |
 | `ArrowUp` / `ArrowDown` | — | Moves the target position |
-| `ArrowLeft` / `ArrowRight` | — | Moves to the neighbouring droppable of the same group, by on-screen x position, skipping disabled and hidden ones |
+| `ArrowLeft` / `ArrowRight` | — | Switches lists in DOM order, skipping disabled and hidden lists in the group. Right advances in LTR and Left in RTL |
 | `Escape` | — | Cancels (also cancels pointer drags) |
 
 - Every arrow key scrolls the list, and the scroll containers around it (a board also sideways), to show the target slot, so the keyboard reaches items that are not rendered. The preview moves to that slot, and hides while the user scrolls it out of view.

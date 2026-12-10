@@ -1084,24 +1084,16 @@ describe('PositionCalculatorService', () => {
       id: string,
       group: string,
       left: number,
-      size: { width: number; height: number } = { width: 100, height: 100 },
+      { top = 0, width, height }: { top?: number; width: number; height: number } = {
+        width: 100,
+        height: 100,
+      },
       parent: HTMLElement = document.body,
     ): HTMLElement {
       const el = document.createElement('div');
       el.setAttribute('data-droppable-id', id);
       el.setAttribute('data-droppable-group', group);
-      el.getBoundingClientRect = () =>
-        ({
-          top: 0,
-          left,
-          right: left + size.width,
-          bottom: size.height,
-          width: size.width,
-          height: size.height,
-          x: left,
-          y: 0,
-          toJSON: () => ({}),
-        }) as DOMRect;
+      el.getBoundingClientRect = () => new DOMRect(left, top, width, height);
       registerDroppable(el);
       parent.appendChild(el);
       createdAdjacent.push(el);
@@ -1120,13 +1112,13 @@ describe('PositionCalculatorService', () => {
       createdAdjacent.length = 0;
     });
 
-    it('orders droppables by horizontal position, not DOM order', () => {
+    it('follows DOM order even when CSS changes the visual order', () => {
       // DOM order: right, left, middle
       const right = makeAdjacentDroppable('right', 'g', 400);
       const left = makeAdjacentDroppable('left', 'g', 0);
       makeAdjacentDroppable('middle', 'g', 200);
 
-      expect(service.findAdjacentDroppable('middle', 'right', 'g')?.element).toBe(right);
+      expect(service.findAdjacentDroppable('left', 'left', 'g')?.element).toBe(right);
       expect(service.findAdjacentDroppable('middle', 'left', 'g')?.element).toBe(left);
     });
 
@@ -1136,6 +1128,54 @@ describe('PositionCalculatorService', () => {
 
       expect(service.findAdjacentDroppable('left', 'left', 'g')).toBeNull();
       expect(service.findAdjacentDroppable('right', 'right', 'g')).toBeNull();
+    });
+
+    describe('on a board wrapped into rows', () => {
+      /** Press the same arrow key from `from` until it leads nowhere */
+      const visit = (from: string, direction: 'left' | 'right'): string[] => {
+        const visited = [from];
+        for (
+          let next = service.findAdjacentDroppable(from, direction, 'g');
+          next;
+          next = service.findAdjacentDroppable(next.id, direction, 'g')
+        ) {
+          visited.push(next.id);
+        }
+        return visited;
+      };
+
+      const makeRows = (rows: string[][]): void =>
+        rows.forEach((ids, row) =>
+          ids.forEach((id, column) =>
+            makeAdjacentDroppable(id, 'g', column * 200, {
+              top: row * 120,
+              width: 180,
+              height: 100,
+            }),
+          ),
+        );
+
+      it('goes on in the next row past the end of one', () => {
+        makeRows([
+          ['a', 'b', 'c'],
+          ['d', 'e'],
+        ]);
+
+        expect(visit('a', 'right')).toEqual(['a', 'b', 'c', 'd', 'e']);
+        expect(visit('e', 'left')).toEqual(['e', 'd', 'c', 'b', 'a']);
+      });
+
+      it('uses ArrowLeft to advance in DOM order on a right-to-left page', () => {
+        makeRows([
+          ['a', 'b', 'c'],
+          ['d', 'e', 'f'],
+        ]);
+        // Browsers inherit it from the page, jsdom doesn't
+        createdAdjacent.forEach((el) => (el.style.direction = 'rtl'));
+
+        expect(visit('a', 'left')).toEqual(['a', 'b', 'c', 'd', 'e', 'f']);
+        expect(visit('f', 'right')).toEqual(['f', 'e', 'd', 'c', 'b', 'a']);
+      });
     });
 
     it('ignores droppables from other groups', () => {

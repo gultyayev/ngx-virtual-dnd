@@ -49,5 +49,24 @@ test.describe('Keyboard Drag - Board', () => {
       }
       await poll(() => hiddenWidth(page, 1)).toBeLessThan(1);
     });
+
+    test(`should go through a wrapped board row by row (${direction})`, async ({ page }) => {
+      await page.goto(`/board?wrap=true&rtl=${direction === 'rtl'}`, {
+        waitUntil: 'domcontentloaded',
+      });
+      const tops = [3, 4].map(async (column) => (await columnOf(page, column).boundingBox())?.y);
+      const [endOfRow, nextRow] = await Promise.all(tops);
+      expect(nextRow).toBeGreaterThan(endOfRow!);
+      await pickUp(page, 'card-1-1');
+
+      for (const column of [2, 3, 4, 5]) {
+        await page.keyboard.press(forward);
+        await waitForActiveDroppable(page, `column-${column}`);
+      }
+      for (const column of [4, 3, 2, 1]) {
+        await page.keyboard.press(back);
+        await waitForActiveDroppable(page, `column-${column}`);
+      }
+    });
   }
 });

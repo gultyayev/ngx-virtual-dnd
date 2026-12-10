@@ -606,7 +606,7 @@ export class PositionCalculatorService {
 
   /**
    * Find an adjacent droppable in the specified direction (left or right).
-   * Used for cross-list keyboard navigation.
+   * The registry returns the group in DOM order, including across shadow roots.
    *
    * @param currentDroppableId - The ID of the current droppable
    * @param direction - 'left' or 'right'
@@ -618,53 +618,27 @@ export class PositionCalculatorService {
     direction: 'left' | 'right',
     groupName: string,
   ): { element: HTMLElement; id: string } | null {
-    // Include disabled and hidden droppables when establishing left-to-right order and
-    // locating the current container — otherwise a container disabled or hidden mid-drag
-    // (its own index becomes -1) would trap the drag with no reachable neighbour. Disabled
-    // and hidden droppables are skipped as *targets* during the outward scan below instead.
-    const allDroppables = this.#registry.getGroup(groupName);
-
-    if (allDroppables.length <= 1) {
+    // Disabled and hidden droppables have their place in the order too, as the current one can be
+    // disabled or hidden mid-drag: without a place, it would have no neighbours to go on to. They
+    // are skipped as *targets* below instead.
+    const droppables = this.#registry.getGroup(groupName);
+    const current = droppables.findIndex((el) => this.getDroppableId(el) === currentDroppableId);
+    if (current < 0) {
       return null;
     }
 
-    // Get bounding rects, IDs, and disabled state, sorted by X position
-    const droppableInfos: { element: HTMLElement; id: string; rect: DOMRect; disabled: boolean }[] =
-      [];
-
-    allDroppables.forEach((el) => {
-      const id = el.getAttribute(this.#DROPPABLE_ID_ATTR);
-      if (id) {
-        droppableInfos.push({
-          element: el,
-          id,
-          rect: el.getBoundingClientRect(),
-          disabled: this.#isDroppableDisabled(el),
-        });
+    const rtl = getComputedStyle(droppables[current]).direction === 'rtl';
+    const step = direction === (rtl ? 'left' : 'right') ? 1 : -1;
+    for (let i = current + step; i >= 0 && i < droppables.length; i += step) {
+      const element = droppables[i];
+      const id = this.getDroppableId(element);
+      if (
+        id &&
+        !this.#isDroppableDisabled(element) &&
+        this.#isDroppableVisible(element, element.getBoundingClientRect())
+      ) {
+        return { element, id };
       }
-    });
-
-    // Sort by X position (left to right)
-    droppableInfos.sort((a, b) => a.rect.left - b.rect.left);
-
-    // Find current droppable index (among all, including a now-disabled current container)
-    const currentIndex = droppableInfos.findIndex((d) => d.id === currentDroppableId);
-    if (currentIndex === -1) {
-      return null;
-    }
-
-    // Scan outward in the requested direction, skipping disabled and hidden droppables,
-    // until the first enabled, visible neighbour (or run off the end of the list).
-    const step = direction === 'left' ? -1 : 1;
-    for (let i = currentIndex + step; i >= 0 && i < droppableInfos.length; i += step) {
-      const target = droppableInfos[i];
-      if (target.disabled || !this.#isDroppableVisible(target.element, target.rect)) {
-        continue;
-      }
-      return {
-        element: target.element,
-        id: target.id,
-      };
     }
 
     return null;

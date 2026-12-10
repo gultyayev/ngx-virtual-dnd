@@ -9,14 +9,16 @@ Every draggable can be moved with the keyboard, with nothing to enable. The exce
 
 ## Keyboard
 
-| Key                       | Not dragging                   | During a keyboard drag                                                                                      |
-| ------------------------- | ------------------------------ | ----------------------------------------------------------------------------------------------------------- |
-| <kbd>Tab</kbd>            | Moves focus between draggables | Cancels the drag                                                                                            |
-| <kbd>Space</kbd>          | Picks up the focused item      | Drops                                                                                                       |
-| <kbd>Enter</kbd>          | —                              | Drops                                                                                                       |
-| <kbd>↑</kbd> <kbd>↓</kbd> | —                              | Moves the target position                                                                                   |
-| <kbd>←</kbd> <kbd>→</kbd> | —                              | Moves to the neighbouring list in the same group, by on-screen position, skipping disabled and hidden lists |
-| <kbd>Escape</kbd>         | —                              | Cancels. Also cancels pointer drags.                                                                        |
+| Key                       | Not dragging                   | During a keyboard drag                                                            |
+| ------------------------- | ------------------------------ | --------------------------------------------------------------------------------- |
+| <kbd>Tab</kbd>            | Moves focus between draggables | Cancels the drag                                                                  |
+| <kbd>Space</kbd>          | Picks up the focused item      | Drops                                                                             |
+| <kbd>Enter</kbd>          | —                              | Drops                                                                             |
+| <kbd>↑</kbd> <kbd>↓</kbd> | —                              | Moves the target position                                                         |
+| <kbd>←</kbd> <kbd>→</kbd> | —                              | Switches lists in the same group in DOM order, skipping disabled and hidden lists |
+| <kbd>Escape</kbd>         | —                              | Cancels. Also cancels pointer drags.                                              |
+
+Right advances to the next list in DOM order. In right-to-left layouts, Left advances. CSS that changes the visual order leaves keyboard order unchanged.
 
 Each arrow key scrolls the list, and the scroll containers around it (a board also sideways), to show where the item will land, and moves the preview there. So the keyboard reaches every item in a virtual list, not just the rendered ones. If the user scrolls that place out of view, the preview hides until it shows again.
 
