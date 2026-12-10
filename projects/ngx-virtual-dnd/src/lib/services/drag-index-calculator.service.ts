@@ -133,11 +133,20 @@ export class DragIndexCalculatorService {
     return this.#strategies.get(droppableId);
   }
 
-  /** The keys a virtual list tracks its items by, in order, or null if it registered none. */
+  /**
+   * The keys of all items of a droppable, in order: those a virtual list tracks them by, or the
+   * draggable IDs of a list of plain rows. Null for a virtual list that registered none.
+   */
   getItemKeys(droppableElement: HTMLElement): readonly unknown[] | null {
-    const droppableId = this.#positionCalculator.getDroppableId(droppableElement);
-    const itemKeys = droppableId ? this.#itemKeys.get(droppableId) : undefined;
-    return itemKeys?.() ?? null;
+    const cache = this.#resolveDroppable(droppableElement);
+    const itemKeys = cache.droppableId ? this.#itemKeys.get(cache.droppableId) : undefined;
+    if (itemKeys) {
+      return itemKeys();
+    }
+    if (this.#strategyOf(cache) || cache.containerType !== 'fallback') {
+      return null;
+    }
+    return listItems(droppableElement).map((row) => row.getAttribute('data-draggable-id'));
   }
 
   clearCache(): void {

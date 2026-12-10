@@ -1,5 +1,7 @@
+import { afterEveryRender, type Injector } from '@angular/core';
 import type { DraggedItem, DragStartEvent, CursorPosition } from '../models/drag-drop.models';
 import type { DragIndexCalculatorService } from '../services/drag-index-calculator.service';
+import type { DragStateService } from '../services/drag-state.service';
 import type { ElementCloneService } from '../services/element-clone.service';
 import type { OverlayContainerService } from '../services/overlay-container.service';
 import type { PositionCalculatorService } from '../services/position-calculator.service';
@@ -104,6 +106,57 @@ export function createDragStartEvent(
 }
 
 /**
+ * Keep the source index of the drag `element` just started on its item, in a list of plain rows (an
+ * `@for` of draggables): items added or removed above it during the drag (a live update) move it in
+ * page order. Read after each render while the drag lasts. A virtual list, which may not render the
+ * item, finds it by its key instead (see `bindListStrategy`). When the item leaves the list, the drag
+ * ends with `cancel`, as it does when the item's row goes with it: rows tracked by index stay, and
+ * the dragged one renders another item then.
+ */
+export function followSourceIndex(
+  deps: DragSourceDeps,
+  dragState: DragStateService,
+  { droppableElement: list, droppableId }: DragSource,
+  element: HTMLElement,
+  injector: Injector,
+  cancel: () => void,
+): void {
+  const item = dragState.draggedItem();
+  if (
+    !item ||
+    !list ||
+    !droppableId ||
+    deps.dragIndexCalculator.getStrategyForDroppable(droppableId) ||
+    deps.dragIndexCalculator.getScrollGeometry(list).isVirtual
+  ) {
+    return;
+  }
+
+  const rendersItem = (row: HTMLElement): boolean =>
+    row.getAttribute('data-draggable-id') === item.draggableId;
+  const follower = afterEveryRender(
+    {
+      // Before KeyboardDragService's read hook, which takes the item out of the list by this index
+      earlyRead: () => {
+        if (dragState.draggedItem() !== item) {
+          follower.destroy();
+          return;
+        }
+        // Rows tracked by index stay in place: another one renders the item now
+        const row = rendersItem(element) ? element : listItems(list).find(rendersItem);
+        if (row) {
+          dragState.updateSourceIndex(pageOrderIndex(list, row));
+          return;
+        }
+        follower.destroy();
+        cancel();
+      },
+    },
+    { injector },
+  );
+}
+
+/**
  * The index of `element` (measured at `rect`) in `droppableElement` (0 without a list). Uses the list's strategy when it
  * registered one, for exact lookups with variable heights.
  */
@@ -139,10 +192,14 @@ function measureSourceIndex(
     return Math.round(relativeY / itemHeight);
   }
 
-  // Non-virtual fallback: derive the logical index from the list's items in page order.
-  // Geometry-based division is incorrect when the list has padding, gaps, margins,
+  // Plain rows. Geometry-based division is incorrect when the list has padding, gaps, margins,
   // or variable-height items.
-  const index = listItems(droppableElement).indexOf(element);
+  return pageOrderIndex(droppableElement, element);
+}
+
+/** The index of the item `element` renders in a list of plain rows: its place in page order */
+function pageOrderIndex(list: HTMLElement, element: HTMLElement): ItemIndex {
+  const index = listItems(list).indexOf(element);
   if (index !== -1) {
     return index;
   }

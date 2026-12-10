@@ -1,5 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { afterNextRender } from '@angular/core';
+import { afterNextRender, EnvironmentInjector } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import {
   KeyboardDragCallbacks,
@@ -859,7 +859,7 @@ describe('KeyboardDragHandler', () => {
         elementClone: mockElementClone,
         overlayContainer: { hasTemplatePreview: jest.fn().mockReturnValue(false) },
         ngZone: mockNgZone,
-        envInjector: mockEnvInjector,
+        envInjector: TestBed.inject(EnvironmentInjector),
         callbacks: mockCallbacks,
         getContext: () => ({ ...mockContext, groupName: 'test-group' }),
       } as unknown as KeyboardDragDeps);

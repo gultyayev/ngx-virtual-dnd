@@ -66,6 +66,9 @@ if (!customElements.get('test-shadow-input')) {
         <button>Button</button>
         <input type="text" />
       </div>
+      @if (followingItemId(); as id) {
+        <div [attr.data-draggable-id]="id"></div>
+      }
     </div>
     <div
       vdndDroppable="foreign-list"
@@ -79,6 +82,8 @@ class TestHostComponent {
   listId = signal('test-list');
   draggableId = signal('test-item');
   itemData = signal<unknown>({ id: 1, name: 'Test Item' });
+  /** The item a row after the draggable renders, if any */
+  followingItemId = signal<string | null>(null);
   disabled = signal(false);
   dragHandle = signal<string | undefined>(undefined);
   dragThreshold = signal(5);
@@ -175,6 +180,36 @@ class ViewportRowsHostComponent {
 class WrappedRowsHostComponent {
   dragStartEvents: DragStartEvent[] = [];
   dropEvents: DropEvent[] = [];
+}
+
+// Two plain lists of the same items, whose rows follow the items or stay in place as they change
+@Component({
+  template: `
+    <div vdndDroppable="by-item" vdndDroppableGroup="test-group" (drop)="dropEvents.push($event)">
+      @for (id of ids(); track id) {
+        <div
+          [vdndDraggable]="id"
+          vdndDraggableGroup="test-group"
+          (dragEnd)="dragEndEvents.push($event)"
+        ></div>
+      }
+    </div>
+    <div vdndDroppable="by-index" vdndDroppableGroup="test-group" (drop)="dropEvents.push($event)">
+      @for (id of ids(); track $index) {
+        <div
+          [vdndDraggable]="id"
+          vdndDraggableGroup="test-group"
+          (dragEnd)="dragEndEvents.push($event)"
+        ></div>
+      }
+    </div>
+  `,
+  imports: [DroppableDirective, DraggableDirective],
+})
+class LiveListsHostComponent {
+  readonly ids = signal(['a', 'b', 'c', 'd']);
+  readonly dropEvents: DropEvent[] = [];
+  readonly dragEndEvents: DragEndEvent[] = [];
 }
 
 // A plain list that renders the public placeholder among its items (always, or while dragging)
@@ -1775,6 +1810,152 @@ describe('DraggableDirective', () => {
     });
   });
 
+  describe.each(['by-item', 'by-index'])(
+    'in a plain list (rows tracked %s) that changes during a drag',
+    (listId) => {
+      let liveHost: ComponentFixture<LiveListsHostComponent>;
+      let list: HTMLElement;
+
+      beforeEach(() => {
+        liveHost = TestBed.createComponent(LiveListsHostComponent);
+        liveHost.detectChanges();
+        list = liveHost.nativeElement.querySelector(`[data-droppable-id="${listId}"]`);
+      });
+
+      afterEach(() => liveHost.destroy());
+
+      const rowOf = (id: string): HTMLElement =>
+        list.querySelector(`[data-draggable-id="${id}"]`) as HTMLElement;
+
+      const press = (key: string, target: EventTarget = document): void => {
+        target.dispatchEvent(
+          new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }),
+        );
+        liveHost.detectChanges();
+      };
+
+      const addAbove = (...ids: string[]): void => {
+        liveHost.componentInstance.ids.update((current) => [...ids, ...current]);
+        liveHost.detectChanges();
+      };
+
+      it('should drop the item from where it is now', () => {
+        jest
+          .spyOn(TestBed.inject(PositionCalculatorService), 'findDroppableAtPoint')
+          .mockReturnValue(list);
+        rowOf('b').dispatchEvent(
+          new MouseEvent('mousedown', { button: 0, bubbles: true, cancelable: true }),
+        );
+        document.dispatchEvent(new MouseEvent('mousemove', { clientY: 50 }));
+        liveHost.detectChanges();
+        expect(dragStateService.sourceIndex()).toBe(1);
+
+        addAbove('x', 'y');
+        document.dispatchEvent(new MouseEvent('mouseup', { button: 0 }));
+
+        const { dropEvents, dragEndEvents } = liveHost.componentInstance;
+        expect(dropEvents[0].source).toEqual(
+          expect.objectContaining({ draggableId: 'b', droppableId: listId, index: 3 }),
+        );
+        expect(dragEndEvents[0].sourceIndex).toBe(3);
+      });
+
+      it('should leave the item where it is when a keyboard drag drops it right away', () => {
+        press(' ', rowOf('b'));
+
+        addAbove('x', 'y');
+        press(' ');
+
+        const { dropEvents } = liveHost.componentInstance;
+        expect([dropEvents[0].source.index, dropEvents[0].destination.index]).toEqual([3, 3]);
+      });
+
+      it('should move a keyboard drag on from where the item is now', () => {
+        press(' ', rowOf('b'));
+
+        addAbove('x', 'y');
+        press('ArrowDown');
+        press(' ');
+
+        const { dropEvents } = liveHost.componentInstance;
+        expect([dropEvents[0].source.index, dropEvents[0].destination.index]).toEqual([3, 4]);
+      });
+
+      // A leave animation keeps the element of a removed row in the page until it ends
+      it('should not count a removed row that is still in the page', () => {
+        const removed = list.children[0] as HTMLElement;
+        press(' ', rowOf('b'));
+
+        liveHost.componentInstance.ids.set(['b', 'c']);
+        liveHost.detectChanges();
+        list.prepend(removed);
+        liveHost.componentInstance.ids.set(['b', 'c', 'd']);
+        liveHost.detectChanges();
+
+        expect(dragStateService.sourceIndex()).toBe(0);
+      });
+
+      it('should report where the item is now when the drag is cancelled', () => {
+        press(' ', rowOf('b'));
+
+        addAbove('x', 'y');
+        press('Escape');
+
+        expect(liveHost.componentInstance.dragEndEvents[0]).toEqual(
+          expect.objectContaining({ cancelled: true, sourceIndex: 3 }),
+        );
+      });
+
+      // As when its row goes with it: rows tracked by index stay, the next item's in this one's
+      describe('when the item leaves the list', () => {
+        const remove = (id: string): void => {
+          liveHost.componentInstance.ids.update((current) => current.filter((i) => i !== id));
+          liveHost.detectChanges();
+        };
+
+        const expectCancelled = (): void => {
+          const { dropEvents, dragEndEvents } = liveHost.componentInstance;
+          expect({
+            dragging: dragStateService.isDragging(),
+            drops: dropEvents.length,
+            ends: dragEndEvents.map(({ draggableId, cancelled }) => ({ draggableId, cancelled })),
+          }).toEqual({
+            dragging: false,
+            drops: 0,
+            ends: [{ draggableId: 'b', cancelled: true }],
+          });
+        };
+
+        it('should cancel a pointer drag', () => {
+          jest
+            .spyOn(TestBed.inject(PositionCalculatorService), 'findDroppableAtPoint')
+            .mockReturnValue(list);
+          rowOf('b').dispatchEvent(
+            new MouseEvent('mousedown', { button: 0, bubbles: true, cancelable: true }),
+          );
+          document.dispatchEvent(new MouseEvent('mousemove', { clientY: 50 }));
+          liveHost.detectChanges();
+          expect(dragStateService.isDragging()).toBe(true);
+
+          remove('b');
+          document.dispatchEvent(new MouseEvent('mouseup', { button: 0 }));
+          liveHost.detectChanges();
+
+          expectCancelled();
+        });
+
+        it('should cancel a keyboard drag', () => {
+          press(' ', rowOf('b'));
+
+          remove('b');
+          press(' ');
+
+          expectCancelled();
+        });
+      });
+    },
+  );
+
   describe('in a list that renders a vdnd-placeholder among its items', () => {
     let placeholderHost: ComponentFixture<PlaceholderListHostComponent>;
 
@@ -2552,9 +2733,12 @@ describe('DraggableDirective', () => {
   describe('when the item changes to another one during its drag', () => {
     const pickedUpData = { id: 1, name: 'Test Item' };
 
+    // As rows tracked by index do when an item arrives above: the draggable renders that item now,
+    // and the row after it the one it picked up (an item no row renders cancels the drag)
     const rebind = (): void => {
       component.draggableId.set('other-item');
       component.itemData.set({ id: 2, name: 'Other Item' });
+      component.followingItemId.set('test-item');
       fixture.detectChanges();
     };
 

@@ -8,7 +8,12 @@ import { OverlayContainerService } from '../services/overlay-container.service';
 import { DragEndEvent, DraggedItem, DragStartEvent } from '../models/drag-drop.models';
 import { queryByAttribute } from '../utils/attribute-selectors';
 import { createDragEndEvent, endDragInZone } from './drag-end';
-import { createDraggedItem, createDragStartEvent, measureDragSource } from './drag-source';
+import {
+  createDraggedItem,
+  createDragStartEvent,
+  followSourceIndex,
+  measureDragSource,
+} from './drag-source';
 
 /**
  * Context from the directive needed for keyboard drag operations.
@@ -107,6 +112,14 @@ export class KeyboardDragHandler {
     const item = createDraggedItem(this.#deps, ctx, source);
     this.#deps.keyboardDrag.startKeyboardDrag(item, sourceIndex, totalItemCount, droppableId);
     this.#ownDrag = this.#deps.dragState.draggedItem();
+    followSourceIndex(
+      this.#deps,
+      this.#deps.dragState,
+      source,
+      ctx.element,
+      this.#deps.envInjector,
+      () => this.cancel(),
+    );
 
     // Add document-level keyboard listener (since element is hidden with display:none)
     this.#deps.ngZone.runOutsideAngular(() => {

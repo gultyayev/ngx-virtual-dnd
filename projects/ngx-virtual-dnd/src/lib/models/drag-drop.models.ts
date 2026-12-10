@@ -46,8 +46,8 @@ export interface DragState {
   /** ID of the droppable where the drag started */
   sourceDroppableId: string | null;
   /**
-   * Index of the dragged item in the source list. A virtual list moves it with the item when
-   * items are added or removed above it during the drag.
+   * Index of the dragged item in the source list. It moves with the item when items are added or
+   * removed above it during the drag.
    */
   sourceIndex: number | null;
   /** ID of the droppable currently being hovered over */
@@ -168,10 +168,9 @@ export interface DragEndEvent {
   /** ID of the droppable container the item originated from */
   droppableId: string;
   /**
-   * Whether the drag was cancelled: Escape, Tab during a keyboard drag, the dragged draggable
-   * being destroyed (its item removed mid-drag, for example), or, during a pointer drag, the
-   * window losing focus, the page being hidden or the system cancelling the touch
-   * (`touchcancel`). Releasing over no valid target (outside any droppable, or over a disabled
+   * Whether the drag was cancelled: Escape, Tab during a keyboard drag, the dragged item removed
+   * from its list mid-drag or its draggable destroyed, or, during a pointer drag, the window
+   * losing focus, the page being hidden or the system cancelling the touch (`touchcancel`). Releasing over no valid target (outside any droppable, or over a disabled
    * droppable) is NOT a cancel — it reports `cancelled: false` with `destinationIndex: null`.
    * Branch on `destinationIndex === null` to detect "no drop occurred".
    */

@@ -137,6 +137,7 @@ interface DropEvent {
 }
 ```
 
+- Use `source.index` at drop even if the source list changed during the drag. Save `DragStartEvent.sourceIndex` if you also need the pickup position.
 - `destination.index` is the final insertion index **after** the item is removed from its source, so "remove at `source.index`, insert at `destination.index`" is always correct.
 - `source.data` is the draggable's `vdndDraggableData`; `destination.data` is the droppable's `vdndDroppableData` (`droppableData` on `vdnd-sortable-list`).
 - With virtual scrolling most items are not in the DOM, so always derive the move from the event indexes — never from DOM order.
@@ -502,7 +503,7 @@ On release, `(dragEnd)` fires first, then `(drop)` on the destination, both befo
 
 `DragEndEvent.destinationIndex` is `null` when nothing was dropped. Branch on `destinationIndex === null` to detect "no drop"; `cancelled` is `true` only in the first of these cases:
 
-- the drag was **cancelled**: Escape, Tab during a keyboard drag, the window losing focus, the page being hidden or a mouse release the page never saw (over a cross-origin iframe; cancelled on the next mouse move) during a pointer drag, the system cancelling the touch (`touchcancel`), or the dragged draggable being destroyed (e.g. its item removed mid-drag);
+- the drag was **cancelled**: Escape, Tab during a keyboard drag, the window losing focus, the page being hidden or a mouse release the page never saw (over a cross-origin iframe; cancelled on the next mouse move) during a pointer drag, the system cancelling the touch (`touchcancel`), or the dragged item removed from its list mid-drag (or its draggable destroyed);
 - the item was released outside every droppable, or over a disabled one;
 - a keyboard drag was dropped into a droppable disabled or hidden after the drag moved into it.
 

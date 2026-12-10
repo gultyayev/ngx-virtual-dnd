@@ -27,7 +27,7 @@ protected readonly dragState = inject(DragStateService);
 | `draggedItem`         | `DraggedItem \| null`    | The dragged item, its element and size                                                           |
 | `draggedItemId`       | `string \| null`         | ID of the dragged item                                                                           |
 | `sourceDroppableId`   | `string \| null`         | List the drag started in                                                                         |
-| `sourceIndex`         | `number \| null`         | Index of the dragged item in that list, kept on it when a virtual list's items change mid-drag   |
+| `sourceIndex`         | `number \| null`         | Index of the dragged item in that list, kept on it when the list's items change mid-drag         |
 | `activeDroppableId`   | `string \| null`         | List currently targeted                                                                          |
 | `placeholderId`       | `string \| null`         | **Deprecated**, use `placeholderIndex`. `END_OF_LIST` while a list is targeted, otherwise `null` |
 | `placeholderIndex`    | `number \| null`         | Current drop index                                                                               |

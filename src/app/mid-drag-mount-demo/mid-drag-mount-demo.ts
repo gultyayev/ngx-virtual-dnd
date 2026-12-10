@@ -1,4 +1,12 @@
-import { ChangeDetectionStrategy, Component, effect, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  effect,
+  inject,
+  signal,
+  untracked,
+} from '@angular/core';
+import { ActivatedRoute } from '@angular/router';
 import {
   applyMove,
   DraggableDirective,
@@ -21,6 +29,7 @@ interface Item {
  * valid drop target, even though the candidate snapshot was frozen at drag start. The
  * "Target" list is conditionally rendered while a drag is active (or once it holds
  * items), exercising the mid-drag candidate refresh path.
+ * `?addOnDrag=true` adds an item above the others when a drag starts, as a live update would.
  */
 @Component({
   selector: 'app-mid-drag-mount-demo',
@@ -169,6 +178,16 @@ export class MidDragMountDemoComponent {
         this.showTarget.set(true);
       }
     });
+
+    if (inject(ActivatedRoute).snapshot.queryParamMap.get('addOnDrag') === 'true') {
+      let added = 0;
+      effect(() => {
+        if (!this.isDragging()) return;
+        added++;
+        const item = { id: `new-${added}`, name: `New item ${added}` };
+        untracked(() => this.source.update((items) => [item, ...items]));
+      });
+    }
   }
 
   /** Handle a drop into either list. */

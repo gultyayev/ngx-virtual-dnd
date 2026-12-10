@@ -28,7 +28,9 @@ interface DropEvent {
 
 `destination.index` is the insertion index **after** the item is removed from its source. "Remove at `source.index`, then insert at `destination.index`" is always correct, whether the move stays in one list or crosses lists.
 
-With virtual scrolling most items are not in the DOM, so always work from the event's indexes, never from DOM order.
+Use the indexes from the drop event. For example, if you pick up the item at index 2 and a new row appears above it during the drag, `source.index` is 3 at drop. Save `DragStartEvent.sourceIndex` if you also need the original position.
+
+With virtual scrolling most items are absent from the DOM, so DOM order cannot tell you their indexes in the full list.
 
 ## Helpers
 

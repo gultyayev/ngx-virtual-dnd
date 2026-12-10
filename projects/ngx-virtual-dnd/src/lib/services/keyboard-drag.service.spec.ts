@@ -2,6 +2,7 @@ import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { VirtualSortableListComponent } from '../components/virtual-sortable-list.component';
 import { DraggableDirective } from '../directives/draggable.directive';
+import { DroppableDirective } from '../directives/droppable.directive';
 import { moveItem, reorderItems } from '../utils/drop-helpers';
 import { KeyboardDragService } from './keyboard-drag.service';
 import { DragStateService } from './drag-state.service';
@@ -26,6 +27,28 @@ class LiveLists {
     }
   }
 }
+
+@Component({
+  template: `
+    <div
+      vdndDroppable="list"
+      vdndDroppableGroup="g"
+      (placeholderMove)="onMove($event)"
+      (drop)="onDrop($event)"
+    >
+      @for (id of ids(); track id) {
+        <div [vdndDraggable]="id" vdndDraggableGroup="g"></div>
+      }
+    </div>
+    <div vdndDroppable="other" vdndDroppableGroup="g" (drop)="onDrop($event)">
+      @for (id of otherIds(); track id) {
+        <div [vdndDraggable]="id" vdndDraggableGroup="g"></div>
+      }
+    </div>
+  `,
+  imports: [DraggableDirective, DroppableDirective],
+})
+class PlainLiveLists extends LiveLists {}
 
 @Component({
   template: `
@@ -788,6 +811,7 @@ describe('KeyboardDragService', () => {
   });
 
   describe.each([
+    { kind: 'a plain list', host: PlainLiveLists },
     { kind: 'a virtual list', host: VirtualLiveLists },
   ])('when $kind changes during the drag', ({ host }) => {
     let fixture: ComponentFixture<LiveLists>;
@@ -922,6 +946,66 @@ describe('KeyboardDragService', () => {
 
       expect(items()).toBe('b c a d e f');
       expect(moves).toEqual([1, 2]);
+    });
+  });
+
+  // A list without a reveal of its own scrolls the slot a live update moves into view, as it does
+  // for a key (vdnd-virtual-scroll reveals its placeholder itself)
+  describe('when the items of a plain list move the slot', () => {
+    let fixture: ComponentFixture<PlainLiveLists>;
+    let revealSlot: jest.SpyInstance;
+
+    const press = (key: string, target: EventTarget = document): void => {
+      target.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+      fixture.detectChanges();
+    };
+
+    const change = (items: string): void => {
+      fixture.componentInstance.ids.set(items.split(' '));
+      fixture.detectChanges();
+    };
+
+    beforeEach(() => {
+      fixture = TestBed.createComponent(PlainLiveLists);
+      // Rows are 50px tall, from the top of the page
+      jest.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (
+        this: Element,
+      ) {
+        const index = fixture.componentInstance
+          .ids()
+          .indexOf(this.getAttribute('data-draggable-id') ?? '');
+        return index >= 0 ? new DOMRect(0, index * 50, 300, 50) : new DOMRect(0, 0, 300, 600);
+      });
+      change('a b c d');
+      press(' ', fixture.nativeElement.querySelector('[data-draggable-id="b"]'));
+      press('ArrowDown');
+      // The key's own reveals are done
+      fixture.detectChanges();
+      revealSlot = jest.spyOn(TestBed.inject(DragIndexCalculatorService), 'revealSlot');
+    });
+
+    afterEach(() => {
+      dragState.cancelDrag();
+      fixture.destroy();
+      jest.restoreAllMocks();
+    });
+
+    it('should scroll the slot into view', () => {
+      change('x y a b c d');
+
+      expect(service.targetIndex()).toBe(4);
+      expect(revealSlot).toHaveBeenCalledWith(
+        expect.any(HTMLElement),
+        dragState.placeholderIndex(),
+        50,
+      );
+    });
+
+    it('should leave the scroll alone while the slot stays', () => {
+      change('a b c d e');
+
+      expect(service.targetIndex()).toBe(2);
+      expect(revealSlot).not.toHaveBeenCalled();
     });
   });
 });

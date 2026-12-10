@@ -5,9 +5,11 @@ import { poll } from './fixtures/polling';
 /**
  * Rows with a leave animation (`animate.leave`): Angular removes a leaving row's element when that
  * animation ends, so a view whose row left the range must not be recycled for a row that comes in.
+ * Until then it is no item of its list any more.
  * Fixture: /row-leave-animation, where even rows fade out and odd rows don't. "Rows" (`row-0`…
  * `row-99`) is a `vdnd-sortable-list` with `recycleRows`, "Viewport rows" (`vrow-0`…`vrow-99`)
- * renders with `*vdndVirtualFor`. Both are 400px tall, with 50px rows.
+ * renders with `*vdndVirtualFor`. Both are 400px tall, with 50px rows. "Plain rows" (`plain-0` to
+ * `plain-2`) is an `@for`; a drag from it replaces `plain-0` with `plain-new`.
  */
 test.describe('Rows with a leave animation', () => {
   test.beforeEach(async ({ page }) => {
@@ -52,6 +54,26 @@ test.describe('Rows with a leave animation', () => {
       // Rows 20-27 fill the viewport
       expect(ids).toEqual(expect.arrayContaining(range('vrow', 20, 27)));
       expect(await list.locator('[data-test-tagged]').count()).toBeGreaterThan(0);
+    });
+  });
+
+  test.describe('in an @for', () => {
+    test('moves the dragged item past the rows of its list, not past one that fades out', async ({
+      page,
+    }) => {
+      // The row that leaves stays in the page for the whole test
+      await page.addStyleTag({ content: '.rla-leave { animation-duration: 60s !important; }' });
+      const rows = page.getByTestId('plain-rows');
+      await page.locator('[data-draggable-id="plain-1"]').focus();
+
+      await page.keyboard.press('Space');
+      await expect(rows).toHaveAttribute('data-order', 'plain-new plain-1 plain-2');
+      await expect(rows.getByText('Plain row 0')).toBeVisible();
+      await page.keyboard.press('ArrowUp');
+      await page.keyboard.press('Space');
+
+      await expect(rows).toHaveAttribute('data-order', 'plain-1 plain-new plain-2');
+      await expect(rows.getByText('Plain row 0')).toBeVisible();
     });
   });
 });

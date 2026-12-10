@@ -1,9 +1,11 @@
-import { ChangeDetectionStrategy, Component, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, signal } from '@angular/core';
 import {
   DraggableDirective,
   DragPreviewComponent,
+  DropEvent,
   DroppableDirective,
   DroppableGroupDirective,
+  reorderItems,
   VirtualForDirective,
   VirtualSortableListComponent,
   VirtualViewportComponent,
@@ -29,7 +31,8 @@ function createRows(prefix: string, label: string, count: number): Row[] {
  * a leaving row's element only when that animation ends, so the view of a row that fades out
  * must not render a row that scrolls in; the views of the other rows are recycled. "Rows" is a
  * `vdnd-sortable-list` with `recycleRows`; "Viewport rows" renders its rows with
- * `*vdndVirtualFor`, which always recycles.
+ * `*vdndVirtualFor`, which always recycles. "Plain rows" is an `@for` of rows that all fade out:
+ * a drag from it replaces its first row, as a live update would.
  */
 @Component({
   selector: 'app-row-leave-animation-demo',
@@ -108,6 +111,31 @@ function createRows(prefix: string, label: string, count: number): Row[] {
             </ng-container>
           </vdnd-virtual-viewport>
         </div>
+
+        <div
+          class="listcard"
+          vdndGroup="leave-animation-plain"
+          data-testid="plain-rows"
+          [attr.data-order]="plainOrder()"
+        >
+          <div class="list-hd">
+            <span class="list-title">Plain rows</span>
+          </div>
+          <div vdndDroppable="plain-rows" (drop)="onPlainDrop($event)">
+            @for (row of plainRows(); track row.id) {
+              <div
+                class="item"
+                animate.leave="rla-leave"
+                [vdndDraggable]="row.id"
+                (dragStart)="replaceFirstPlainRow()"
+              >
+                <div class="item-inner">
+                  <span class="item-text">{{ row.name }}</span>
+                </div>
+              </div>
+            }
+          </div>
+        </div>
       </div>
     </main>
 
@@ -148,7 +176,23 @@ function createRows(prefix: string, label: string, count: number): Row[] {
 export class RowLeaveAnimationDemoComponent {
   readonly rows = signal<Row[]>(createRows('row', 'Row', 100));
   readonly viewportRows = signal<Row[]>(createRows('vrow', 'Viewport row', 100));
+  readonly plainRows = signal<Row[]>(createRows('plain', 'Plain row', 3));
+  /** The IDs of the plain rows: the list itself also shows a row that is fading out */
+  readonly plainOrder = computed(() =>
+    this.plainRows()
+      .map((row) => row.id)
+      .join(' '),
+  );
 
   readonly rowId = (row: Row): string => row.id;
   readonly trackById = (_index: number, row: Row): string => row.id;
+
+  replaceFirstPlainRow(): void {
+    const replacement: Row = { id: 'plain-new', name: 'New plain row', fades: true };
+    this.plainRows.update((rows) => [replacement, ...rows.slice(1)]);
+  }
+
+  onPlainDrop(event: DropEvent): void {
+    reorderItems(event, this.plainRows);
+  }
 }

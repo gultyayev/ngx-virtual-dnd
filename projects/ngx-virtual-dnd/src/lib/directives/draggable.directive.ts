@@ -38,6 +38,7 @@ import {
   createDraggedItem,
   createDragStartEvent,
   type DragSourceDeps,
+  followSourceIndex,
   measureDragSource,
 } from '../handlers/drag-source';
 import { createDragEndEvent, endDragInZone } from '../handlers/drag-end';
@@ -397,6 +398,8 @@ export class DraggableDirective implements OnChanges, OnInit, OnDestroy {
   ngOnDestroy(): void {
     this.#elementRef.nativeElement.removeEventListener('keydown', this.#onKeydown);
     this.#elementRef.nativeElement.removeEventListener('touchstart', this.#onTouchStart);
+    // A leave animation keeps the element in the page until it ends: it is no item of its list
+    this.#elementRef.nativeElement.removeAttribute('data-draggable-id');
 
     // Destroyed before its first change detection: there are no handlers yet, and its inputs
     // have no values (reading a bound ID would throw).
@@ -684,6 +687,18 @@ export class DraggableDirective implements OnChanges, OnInit, OnDestroy {
     );
     const ownDrag = this.#dragState.draggedItem();
     this.#ownDrag = ownDrag;
+    // Its item leaving the list cancels the drag, as Escape does
+    followSourceIndex(
+      this.#dragSourceDeps,
+      this.#dragState,
+      source,
+      element,
+      this.#envInjector,
+      () => {
+        this.#endDrag(true);
+        this.#pointerHandler.cleanup();
+      },
+    );
     // Ended by anything but this draggable (DragStateService.cancelDrag() or endDrag() called by
     // the app): stop what this drag runs, or its frame loop would keep the next drag's waiting
     this.#dragState.onDragEnded(() => {

@@ -14,6 +14,8 @@ description: DragStartEvent, DropEvent, DragEndEvent and PlaceholderMoveEvent.
 
 On release, `(dragEnd)` fires first, then `(drop)` on the destination, both before the next render.
 
+`DragStartEvent.sourceIndex` records the item's position at pickup. If the source list changes during the drag, `DragEndEvent.sourceIndex` and `DropEvent.source.index` report the item's last tracked position in that list. All indexes are zero-based.
+
 ## DragStartEvent
 
 ```ts
@@ -73,7 +75,7 @@ interface DragEndEvent {
   - the page being hidden during a pointer drag (the release would never reach the page)
   - the mouse button released where the page gets no event (over a cross-origin iframe, for example): the drag cancels on the next mouse move
   - the system cancelling a touch
-  - the dragged draggable being destroyed (for example its item removed from the list mid-drag)
+  - the dragged item removed from its list mid-drag, or its draggable destroyed
 - the item was released outside every droppable
 - the item was released over a disabled droppable
 - a keyboard drag was dropped into a list disabled or hidden after the drag moved into it
