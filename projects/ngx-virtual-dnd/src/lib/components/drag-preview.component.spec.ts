@@ -74,6 +74,24 @@ describe('DragPreviewComponent', () => {
     };
   };
 
+  const originalTogglePopover = HTMLElement.prototype.togglePopover;
+  /** What the browser's top layer holds, the last element on top: see useTopLayer() */
+  let topLayer: Element[] = [];
+
+  /** Emulate popovers, which jsdom does not have. */
+  const useTopLayer = (): void => {
+    topLayer = [];
+    HTMLElement.prototype.togglePopover = function (this: HTMLElement, force) {
+      topLayer = topLayer.filter((element) => element !== this);
+      if (force) topLayer.push(this);
+      return !!force;
+    };
+  };
+
+  afterEach(() => {
+    HTMLElement.prototype.togglePopover = originalTogglePopover;
+  });
+
   /** Query the preview inside the overlay container (outside the fixture DOM). */
   const queryPreview = (selector: string): HTMLElement | null =>
     document.querySelector(`.vdnd-overlay-container ${selector}`);
@@ -109,6 +127,81 @@ describe('DragPreviewComponent', () => {
 
         const host = overlayContainer!.querySelector('vdnd-drag-preview');
         expect(host).not.toBeNull();
+      });
+    });
+
+    describe('top layer', () => {
+      beforeEach(() => useTopLayer());
+
+      it('keeps the default preview in the body overlay without opening a popover', () => {
+        dragStateService.startDrag(createMockDraggedItem(), { x: 100, y: 100 });
+        fixture.detectChanges();
+
+        const preview = queryPreview('[data-testid="vdnd-drag-preview"]');
+        expect(preview).not.toBeNull();
+        expect(preview?.closest('[popover]')).toBeNull();
+        expect(topLayer).toHaveLength(0);
+      });
+
+      it('should show the preview of each drag above what is in the top layer', () => {
+        dragStateService.startDrag(createMockDraggedItem({ previewTopLayer: true }), {
+          x: 100,
+          y: 100,
+        });
+        fixture.detectChanges();
+        expect(topLayer.at(-1)?.contains(queryPreview('.vdnd-drag-preview'))).toBe(true);
+        dragStateService.endDrag();
+        fixture.detectChanges();
+
+        const dialog = document.createElement('dialog');
+        topLayer.push(dialog);
+        dragStateService.startDrag(createMockDraggedItem({ previewTopLayer: true }), {
+          x: 100,
+          y: 100,
+        });
+        fixture.detectChanges();
+
+        expect(topLayer.at(-1)?.contains(queryPreview('.vdnd-drag-preview'))).toBe(true);
+      });
+
+      it('should not show it again while the drag goes on', () => {
+        dragStateService.startDrag(createMockDraggedItem({ previewTopLayer: true }), {
+          x: 100,
+          y: 100,
+        });
+        fixture.detectChanges();
+        const dialog = document.createElement('dialog');
+        topLayer.push(dialog);
+
+        dragStateService.updateDragPosition({
+          cursorPosition: { x: 150, y: 150 },
+          activeDroppableId: 'list-1',
+          placeholderId: null,
+          placeholderIndex: 1,
+        });
+        fixture.detectChanges();
+
+        expect(topLayer.at(-1)).toBe(dialog);
+      });
+
+      // An element that moves in the DOM leaves the top layer
+      it('should show a preview created during a drag once it is in the overlay container', () => {
+        const shownInContainer: boolean[] = [];
+        const togglePopover = HTMLElement.prototype.togglePopover;
+        HTMLElement.prototype.togglePopover = function (this: HTMLElement, force) {
+          if (force) shownInContainer.push(this.closest('.vdnd-overlay-container') !== null);
+          return togglePopover.call(this, force);
+        };
+        fixture.destroy();
+        dragStateService.startDrag(createMockDraggedItem({ previewTopLayer: true }), {
+          x: 100,
+          y: 100,
+        });
+
+        fixture = TestBed.createComponent(DefaultTestHostComponent);
+        fixture.detectChanges();
+
+        expect(shownInContainer).toEqual([true]);
       });
     });
 
@@ -549,9 +642,9 @@ describe('DragPreviewComponent', () => {
       return item;
     };
 
-    const startDrag = (activeDroppableId = 'list-1'): void => {
+    const startDrag = (activeDroppableId = 'list-1', previewTopLayer = false): void => {
       dragStateService.startDrag(
-        createMockDraggedItem(),
+        createMockDraggedItem({ previewTopLayer }),
         { x: 100, y: 100 },
         { x: 10, y: 10 },
         null,
@@ -589,6 +682,20 @@ describe('DragPreviewComponent', () => {
       fixture.destroy();
       overlayContainerService.ngOnDestroy();
       document.querySelectorAll('[data-droppable-id]').forEach((el) => el.remove());
+    });
+
+    it('shows the preview of a drag that cuts a settle short above the top layer again', () => {
+      useTopLayer();
+      addListItem('list-1', 'item-1', 120);
+      startDrag('list-1', true);
+      dragStateService.endDrag();
+      render();
+      expect(queryPreview('.vdnd-drag-preview-dropping')).not.toBeNull();
+      topLayer.push(document.createElement('dialog'));
+
+      startDrag('list-1', true);
+
+      expect(topLayer.at(-1)?.contains(queryPreview('.vdnd-drag-preview'))).toBe(true);
     });
 
     it('keeps the preview at the release point and glides it onto the dropped item', () => {

@@ -44,6 +44,18 @@ Set `[vdndDraggableData]="task"` on the draggable so the template receives the i
 The preview is moved into a `div.vdnd-overlay-container` at the end of `<body>`. This escapes ancestor `transform`, `filter` and `perspective` styles, which would otherwise break `position: fixed` (Ionic's `ion-page` is one example). Your component's styles still apply to elements in the preview template. But selectors that depend on ancestors, such as `.board .card`, no longer match. Style the preview by its own classes.
 :::
 
+The preview uses `z-index: 1000` in the page by default. A native modal dialog or open popover can cover it. To show it above them in the browser's [top layer](https://developer.mozilla.org/en-US/docs/Glossary/Top_layer), add this provider to your app config or to the component that declares the draggable.
+
+```ts
+import { provideVdndPreviewTopLayer } from 'ngx-virtual-dnd';
+
+export const appConfig = {
+  providers: [provideVdndPreviewTopLayer(true)],
+};
+```
+
+The closest provider to the draggable wins. Use `provideVdndPreviewTopLayer(false)` on a component to opt out locally. The setting follows the item through the drop animation, even when the preview component is shared across lists. Browsers without the Popover API keep the page overlay.
+
 The preview box is `inert` and `aria-hidden="true"`, with a default or a custom preview alike: nothing in it takes focus or reaches screen readers. Announce the drag yourself (see [Accessibility](/guide/features/accessibility)), not with live content in the preview template.
 
 `cursorOffset` (default `{ x: 8, y: 8 }`) is only a fallback for when the grab point is unknown. Drags started by the library always know it.

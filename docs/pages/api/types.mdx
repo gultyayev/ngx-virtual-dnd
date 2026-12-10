@@ -65,6 +65,7 @@ interface DraggedItem {
   droppableId: string;
   element: HTMLElement;
   clonedElement?: HTMLElement;
+  previewTopLayer?: boolean;
   height: number;
   width: number;
   data?: unknown;
@@ -121,6 +122,14 @@ interface VirtualScrollStrategy {
 | ----------------------- | ------------------------------------- | ------------------------------------------------------------------ |
 | `FixedHeightStrategy`   | `new FixedHeightStrategy(itemHeight)` | `index * itemHeight`; the default                                  |
 | `DynamicHeightStrategy` | `new DynamicHeightStrategy(estimate)` | Measured heights, prefix sums and binary search (O(log n) lookups) |
+
+## provideVdndPreviewTopLayer
+
+```ts
+function provideVdndPreviewTopLayer(enabled: boolean): ValueProvider;
+```
+
+By default the preview stays in the page overlay. Add `provideVdndPreviewTopLayer(true)` to the app or source component's providers to show it above native modal dialogs and popovers. The nearest provider to the draggable wins. See [Preview and placeholder](/guide/features/preview-and-placeholder).
 
 ## Injection tokens
 

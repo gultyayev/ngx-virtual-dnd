@@ -10,6 +10,8 @@ export interface DraggedItem {
   element: HTMLElement;
   /** Cloned element for use in drag preview (auto-generated) */
   clonedElement?: HTMLElement;
+  /** Whether the source requested a preview above native dialogs and popovers. */
+  previewTopLayer?: boolean;
   /** Height of the dragged element in pixels */
   height: number;
   /** Width of the dragged element in pixels */

@@ -30,6 +30,7 @@ import {
   DragStartEvent,
   GrabOffset,
 } from '../models/drag-drop.models';
+import { VDND_PREVIEW_TOP_LAYER } from '../tokens/preview-top-layer.token';
 import { VDND_GROUP_TOKEN } from './droppable-group.directive';
 import { createEffectiveGroupSignal } from '../utils/group-resolution';
 import { KeyboardDragHandler } from '../handlers/keyboard-drag.handler';
@@ -241,6 +242,7 @@ export class DraggableDirective implements OnChanges, OnInit, OnDestroy {
     dragIndexCalculator: this.#dragIndexCalculator,
     elementClone: this.#elementClone,
     overlayContainer: this.#overlayContainer,
+    previewTopLayer: inject(VDND_PREVIEW_TOP_LAYER, { optional: true }) ?? false,
   };
 
   #keyboardHandler!: KeyboardDragHandler;
@@ -341,10 +343,7 @@ export class DraggableDirective implements OnChanges, OnInit, OnDestroy {
     this.#keyboardHandler = new KeyboardDragHandler({
       dragState: this.#dragState,
       keyboardDrag: this.#keyboardDrag,
-      positionCalculator: this.#positionCalculator,
-      dragIndexCalculator: this.#dragIndexCalculator,
-      elementClone: this.#elementClone,
-      overlayContainer: this.#overlayContainer,
+      ...this.#dragSourceDeps,
       ngZone: this.#ngZone,
       envInjector: this.#envInjector,
       callbacks: {

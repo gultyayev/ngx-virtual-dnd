@@ -22,6 +22,7 @@ export interface DragSourceDeps {
   dragIndexCalculator: DragIndexCalculatorService;
   elementClone: ElementCloneService;
   overlayContainer: OverlayContainerService;
+  previewTopLayer?: boolean;
 }
 
 /** The item a drag picks up, as the draggable renders it when the drag starts */
@@ -84,6 +85,7 @@ export function createDraggedItem(
     droppableId: source.droppableId ?? '',
     element: context.element,
     clonedElement,
+    previewTopLayer: deps.previewTopLayer,
     height: source.rect.height,
     width: source.rect.width,
     data: context.data,

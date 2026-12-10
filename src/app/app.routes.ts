@@ -53,6 +53,11 @@ export const routes: Routes = [
       import('./shadow-dom-demo/shadow-dom-demo').then((m) => m.ShadowDomDemoComponent),
   },
   {
+    path: 'top-layer',
+    loadComponent: () =>
+      import('./top-layer-demo/top-layer-demo').then((m) => m.TopLayerDemoComponent),
+  },
+  {
     path: 'virtual-for-scrollable',
     loadComponent: () =>
       import('./scrollable-virtual-for-demo/scrollable-virtual-for-demo').then(

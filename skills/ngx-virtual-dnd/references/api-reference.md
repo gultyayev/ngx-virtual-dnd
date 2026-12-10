@@ -149,7 +149,7 @@ Virtual content for external scroll containers (page-level scroll). Must be plac
 
 **Selector:** `vdnd-drag-preview`
 
-Renders the dragged item preview. Teleports its host into a body-level `div.vdnd-overlay-container` to escape ancestor CSS transforms (ancestor-dependent selectors stop matching). Without `previewTemplate` it shows a styled clone of the dragged element. The preview box is sized to the dragged element, and is `inert` and `aria-hidden="true"` (default and custom previews alike: no focus, nothing for screen readers). With `VDND_ANIMATION_CONFIG` it stays up after a drop or cancel to play the drop animation (class `vdnd-drag-preview-dropping`).
+Renders the dragged item preview. Teleports its host into a body-level `div.vdnd-overlay-container` to escape ancestor CSS transforms (ancestor-dependent selectors stop matching). Use `provideVdndPreviewTopLayer(true)` at the drag source to enable the browser's top layer. Without `previewTemplate` it shows a styled clone of the dragged element. The preview box is sized to the dragged element, and is `inert` and `aria-hidden="true"` (default and custom previews alike: no focus, nothing for screen readers). With `VDND_ANIMATION_CONFIG` it stays up after a drop or cancel to play the drop animation (class `vdnd-drag-preview-dropping`).
 
 **Required** — place once in your template.
 
@@ -608,6 +608,7 @@ interface DraggedItem {
   droppableId: string;
   element: HTMLElement;
   clonedElement?: HTMLElement;
+  previewTopLayer?: boolean;
   height: number;
   width: number;
   data?: unknown;
@@ -745,6 +746,14 @@ interface VdndGroupContext {
 ```
 
 Provided by: `DroppableGroupDirective`
+
+### provideVdndPreviewTopLayer
+
+```typescript
+function provideVdndPreviewTopLayer(enabled: boolean): ValueProvider;
+```
+
+Defaults to `false`. Provide `true` globally or on the component declaring the draggable to show its preview above native dialogs and popovers. The nearest provider wins. The source setting also applies during the drop animation. Without Popover API support the preview stays in the page overlay.
 
 ### VDND_ANIMATION_CONFIG
 

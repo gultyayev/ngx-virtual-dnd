@@ -1,14 +1,11 @@
 import { afterNextRender, EnvironmentInjector, NgZone } from '@angular/core';
 import { DragStateService } from '../services/drag-state.service';
 import { KeyboardDragService } from '../services/keyboard-drag.service';
-import { PositionCalculatorService } from '../services/position-calculator.service';
-import { DragIndexCalculatorService } from '../services/drag-index-calculator.service';
-import { ElementCloneService } from '../services/element-clone.service';
-import { OverlayContainerService } from '../services/overlay-container.service';
 import { DragEndEvent, DraggedItem, DragStartEvent } from '../models/drag-drop.models';
 import { queryByAttribute } from '../utils/attribute-selectors';
 import { createDragEndEvent, endDragInZone } from './drag-end';
 import {
+  type DragSourceDeps,
   createDraggedItem,
   createDragStartEvent,
   followSourceIndex,
@@ -37,13 +34,9 @@ export interface KeyboardDragCallbacks {
 /**
  * Dependencies injected from the directive (non-injectable handler).
  */
-export interface KeyboardDragDeps {
+export interface KeyboardDragDeps extends DragSourceDeps {
   dragState: DragStateService;
   keyboardDrag: KeyboardDragService;
-  positionCalculator: PositionCalculatorService;
-  dragIndexCalculator: DragIndexCalculatorService;
-  elementClone: ElementCloneService;
-  overlayContainer: OverlayContainerService;
   ngZone: NgZone;
   envInjector: EnvironmentInjector;
   callbacks: KeyboardDragCallbacks;

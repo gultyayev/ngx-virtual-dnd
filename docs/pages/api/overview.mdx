@@ -20,15 +20,16 @@ Everything is exported from `ngx-virtual-dnd`. Most apps only use the exports in
 
 ## Events and helpers
 
-| Export                                                     | Use it to                                                               |
-| ---------------------------------------------------------- | ----------------------------------------------------------------------- |
-| [`DragStartEvent`](/api/events#dragstartevent)             | React to a drag starting (`(dragStart)` on a draggable)                 |
-| [`DragEndEvent`](/api/events#dragendevent)                 | React to every drag ending, dropped or not (`(dragEnd)` on a draggable) |
-| [`PlaceholderMoveEvent`](/api/events#placeholdermoveevent) | Give feedback on every placeholder step (haptics, announcements)        |
-| [`isNoOpDrop`, `insertAt`, `removeAt`](/api/utilities)     | Skip drops back to the same place, or edit arrays immutably             |
-| [`DragStateService`](/api/services#dragstateservice)       | Read the current drag anywhere in the app, as signals                   |
-| [`VDND_ANIMATION_CONFIG`](/api/types#injection-tokens)     | Turn on shift and drop animations                                       |
-| [`AutoScrollConfig`](/api/types#configuration)             | Type of the `autoScrollConfig` input                                    |
+| Export                                                                | Use it to                                                               |
+| --------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| [`DragStartEvent`](/api/events#dragstartevent)                        | React to a drag starting (`(dragStart)` on a draggable)                 |
+| [`DragEndEvent`](/api/events#dragendevent)                            | React to every drag ending, dropped or not (`(dragEnd)` on a draggable) |
+| [`PlaceholderMoveEvent`](/api/events#placeholdermoveevent)            | Give feedback on every placeholder step (haptics, announcements)        |
+| [`isNoOpDrop`, `insertAt`, `removeAt`](/api/utilities)                | Skip drops back to the same place, or edit arrays immutably             |
+| [`DragStateService`](/api/services#dragstateservice)                  | Read the current drag anywhere in the app, as signals                   |
+| [`provideVdndPreviewTopLayer`](/api/types#providevdndpreviewtoplayer) | Show a preview above native dialogs and popovers                        |
+| [`VDND_ANIMATION_CONFIG`](/api/types#injection-tokens)                | Turn on shift and drop animations                                       |
+| [`AutoScrollConfig`](/api/types#configuration)                        | Type of the `autoScrollConfig` input                                    |
 
 ## Other list building blocks
 

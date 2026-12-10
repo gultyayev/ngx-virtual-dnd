@@ -13,6 +13,7 @@ import {
 } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
+import { provideVdndPreviewTopLayer } from '../tokens/preview-top-layer.token';
 import { DraggableDirective } from './draggable.directive';
 import { DroppableDirective } from './droppable.directive';
 import { ScrollableDirective } from './scrollable.directive';
@@ -469,6 +470,32 @@ class ConditionalDraggableHostComponent {
 function isPassive(options: boolean | AddEventListenerOptions | undefined): boolean {
   return typeof options === 'object' && options.passive === true;
 }
+
+describe('preview layer configuration', () => {
+  it.each([
+    { global: true, local: undefined, expected: true },
+    { global: true, local: false, expected: false },
+    { global: false, local: true, expected: true },
+  ])('uses the nearest provider (app $global, component $local)', ({ global, local, expected }) => {
+    TestBed.configureTestingModule({
+      imports: [TestHostComponent],
+      providers: [provideVdndPreviewTopLayer(global)],
+    });
+    if (local !== undefined) {
+      TestBed.overrideComponent(TestHostComponent, {
+        add: { providers: [provideVdndPreviewTopLayer(local)] },
+      });
+    }
+    const fixture = TestBed.createComponent(TestHostComponent);
+    fixture.detectChanges();
+    const row = fixture.nativeElement.querySelector('[data-draggable-id="test-item"]');
+    row.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true }));
+    const dragState = TestBed.inject(DragStateService);
+    expect(dragState.draggedItem()?.previewTopLayer).toBe(expected);
+    dragState.cancelDrag();
+    fixture.destroy();
+  });
+});
 
 describe('DraggableDirective', () => {
   let fixture: ComponentFixture<TestHostComponent>;

@@ -81,29 +81,49 @@ interface SettlingPreview {
   template: `
     @if (isVisible()) {
       <div
-        #preview
-        class="vdnd-drag-preview"
-        inert
+        #layer
+        class="vdnd-drag-preview-layer"
+        [attr.popover]="displayedItem()?.previewTopLayer ? 'manual' : null"
         aria-hidden="true"
-        [class.vdnd-drag-preview-dropping]="isSettling()"
-        [attr.data-testid]="isSettling() ? 'vdnd-drag-preview-dropping' : 'vdnd-drag-preview'"
-        [style.width.px]="dimensions().width"
-        [style.height.px]="dimensions().height"
       >
-        @if (previewTemplate()) {
-          <ng-container *ngTemplateOutlet="previewTemplate()!; context: templateContext()">
-          </ng-container>
-        } @else if (clonedElement()) {
-          <div class="vdnd-drag-preview-clone" #cloneContainer></div>
-        } @else {
-          <div class="vdnd-drag-preview-default">
-            {{ displayedItem()?.draggableId }}
-          </div>
-        }
+        <div
+          #preview
+          class="vdnd-drag-preview"
+          inert
+          aria-hidden="true"
+          [class.vdnd-drag-preview-dropping]="isSettling()"
+          [attr.data-testid]="isSettling() ? 'vdnd-drag-preview-dropping' : 'vdnd-drag-preview'"
+          [style.width.px]="dimensions().width"
+          [style.height.px]="dimensions().height"
+        >
+          @if (previewTemplate()) {
+            <ng-container *ngTemplateOutlet="previewTemplate()!; context: templateContext()">
+            </ng-container>
+          } @else if (clonedElement()) {
+            <div class="vdnd-drag-preview-clone" #cloneContainer></div>
+          } @else {
+            <div class="vdnd-drag-preview-default">
+              {{ displayedItem()?.draggableId }}
+            </div>
+          }
+        </div>
       </div>
     }
   `,
   styles: `
+    /* Holds the preview in the browser's top layer (see #showOnTop), and has no style of its own:
+       neither the browser's for popovers nor the page's. Where it isn't shown there (a browser
+       without popovers), the preview's z-index stacks it in the page. */
+    .vdnd-drag-preview-layer {
+      all: unset !important;
+      top: 0 !important;
+      left: 0 !important;
+    }
+
+    .vdnd-drag-preview-layer::backdrop {
+      display: none !important;
+    }
+
     .vdnd-drag-preview {
       box-sizing: border-box;
       position: fixed;
@@ -141,6 +161,9 @@ export class DragPreviewComponent<T = unknown> implements OnDestroy {
 
   /** The rendered preview box (cannot use ES private with viewChild) */
   private readonly previewElement = viewChild<ElementRef<HTMLElement>>('preview');
+
+  /** The popover around the preview box (cannot use ES private with viewChild) */
+  private readonly previewLayer = viewChild<ElementRef<HTMLElement>>('layer');
 
   /** Set while the preview animates into the drop position after the drag ended */
   readonly #settling = signal<SettlingPreview | null>(null);
@@ -207,11 +230,24 @@ export class DragPreviewComponent<T = unknown> implements OnDestroy {
 
     // Teleport host element into the body-level overlay container after first render.
     // This escapes any ancestor CSS transforms that would break position: fixed.
-    afterNextRender(() => {
-      const container = this.#overlayContainer.getContainerElement();
-      if (container) {
-        container.appendChild(this.#elementRef.nativeElement);
-      }
+    afterNextRender({
+      write: () => {
+        const container = this.#overlayContainer.getContainerElement();
+        if (container) {
+          container.appendChild(this.#elementRef.nativeElement);
+        }
+      },
+    });
+
+    // Show an opted-in preview above what is in the top layer by then. After the teleport (same
+    // phase, registered later), which would take it out of there.
+    afterRenderEffect({
+      write: () => {
+        const layer = this.previewLayer()?.nativeElement;
+        if (layer && this.displayedItem()?.previewTopLayer) {
+          this.#showOnTop(layer);
+        }
+      },
     });
 
     // Place the preview when it appears or anything but the cursor changes (drag start,
@@ -330,6 +366,19 @@ export class DragPreviewComponent<T = unknown> implements OnDestroy {
     }
 
     return { x, y };
+  }
+
+  /**
+   * Show the preview in the browser's top layer: above modal dialogs, popovers and fullscreen
+   * elements, which no z-index reaches. The last element shown there is on top, so a preview that
+   * is still up (a drag that starts while the last one's preview settles) is shown again.
+   */
+  #showOnTop(layer: HTMLElement): void {
+    if (!layer.isConnected || typeof layer.togglePopover !== 'function') {
+      return;
+    }
+    layer.togglePopover(false);
+    layer.togglePopover(true);
   }
 
   /** Transform-based positioning for better performance (avoid layout from left/top). */
