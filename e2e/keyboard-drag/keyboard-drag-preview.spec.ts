@@ -135,4 +135,18 @@ test.describe('Keyboard Drag - Preview', () => {
       await expectPreviewOver(page, placeholderOf(page));
     });
   }
+
+  // Scrolled by the page, not the arrow keys: the board's overflow hides the slot
+  test('should hide while a board scrolls its slot out of view', async ({ page }) => {
+    await page.goto('/board', { waitUntil: 'domcontentloaded' });
+    await page.locator('[data-draggable-id="card-1-1"]').focus();
+    await page.keyboard.press('Space');
+    await expect(previewOf(page)).toBeVisible();
+
+    const board = page.getByTestId('board');
+    await board.evaluate((element) => (element.scrollLeft = 400));
+    await expect(previewOf(page)).toBeHidden();
+    await board.evaluate((element) => (element.scrollLeft = 0));
+    await expect(previewOf(page)).toBeVisible();
+  });
 });

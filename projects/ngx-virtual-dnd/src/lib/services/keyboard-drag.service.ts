@@ -24,6 +24,7 @@ import {
 import { shadowRootsAround } from '../utils/composed-dom';
 import { listPlaceholder } from '../utils/list-draggables';
 import { shiftAnimation } from '../utils/shift-animator';
+import { revealSideways } from '../utils/scroll-insets';
 
 /** The items of the list a keyboard drag is in, as rendered */
 interface TargetListItems {
@@ -467,6 +468,11 @@ export class KeyboardDragService {
     const droppableId = this.activeDroppableId();
     if (droppableId === null) {
       return;
+    }
+    // The column of a board that scrolls sideways
+    const element = this.#registry.getById(droppableId);
+    if (element) {
+      revealSideways(element);
     }
     const reveal = this.#revealers.get(droppableId);
     if (reveal) {

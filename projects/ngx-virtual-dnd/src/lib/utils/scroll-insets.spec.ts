@@ -1,5 +1,6 @@
 import {
   readScrollInset,
+  revealSideways,
   scrollAncestors,
   showsIn,
   uncoveredRect,
@@ -289,6 +290,111 @@ describe('visible part of an element', () => {
     const list = box(document.body, 100, 200);
 
     expect(showsIn(list, new DOMRect(0, 200, 200, 50))).toBe(true);
+  });
+
+  describe('revealSideways', () => {
+    /** A scroller showing `width` px of its 2000px from x = 100, with a list at `left` in it */
+    function board(
+      width: number,
+      left: number,
+      listWidth: number,
+    ): { scroller: HTMLElement; list: HTMLElement } {
+      const scroller = box(document.body, 0, 500);
+      scroller.style.overflowX = 'auto';
+      scroller.getBoundingClientRect = () => new DOMRect(100, 0, width, 500);
+      stubSideways(scroller, width, 2000);
+      const list = box(box(scroller, 0, 500), 0, 500);
+      list.getBoundingClientRect = () =>
+        new DOMRect(100 + left - scroller.scrollLeft, 0, listWidth, 500);
+      return { scroller, list };
+    }
+
+    function stubSideways(element: Element, clientWidth: number, scrollWidth: number): void {
+      let scrollLeft = 0;
+      Object.defineProperties(element, {
+        clientWidth: { configurable: true, value: clientWidth },
+        scrollWidth: { configurable: true, value: scrollWidth },
+        scrollLeft: {
+          configurable: true,
+          get: () => scrollLeft,
+          set: (value: number) =>
+            (scrollLeft = Math.max(0, Math.min(value, scrollWidth - clientWidth))),
+        },
+      });
+    }
+
+    it.each([
+      { name: 'off to the right', from: 0, to: 300 },
+      { name: 'partly off to the right', from: 250, to: 300 },
+      { name: 'off to the left', from: 1200, to: 600 },
+      { name: 'partly off to the left', from: 650, to: 600 },
+      { name: 'in view', from: 450, to: 450 },
+    ])('should scroll no further than it takes to show a list $name', ({ from, to }) => {
+      // 200px wide, at 600..800 of a scroller that shows 500px
+      const { scroller, list } = board(500, 600, 200);
+      scroller.scrollLeft = from;
+
+      revealSideways(list);
+
+      expect(scroller.scrollLeft).toBe(to);
+    });
+
+    it.each([
+      { name: 'its left part coming from the left', from: 0, to: 600 },
+      { name: 'its right part coming from the right', from: 1500, to: 900 },
+      { name: 'what already fills the scroller', from: 700, to: 700 },
+    ])('should show $name of a list wider than its scroller', ({ from, to }) => {
+      // 800px wide, at 600..1400
+      const { scroller, list } = board(500, 600, 800);
+      scroller.scrollLeft = from;
+
+      revealSideways(list);
+
+      expect(scroller.scrollLeft).toBe(to);
+    });
+
+    it('should leave a container alone that clips its content without scrolling', () => {
+      const { scroller, list } = board(500, 600, 200);
+      scroller.style.overflowX = 'hidden';
+
+      revealSideways(list);
+
+      expect(scroller.scrollLeft).toBe(0);
+    });
+
+    describe('on a page that overflows sideways', () => {
+      const page = document.documentElement;
+
+      beforeEach(() => {
+        Object.defineProperty(document, 'scrollingElement', { configurable: true, value: page });
+        stubSideways(page, 400, 1000);
+      });
+
+      afterEach(() => {
+        document.body.style.overflowX = '';
+        for (const property of ['clientWidth', 'scrollWidth', 'scrollLeft']) {
+          Reflect.deleteProperty(page, property);
+        }
+        Reflect.deleteProperty(document, 'scrollingElement');
+      });
+
+      it('should scroll the page by what the scroller in it leaves', () => {
+        const { scroller, list } = board(500, 600, 200);
+
+        revealSideways(list);
+
+        // The scroller shows it at 400..600 of the page, which shows 0..400
+        expect([scroller.scrollLeft, page.scrollLeft]).toEqual([300, 200]);
+      });
+
+      it('should not scroll a page that hides what overflows', () => {
+        document.body.style.overflowX = 'hidden';
+
+        revealSideways(board(500, 600, 200).list);
+
+        expect(page.scrollLeft).toBe(0);
+      });
+    });
   });
 
   it('should list the scroll containers around an element, nearest first', () => {

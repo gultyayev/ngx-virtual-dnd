@@ -485,7 +485,7 @@ Useful signals: `isDragging`, `draggedItem`, `draggedItemId`, `sourceDroppableId
 | `ArrowLeft` / `ArrowRight` | — | Moves to the neighbouring droppable of the same group, by on-screen x position, skipping disabled and hidden ones |
 | `Escape` | — | Cancels (also cancels pointer drags) |
 
-- Every arrow key scrolls the list, and the scroll containers around it, to show the target slot, so the keyboard reaches items that are not rendered. The preview moves to that slot, and hides while the user scrolls it out of view.
+- Every arrow key scrolls the list, and the scroll containers around it (a board also sideways), to show the target slot, so the keyboard reaches items that are not rendered. The preview moves to that slot, and hides while the user scrolls it out of view.
 - `Space` and `Enter` act once per press (auto-repeat is ignored): holding the key that picked an item up doesn't drop it. Held arrow keys keep moving the target.
 - The keys a drag uses don't reach the page's own listeners: the `Escape` that cancels a drag (pointer or keyboard) leaves a dialog around the list open. While the focus is in a text field, `select`, checkbox or editable content outside the item, keys go there and only `Escape` acts on the drag.
 - A list disabled or hidden (`display: none`, `visibility: hidden`) after a keyboard drag moved into it takes no drop: `Space` or `Enter` ends the drag with no destination, and focus returns to the item in its own list.

@@ -126,7 +126,8 @@ example the `vdnd-draggable-disabled` class) before interacting.
 `sticky` adds a sticky header and "Add task" button with measured scroll insets; `constrain`).
 Scroll insets in nested scrollers, list components and plain `@for` lists are tested on
 `/nested-scroll` (`?constrain=true`), and overlaid content on a `vdnd-virtual-viewport` on
-`/virtual-viewport?insets=true`.
+`/virtual-viewport?insets=true`. `/board` has five columns in a board that scrolls sideways
+(`?wrap=true` wraps them into rows, `?rtl=true` lays them out from right to left).
 
 `/tall-card` drags cards 200px tall into lists of 50px rows, one of each kind (`?rows=3` for lists
 too short to scroll).

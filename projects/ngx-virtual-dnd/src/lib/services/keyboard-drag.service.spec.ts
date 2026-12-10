@@ -858,6 +858,32 @@ describe('KeyboardDragService', () => {
       expect(list.scrollTop).toBe(0);
       service.unregisterRevealer('list', reveal);
     });
+
+    it.each([{ ownReveal: false }, { ownReveal: true }])(
+      'should scroll a board sideways to the list (own reveal: $ownReveal)',
+      ({ ownReveal }) => {
+        // Shows 150px of the 200px wide list
+        const board = document.createElement('div');
+        board.style.overflowX = 'auto';
+        board.getBoundingClientRect = () => new DOMRect(0, 0, 150, 300);
+        Object.defineProperty(board, 'scrollWidth', { value: 1000 });
+        Object.defineProperty(board, 'clientWidth', { value: 150 });
+        list.replaceWith(board);
+        board.append(list);
+        list.getBoundingClientRect = () => new DOMRect(400 - board.scrollLeft, 0, 200, 300);
+        const reveal = jest.fn();
+        if (ownReveal) {
+          service.registerRevealer('list', reveal);
+        }
+        start(0);
+
+        service.moveDown();
+
+        expect(board.scrollLeft).toBe(400);
+        service.unregisterRevealer('list', reveal);
+        board.remove();
+      },
+    );
   });
 
   describe('position of the drag', () => {

@@ -332,6 +332,55 @@ export function revealRange(element: Element, top: number, bottom: number): void
   }
 }
 
+/** Whether the user can scroll `element` sideways. */
+function scrollsSideways(element: Element): boolean {
+  if (element.scrollWidth <= element.clientWidth) {
+    return false;
+  }
+  const { body, documentElement, scrollingElement } = element.ownerDocument;
+  if (element === scrollingElement) {
+    // The page does by default, but pages often hide what overflows them sideways
+    return [documentElement, body].every(
+      (root) => !['hidden', 'clip'].includes(getComputedStyle(root).overflowX),
+    );
+  }
+  return ['auto', 'scroll', 'overlay'].includes(getComputedStyle(element).overflowX);
+}
+
+/**
+ * Scroll the containers around `list` (not itself) sideways, nearest first and the page last, until
+ * its whole width shows, or as much of it as fits.
+ */
+export function revealSideways(list: Element): void {
+  let { left, right } = list.getBoundingClientRect();
+  for (
+    let container = parentAcrossShadow(list);
+    container;
+    container = parentAcrossShadow(container)
+  ) {
+    if (!scrollsSideways(container)) {
+      continue;
+    }
+    const shownLeft =
+      container === container.ownerDocument.scrollingElement
+        ? 0
+        : container.getBoundingClientRect().left + container.clientLeft;
+    const start = left - shownLeft;
+    const end = right - (shownLeft + container.clientWidth);
+    // Both edges off to one side: the nearer one goes to the container's edge
+    const delta =
+      start > 0 && end > 0 ? Math.min(start, end) : start < 0 && end < 0 ? Math.max(start, end) : 0;
+    if (delta === 0) {
+      continue;
+    }
+    const before = container.scrollLeft;
+    container.scrollLeft = before + delta;
+    const moved = container.scrollLeft - before;
+    left -= moved;
+    right -= moved;
+  }
+}
+
 /**
  * `revealRange` through the containers around `element` (not itself): for a list that scrolled
  * the range as far as its own scroll range lets it, when something over the part of it that
