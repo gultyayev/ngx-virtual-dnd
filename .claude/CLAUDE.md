@@ -138,7 +138,7 @@ Attach programmatic listeners inside `runOutsideAngular` and remove each one on 
 
 2. **Same-list adjustment applied once**: When dragging within the same list, apply +1 adjustment when the probed index is `>= sourceIndex` to compensate for hidden item (`insertionToPlaceholderIndex`; index spaces in `.claude/ARCHITECTURE.md`).
 
-3. **Virtual scroll integration**: During same-list drag, the strategy excludes the dragged item's index (`setExcludedIndex`): offsets after it close up, but the total height (spacer) keeps all N items so content below the list does not shift. `getTotalItemCount()` returns the logical N.
+3. **Virtual scroll integration**: During same-list drag, the strategy excludes the dragged item's index (`setExcludedIndex`): offsets after it close up, but the total height (spacer) keeps all N items so content below the list does not shift. `getTotalItemCount()` returns the logical N. Strategy offsets leave out the gap the placeholder opens among the rows, so both row renderers' owners count it in their range math, also when its slot is above the rendered rows (in flow, the placeholder then renders before them all, out of view).
 
 4. **No scroll compensation layers**: Uses raw `scrollTop` directly. Virtual scroll handles spacer adjustments internally.
 

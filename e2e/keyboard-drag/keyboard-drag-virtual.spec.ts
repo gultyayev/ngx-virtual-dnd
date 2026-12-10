@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { DemoPage } from '../fixtures/demo.page';
+import { waitForFrames } from '../fixtures/drag-sync';
 import { poll } from '../fixtures/polling';
 
 test.describe('Keyboard Drag - Virtual Scroll Integration', () => {
@@ -99,6 +100,45 @@ test.describe('Keyboard Drag - Virtual Scroll Integration', () => {
     await expect(demoPage.host).toHaveAttribute('data-last-drop-destination-index', '10');
     await poll(() => demoPage.getRenderedIndexOf('list1', draggedId!)).toBe(10);
   });
+
+  test('should keep the rows in place when the placeholder scrolls out of view', async () => {
+    await demoPage.startKeyboardDrag('list1', 0);
+    await expect(demoPage.dragPreview).toBeVisible();
+
+    // The placeholder fills the held item's slot, so every other row stays where it was
+    await jumpTo('list1', 1500);
+    await poll(() => demoPage.getRenderedIndexOf('list1', 'list1-30')).toBe(30);
+    expect(await demoPage.coversVisibleArea('list1')).toBe(true);
+
+    await jumpTo('list1', 0);
+    await poll(() => demoPage.getRenderedIndexOf('list1', 'list1-1')).toBe(1);
+  });
+
+  test('should keep the rows of another list where the placeholder pushed them', async () => {
+    await demoPage.startKeyboardDrag('list1', 0);
+    await expect(demoPage.dragPreview).toBeVisible();
+    await demoPage.keyboardMoveToList('right');
+    // The placeholder takes the first slot of list 2, and pushes every row one slot down
+    await poll(() => demoPage.getRenderedIndexOf('list2', 'list2-0')).toBe(1);
+
+    await jumpTo('list2', 1500);
+    await poll(() => demoPage.getRenderedIndexOf('list2', 'list2-30')).toBe(31);
+
+    // 50 rows and the placeholder in a 400px list
+    await jumpTo('list2', 51 * 50 - 400);
+    await poll(() => demoPage.getRenderedIndexOf('list2', 'list2-49')).toBe(50);
+    expect(await demoPage.coversVisibleArea('list2')).toBe(true);
+  });
+
+  /**
+   * Scroll a list away from the slot of a keyboard drag. Each key scrolls to its slot once more
+   * after the next render, which would undo a jump made before it.
+   */
+  async function jumpTo(list: 'list1' | 'list2', scrollTop: number): Promise<void> {
+    await waitForFrames(demoPage.page, 2);
+    await demoPage.scrollList(list, scrollTop);
+    expect(await demoPage.getScrollTop(list)).toBe(scrollTop);
+  }
 });
 
 test.describe('Keyboard Drag - Virtual Scroll List Ends', () => {

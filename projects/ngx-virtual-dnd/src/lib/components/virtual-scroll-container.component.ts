@@ -373,12 +373,19 @@ export class VirtualScrollContainerComponent<T>
   /** Current scroll position */
   readonly #scrollTop = signal(0);
 
-  /** Height of the scroll content (for the scrollbar): all items and the space around them */
+  /**
+   * Height of the scroll content (for the scrollbar): all items and the space around them. The
+   * placeholder adds to it, unless it fills the slot of the dragged item, which the strategy
+   * excludes (a drag within this list).
+   */
   protected readonly totalHeight = computed(() => {
     const count = this.items().length;
     const strategy = this.#strategy();
     strategy.version();
-    return this.rowsTop() + strategy.getTotalHeight(count) + this.rowsBottomSpace();
+    const placeholderAdds = this.placeholderIndex() >= 0 && this.#draggedItemIndex() < 0;
+    const rowsHeight =
+      strategy.getTotalHeight(count) + (placeholderAdds ? this.placeholderHeight() : 0);
+    return this.rowsTop() + rowsHeight + this.rowsBottomSpace();
   });
 
   /**
@@ -392,11 +399,27 @@ export class VirtualScrollContainerComponent<T>
     return Math.max(0, Math.min(this.#scrollTop(), maxScrollTop) - this.rowsTop());
   });
 
+  /**
+   * #rowsScrollTop in the strategy's offsets, which leave out the gap the placeholder opens among
+   * the rows: it is laid out in flow, and pushes the rows after its slot down by its height. Past
+   * the gap, subtract that height; inside it, the gap's start (the row after it comes next).
+   */
+  readonly #strategyScrollTop = computed(() => {
+    const scrollTop = this.#rowsScrollTop();
+    const placeholderIndex = this.placeholderIndex();
+    if (placeholderIndex < 0) return scrollTop;
+    const strategy = this.#strategy();
+    strategy.version();
+    const gapStart = strategy.getOffsetForIndex(placeholderIndex);
+    if (scrollTop <= gapStart) return scrollTop;
+    return Math.max(gapStart, scrollTop - this.placeholderHeight());
+  });
+
   /** First visible item index */
   readonly #firstVisibleIndex = computed(() => {
     const strategy = this.#strategy();
     strategy.version();
-    return strategy.getFirstVisibleIndex(this.#rowsScrollTop());
+    return strategy.getFirstVisibleIndex(this.#strategyScrollTop());
   });
 
   /** Number of items visible in the viewport after the first visible one */
@@ -410,8 +433,10 @@ export class VirtualScrollContainerComponent<T>
     // that has mostly scrolled away): then count on to the row at the viewport's bottom edge.
     // Not to a row that starts there, which shows nothing: a fixed-height list renders the rows
     // it always has.
+    // A placeholder in view renders the rows it pushes out of view too, which keeps the range
+    // (and every row) as it is while it moves within view.
     const last = strategy.getFirstVisibleIndex(
-      this.#rowsScrollTop() + Math.max(0, height - BOTTOM_EDGE_TOLERANCE_PX),
+      this.#strategyScrollTop() + Math.max(0, height - BOTTOM_EDGE_TOLERANCE_PX),
     );
     return Math.max(strategy.getVisibleCount(first, height), last - first);
   });
@@ -584,7 +609,8 @@ export class VirtualScrollContainerComponent<T>
    * Where the placeholder renders among the rows: before the row at this position (after the
    * rows in range when it equals their count), or -1 when it is not rendered. It goes before the
    * item at the placeholder index when that item is in range, and after the rows in range when
-   * the index is past the last item.
+   * the index is past the last item. With its slot above the rows in range it goes before them
+   * all, out of view: they stay where it pushed them.
    */
   readonly #placeholderSlot = computed(() => {
     const placeholderIndex = this.placeholderIndex();
@@ -599,7 +625,7 @@ export class VirtualScrollContainerComponent<T>
     if (placeholderIndex >= itemCount) {
       return Math.max(0, lastInRange - start + 1);
     }
-    return -1;
+    return placeholderIndex < start ? 0 : -1;
   });
 
   /** Items to render, including sticky items and placeholder */

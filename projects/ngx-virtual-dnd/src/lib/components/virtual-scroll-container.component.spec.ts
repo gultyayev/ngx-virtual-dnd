@@ -2188,11 +2188,12 @@ describe('VirtualScrollContainerComponent (change detection scope)', () => {
     startDrag('list', 1);
     const removedRows = watchRemovedRows();
 
-    // item-0's slot closes up, so the first row in view is 6: rows 3-13 in range, then item-0
+    // The placeholder fills item-0's slot, so the first row in view is 5: rows 2-12 in range,
+    // then item-0
     await scrollTo(250);
 
-    expect(renderedOrder()).toEqual([...items(3, 13), 'item-0']);
-    expect(removedRows().sort()).toEqual(['item-0', 'item-1', 'item-2']);
+    expect(renderedOrder()).toEqual(['P', ...items(2, 12), 'item-0']);
+    expect(removedRows().sort()).toEqual(['item-0', 'item-1']);
   });
 
   it('keeps the rows when the track function changes', async () => {
@@ -2747,5 +2748,162 @@ describe('VirtualScrollContainerComponent (subclass)', () => {
     expect(strategy?.getItemCount()).toBe(1);
 
     fixture.destroy();
+  });
+});
+
+@Component({
+  template: `
+    <ng-template #itemTpl let-item>
+      <div class="item" [attr.data-id]="item">{{ item }}</div>
+    </ng-template>
+    <vdnd-virtual-scroll
+      droppableId="list"
+      [items]="items"
+      [itemHeight]="50"
+      [dynamicItemHeight]="dynamicItemHeight()"
+      [containerHeight]="300"
+      [overscan]="overscan()"
+      [itemIdFn]="itemIdFn"
+      [itemTemplate]="itemTpl"
+    />
+  `,
+  imports: [VirtualScrollContainerComponent],
+})
+class SlotAboveRowsHostComponent {
+  readonly items = Array.from({ length: 60 }, (_, i) => `k${i}`);
+  readonly dynamicItemHeight = signal(false);
+  readonly overscan = signal(3);
+  readonly itemIdFn = (item: string): string => item;
+}
+
+// The placeholder is laid out in flow among the rendered rows: with its slot above them, it still
+// pushes every rendered row down by its height
+describe('VirtualScrollContainerComponent (placeholder slot above the rendered rows)', () => {
+  let fixture: ComponentFixture<SlotAboveRowsHostComponent>;
+  let dragState: DragStateService;
+  let list: HTMLElement;
+  const originalResizeObserver = globalThis.ResizeObserver;
+
+  const render = (): void => {
+    fixture.detectChanges();
+    fixture.detectChanges();
+  };
+
+  /** What covers `y` in the list's content (jsdom has no layout: lay the rows out in flow) */
+  const whatCovers = (y: number): string => {
+    const wrapper = list.querySelector('.vdnd-virtual-scroll-content-wrapper') as HTMLElement;
+    let top = parseFloat(/translateY\((-?[\d.]+)px\)/.exec(wrapper.style.transform)?.[1] ?? '0');
+    for (const child of Array.from(wrapper.children) as HTMLElement[]) {
+      const id = child.dataset['id'];
+      // The dragged row is hidden
+      if (id !== undefined && id === dragState.draggedItemId()) continue;
+      const height = id === undefined ? parseFloat(child.style.height) : 50;
+      if (y >= top && y < top + height) return id ?? 'placeholder';
+      top += height;
+    }
+    return 'nothing';
+  };
+
+  const hold = (args: {
+    id: string;
+    from: string;
+    height: number;
+    sourceIndex: number | null;
+    placeholderIndex: number;
+  }): void => {
+    dragState.startDrag(
+      {
+        draggableId: args.id,
+        droppableId: args.from,
+        element: document.createElement('div'),
+        height: args.height,
+        width: 100,
+      },
+      { x: 0, y: 0 },
+      { x: 0, y: 0 },
+      null,
+      'list',
+      END_OF_LIST,
+      args.placeholderIndex,
+      args.sourceIndex,
+    );
+    render();
+  };
+
+  /** Hold an item of another list, `height` px tall, over this one at index 2 */
+  const holdItemFromAnotherList = (height: number): void =>
+    hold({ id: 'other', from: 'other', height, sourceIndex: null, placeholderIndex: 2 });
+
+  const scrollTo = (scrollTop: number): void => {
+    list.scrollTop = scrollTop;
+    list.dispatchEvent(new Event('scroll'));
+    render();
+  };
+
+  beforeEach(() => {
+    globalThis.ResizeObserver = MockResizeObserver as unknown as typeof ResizeObserver;
+    TestBed.configureTestingModule({ imports: [SlotAboveRowsHostComponent] });
+    dragState = TestBed.inject(DragStateService);
+    fixture = TestBed.createComponent(SlotAboveRowsHostComponent);
+    render();
+    list = fixture.debugElement.query(By.directive(VirtualScrollContainerComponent)).nativeElement;
+  });
+
+  afterEach(() => {
+    dragState.endDrag();
+    fixture.destroy();
+    globalThis.ResizeObserver = originalResizeObserver;
+  });
+
+  // Issue #136. The placeholder takes the slot of k0, so every other row is where it was
+  it('keeps the rows of the list the drag started in where they were', () => {
+    fixture.componentInstance.overscan.set(0);
+    render();
+    scrollTo(525);
+    expect([whatCovers(525), whatCovers(550)]).toEqual(['k10', 'k11']);
+    scrollTo(0);
+
+    hold({ id: 'k0', from: 'list', height: 50, sourceIndex: 0, placeholderIndex: 1 });
+    scrollTo(525);
+
+    expect([whatCovers(525), whatCovers(550)]).toEqual(['k10', 'k11']);
+  });
+
+  // The placeholder pushes the rows from k2 on 50px down
+  it('keeps the rows of another list in place as the slot leaves the rendered rows', () => {
+    holdItemFromAnotherList(50);
+
+    // Rendered from k2 on, then from k3 on
+    scrollTo(300);
+    expect([whatCovers(120), whatCovers(400)]).toEqual(['placeholder', 'k7']);
+    scrollTo(350);
+    expect(whatCovers(400)).toBe('k7');
+
+    scrollTo(0);
+    expect([whatCovers(99), whatCovers(100), whatCovers(150)]).toEqual(['k1', 'placeholder', 'k2']);
+  });
+
+  it('renders the row at the top edge without overscan', () => {
+    fixture.componentInstance.overscan.set(0);
+    render();
+    holdItemFromAnotherList(50);
+
+    scrollTo(1500);
+
+    expect(whatCovers(1500)).toBe('k29');
+  });
+
+  // A 250px placeholder: the rows from k2 on are at i * 50 + 250
+  it('renders the rows in view with a placeholder taller than the overscan', () => {
+    fixture.componentInstance.dynamicItemHeight.set(true);
+    render();
+    holdItemFromAnotherList(250);
+
+    scrollTo(1500);
+    expect([whatCovers(1500), whatCovers(1799)]).toEqual(['k25', 'k30']);
+
+    // The end of the scroll range: k59 is at 3200-3250px
+    scrollTo(2950);
+    expect([whatCovers(2950), whatCovers(3249)]).toEqual(['k54', 'k59']);
   });
 });
