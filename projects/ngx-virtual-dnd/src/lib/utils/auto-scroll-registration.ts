@@ -19,7 +19,7 @@ export function createAutoScrollRegistration(options: AutoScrollRegistrationOpti
       return;
     }
 
-    options.autoScrollService.unregisterContainer(registeredId);
+    options.autoScrollService.unregisterContainer(registeredId, options.getElement());
     registeredId = null;
   };
 

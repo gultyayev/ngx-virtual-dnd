@@ -701,6 +701,7 @@ describe('KeyboardDragService', () => {
     // holding 100 rows of 50px (an element that is its own list, as *vdndVirtualFor in one)
     let list: HTMLElement;
     let unregister: () => void;
+    let unregisterStrategy: () => void;
 
     beforeEach(() => {
       list = document.createElement('div');
@@ -721,11 +722,14 @@ describe('KeyboardDragService', () => {
       unregister = TestBed.inject(DroppableRegistryService).register(list, 'list', 'g');
       const strategy = new FixedHeightStrategy(50);
       strategy.setItemCount(100);
-      TestBed.inject(DragIndexCalculatorService).registerStrategy('list', strategy);
+      unregisterStrategy = TestBed.inject(DragIndexCalculatorService).registerStrategy(
+        'list',
+        strategy,
+      );
     });
 
     afterEach(() => {
-      TestBed.inject(DragIndexCalculatorService).unregisterStrategy('list');
+      unregisterStrategy();
       unregister();
       list.remove();
     });

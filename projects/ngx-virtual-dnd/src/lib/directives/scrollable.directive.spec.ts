@@ -124,7 +124,7 @@ describe('ScrollableDirective', () => {
     hostComponent.scrollContainerId.set('updated-scrollable-container');
     fixture.detectChanges();
 
-    expect(unregisterSpy).toHaveBeenCalledWith('scrollable-container');
+    expect(unregisterSpy).toHaveBeenCalledWith('scrollable-container', scrollableEl);
     expect(registerSpy).toHaveBeenCalledWith('updated-scrollable-container', scrollableEl, {});
   });
   describe('scroll insets', () => {
@@ -173,7 +173,7 @@ describe('ScrollableDirective', () => {
       const strategy = new FixedHeightStrategy(50);
       strategy.setItemCount(100);
       const indexCalculator = TestBed.inject(DragIndexCalculatorService);
-      indexCalculator.registerStrategy('list', strategy);
+      const unregisterStrategy = indexCalculator.registerStrategy('list', strategy);
       const keyboardDrag = TestBed.inject(KeyboardDragService);
       try {
         hostComponent.scrollInsetTop.set(40);
@@ -200,7 +200,7 @@ describe('ScrollableDirective', () => {
         expect(scrollableEl.scrollTop).toBe(400);
       } finally {
         keyboardDrag.cancelKeyboardDrag();
-        indexCalculator.unregisterStrategy('list');
+        unregisterStrategy();
         unregister();
       }
     });

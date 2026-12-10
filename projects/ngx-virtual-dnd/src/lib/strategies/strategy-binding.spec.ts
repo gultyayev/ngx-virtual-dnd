@@ -1,6 +1,13 @@
-import { Injector, runInInjectionContext, signal } from '@angular/core';
+import {
+  createEnvironmentInjector,
+  EnvironmentInjector,
+  Injector,
+  runInInjectionContext,
+  signal,
+} from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { DragIndexCalculatorService } from '../services/drag-index-calculator.service';
+import { DragStateService } from '../services/drag-state.service';
 import { DynamicHeightStrategy } from './dynamic-height.strategy';
 import { FixedHeightStrategy } from './fixed-height.strategy';
 import { bindListStrategy, createHeightStrategy } from './strategy-binding';
@@ -79,6 +86,80 @@ describe('strategy binding', () => {
       TestBed.tick();
       expect(strategy().getOffsetForIndex(2)).toBe(100);
       expect(keyReads).toBe(reads);
+    });
+
+    describe('next to another list', () => {
+      const otherId = signal('other');
+      const otherExcludedIndex = signal(-1);
+      const other = new FixedHeightStrategy(30);
+      let otherList: EnvironmentInjector;
+
+      beforeEach(() => {
+        otherId.set('other');
+        otherExcludedIndex.set(-1);
+        otherList = createEnvironmentInjector([], TestBed.inject(EnvironmentInjector));
+        runInInjectionContext(otherList, () =>
+          bindListStrategy({
+            strategy: () => other,
+            itemCount: () => 1,
+            itemKeys: () => ['x'],
+            droppableId: otherId,
+            excludedIndex: otherExcludedIndex,
+            placeholderHeight: () => 30,
+          }),
+        );
+        TestBed.tick();
+      });
+
+      it('keeps both registrations when the lists swap their IDs', () => {
+        droppableId.set('other');
+        otherId.set('list');
+        TestBed.tick();
+
+        expect(calculator.getStrategyForDroppable('other')).toBe(strategy());
+        expect(calculator.getStrategyForDroppable('list')).toBe(other);
+      });
+
+      it('goes by the last of two lists with the same ID, then by the one that is left', () => {
+        otherId.set('list');
+        TestBed.tick();
+        expect(calculator.getStrategyForDroppable('list')).toBe(other);
+
+        otherList.destroy();
+        expect(calculator.getStrategyForDroppable('list')).toBe(strategy());
+      });
+
+      // A page opened above another of its kind, both showing the dragged item
+      it("moves the drag's source index by the list whose strategy counts", () => {
+        otherId.set('list');
+        TestBed.tick();
+        const dragState = TestBed.inject(DragStateService);
+        dragState.startDrag(
+          {
+            draggableId: 'b',
+            droppableId: 'list',
+            element: document.createElement('div'),
+            height: 30,
+            width: 100,
+          },
+          undefined,
+          undefined,
+          null,
+          'list',
+          null,
+          null,
+          0,
+        );
+
+        // An item added above the copy in the list below
+        excludedIndex.set(2);
+        TestBed.tick();
+        expect(dragState.sourceIndex()).toBe(0);
+
+        otherExcludedIndex.set(1);
+        TestBed.tick();
+        expect(dragState.sourceIndex()).toBe(1);
+      });
     });
   });
 });

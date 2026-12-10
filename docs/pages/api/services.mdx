@@ -46,14 +46,14 @@ For styling a single list, the `vdnd-droppable-active` class is usually simpler.
 
 Edge scrolling during drags. It is normally configured through component inputs.
 
-| Method                | Signature                        | Description                   |
-| --------------------- | -------------------------------- | ----------------------------- |
-| `registerContainer`   | `(id, element, config?) => void` | Register a scroll container   |
-| `unregisterContainer` | `(id) => void`                   | Unregister a scroll container |
-| `startMonitoring`     | `(onScroll?) => void`            | Start watching the pointer    |
-| `stopMonitoring`      | `() => void`                     | Stop watching                 |
-| `isScrolling`         | `() => boolean`                  | Whether auto-scroll is active |
-| `getScrollDirection`  | `() => { x: number; y: number }` | Current scroll direction      |
+| Method                | Signature                        | Description                                                      |
+| --------------------- | -------------------------------- | ---------------------------------------------------------------- |
+| `registerContainer`   | `(id, element, config?) => void` | Register a scroll container                                      |
+| `unregisterContainer` | `(id, element?) => void`         | Unregister the scroll containers with this ID, or only `element` |
+| `startMonitoring`     | `(onScroll?) => void`            | Start watching the pointer                                       |
+| `stopMonitoring`      | `() => void`                     | Stop watching                                                    |
+| `isScrolling`         | `() => boolean`                  | Whether auto-scroll is active                                    |
+| `getScrollDirection`  | `() => { x: number; y: number }` | Current scroll direction                                         |
 
 ## Advanced services
 

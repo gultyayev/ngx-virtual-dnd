@@ -1313,7 +1313,7 @@ describe('DroppableDirective', () => {
       newFixture.componentInstance.droppableId.set('updated-list');
       newFixture.detectChanges();
 
-      expect(unregisterSpy).toHaveBeenCalledWith('test-list');
+      expect(unregisterSpy).toHaveBeenCalledWith('test-list', newDroppableEl);
       expect(registerSpy).toHaveBeenCalledWith('updated-list', newDroppableEl, {});
 
       newFixture.destroy();
@@ -1324,7 +1324,7 @@ describe('DroppableDirective', () => {
 
       fixture.destroy();
 
-      expect(unregisterSpy).toHaveBeenCalledWith('test-list');
+      expect(unregisterSpy).toHaveBeenCalledWith('test-list', droppableNative);
     });
   });
 });

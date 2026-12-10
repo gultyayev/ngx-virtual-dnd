@@ -4,7 +4,11 @@ import { DragStateService } from './drag-state.service';
 import { PositionCalculatorService } from './position-calculator.service';
 import { DragSchedulerService } from './drag-scheduler.service';
 import { DroppableRegistryService } from './droppable-registry.service';
-import { containsAcrossShadow, depthAcrossShadow } from '../utils/composed-dom';
+import {
+  compareAcrossShadow,
+  containsAcrossShadow,
+  depthAcrossShadow,
+} from '../utils/composed-dom';
 import {
   clipToScrollContainers,
   intersectRects,
@@ -86,14 +90,12 @@ export class AutoScrollService {
   readonly #scheduler = inject(DragSchedulerService);
   readonly #registry = inject(DroppableRegistryService);
 
-  /** Currently registered scrollable containers */
-  #scrollableContainers = new Map<
-    string,
-    {
-      element: HTMLElement;
-      config: AutoScrollConfig;
-    }
-  >();
+  /**
+   * Currently registered scrollable containers, by ID and element. Containers can share an ID for
+   * a while: two that swap theirs do, as each registers on its own, and so does a page that stays
+   * below another of its kind.
+   */
+  readonly #scrollableContainers = new Map<string, Map<HTMLElement, AutoScrollConfig>>();
 
   /**
    * Candidate containers ordered innermost (deepest in the DOM) first, so a
@@ -159,19 +161,25 @@ export class AutoScrollService {
     element: HTMLElement,
     config: Partial<AutoScrollConfig> = {},
   ): void {
-    this.#scrollableContainers.set(id, {
-      element,
-      config: { ...DEFAULT_CONFIG, ...config },
-    });
+    const containers =
+      this.#scrollableContainers.get(id) ?? new Map<HTMLElement, AutoScrollConfig>();
+    containers.set(element, { ...DEFAULT_CONFIG, ...config });
+    this.#scrollableContainers.set(id, containers);
     // A list rendered mid-drag under a resting cursor is checked on the next tick
     this.refresh();
   }
 
   /**
-   * Unregister a scrollable container.
+   * Unregister the scrollable container with this ID: `element`, or without it every one.
    */
-  unregisterContainer(id: string): void {
-    this.#scrollableContainers.delete(id);
+  unregisterContainer(id: string, element?: HTMLElement): void {
+    const containers = this.#scrollableContainers.get(id);
+    if (element) {
+      containers?.delete(element);
+    }
+    if (!element || containers?.size === 0) {
+      this.#scrollableContainers.delete(id);
+    }
     this.refresh();
   }
 
@@ -182,8 +190,9 @@ export class AutoScrollService {
    * `element.contains()` comparator which returns 0 for unrelated pairs and so
    * violates transitivity — with ≥3 containers a nested pair separated by an
    * unrelated one in registration order could end up never compared, leaving the
-   * ancestor ahead of its descendant. Equal-depth (including unrelated) containers
-   * keep registration order via the stable sort, so unrelated lists behave as before.
+   * ancestor ahead of its descendant. Of equal-depth containers, the one later in the page goes
+   * first: it is painted over one it overlaps (a page opened above another of its kind), as the
+   * hit-test assumes too. Containers that don't overlap are never both under the cursor.
    */
   #getOrderedContainers(): OrderedContainer[] {
     if (this.#orderedContainers) {
@@ -191,23 +200,25 @@ export class AutoScrollService {
     }
 
     const entries: OrderedContainer[] = [];
-    for (const [id, { element, config }] of this.#scrollableContainers) {
-      // Registration is unconditional (directives can't expose DOM size as a signal, so
-      // gating registration on it goes stale — see #27), and so is candidacy: a list can
-      // grow scrollable mid-drag (rows arrive or are measured taller). The tick checks the
-      // live scroll range of each candidate before it measures it (see #participantTick).
-      entries.push({
-        id,
-        element,
-        config,
-        depth: this.#domDepth(element),
-        ancestors: null,
-        unscrollable: false,
-      });
+    for (const [id, containers] of this.#scrollableContainers) {
+      for (const [element, config] of containers) {
+        // Registration is unconditional (directives can't expose DOM size as a signal, so
+        // gating registration on it goes stale — see #27), and so is candidacy: a list can
+        // grow scrollable mid-drag (rows arrive or are measured taller). The tick checks the
+        // live scroll range of each candidate before it measures it (see #participantTick).
+        entries.push({
+          id,
+          element,
+          config,
+          depth: this.#domDepth(element),
+          ancestors: null,
+          unscrollable: false,
+        });
+      }
     }
 
-    // Deepest first; stable sort keeps registration order on ties.
-    entries.sort((a, b) => b.depth - a.depth);
+    // Deepest first, then the last in the page
+    entries.sort((a, b) => b.depth - a.depth || compareAcrossShadow(b.element, a.element));
 
     this.#orderedContainers = entries;
     return entries;

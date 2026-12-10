@@ -138,7 +138,7 @@ describe('VirtualViewportComponent', () => {
     hostComponent.scrollContainerId.set('updated-viewport-scroll');
     fixture.detectChanges();
 
-    expect(unregisterSpy).toHaveBeenCalledWith('viewport-scroll');
+    expect(unregisterSpy).toHaveBeenCalledWith('viewport-scroll', component.nativeElement);
     expect(registerSpy).toHaveBeenCalledWith(
       'updated-viewport-scroll',
       component.nativeElement,

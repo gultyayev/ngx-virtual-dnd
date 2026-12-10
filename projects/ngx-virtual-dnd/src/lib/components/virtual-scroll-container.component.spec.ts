@@ -554,7 +554,7 @@ describe('VirtualScrollContainerComponent', () => {
 
       fixture.destroy();
 
-      expect(unregisterSpy).toHaveBeenCalledWith('test-scroll');
+      expect(unregisterSpy).toHaveBeenCalledWith('test-scroll', virtualScrollEl);
     });
 
     it('should unregister when autoScrollEnabled changes to false', () => {
@@ -564,7 +564,7 @@ describe('VirtualScrollContainerComponent', () => {
       component.autoScrollEnabled.set(false);
       fixture.detectChanges();
 
-      expect(unregisterSpy).toHaveBeenCalledWith('test-scroll');
+      expect(unregisterSpy).toHaveBeenCalledWith('test-scroll', virtualScrollEl);
     });
 
     it('should re-register when scroll ID and auto-scroll config change', () => {
@@ -577,7 +577,7 @@ describe('VirtualScrollContainerComponent', () => {
       component.scrollContainerId.set('updated-scroll');
       fixture.detectChanges();
 
-      expect(unregisterSpy).toHaveBeenCalledWith('test-scroll');
+      expect(unregisterSpy).toHaveBeenCalledWith('test-scroll', virtualScrollEl);
       expect(registerSpy).toHaveBeenCalledWith('updated-scroll', virtualScrollEl, {
         threshold: 90,
         maxSpeed: 25,

@@ -67,62 +67,56 @@ export interface DroppableScrollGeometry {
   isVirtual: boolean;
 }
 
+/** A virtual list, as it registers for its droppable ID */
+interface VirtualListRegistration {
+  strategy: VirtualScrollStrategy;
+  /** The keys of all its items, in order (see getItemKeys) */
+  itemKeys?: () => readonly unknown[];
+  /**
+   * The height of the placeholder it renders for an item dragged in from another list: the room
+   * it makes below its rows. The dragged item's height when not given.
+   */
+  placeholderHeight?: () => number;
+}
+
 @Injectable({
   providedIn: 'root',
 })
 export class DragIndexCalculatorService {
   readonly #positionCalculator = inject(PositionCalculatorService);
 
-  /** Registered strategies by droppable ID */
-  readonly #strategies = new Map<string, VirtualScrollStrategy>();
-
-  /** The item keys of the lists that registered a strategy with them, by droppable ID */
-  readonly #itemKeys = new Map<string, () => readonly unknown[]>();
-
   /**
-   * The height of the placeholder each list that registered a strategy renders for an item dragged
-   * in from another list, by droppable ID
+   * The virtual lists registered under each droppable ID, the one in use (the latest) last. Lists
+   * can share an ID for a while: two that swap theirs do, as each registers on its own, and so
+   * does a page that stays below another of its kind.
    */
-  readonly #placeholderHeights = new Map<string, () => number>();
+  readonly #virtualLists = new Map<string, readonly VirtualListRegistration[]>();
 
   /** Cached droppable metadata to avoid repeated DOM queries during drag */
   readonly #droppableCache = new Map<HTMLElement, DroppableCache>();
 
   /**
    * Register a virtual scroll strategy for a droppable.
-   * Used by virtual scroll components to provide dynamic height lookups, with `itemKeys` to read
-   * the keys of their items (see getItemKeys) and `placeholderHeight`, the height of the
-   * placeholder they render for an item dragged in from another list (the dragged item's when not
-   * given).
+   * Used by virtual scroll components to provide dynamic height lookups, with what else drag code
+   * reads of the list (see {@link VirtualListRegistration}). Returns the function that
+   * unregisters it.
    */
   registerStrategy(
     droppableId: string,
     strategy: VirtualScrollStrategy,
-    {
-      itemKeys,
-      placeholderHeight,
-    }: { itemKeys?: () => readonly unknown[]; placeholderHeight?: () => number } = {},
-  ): void {
-    this.#strategies.set(droppableId, strategy);
-    if (itemKeys) {
-      this.#itemKeys.set(droppableId, itemKeys);
-    } else {
-      this.#itemKeys.delete(droppableId);
-    }
-    if (placeholderHeight) {
-      this.#placeholderHeights.set(droppableId, placeholderHeight);
-    } else {
-      this.#placeholderHeights.delete(droppableId);
-    }
-  }
+    rest: Omit<VirtualListRegistration, 'strategy'> = {},
+  ): () => void {
+    const list: VirtualListRegistration = { ...rest, strategy };
+    this.#virtualLists.set(droppableId, [...(this.#virtualLists.get(droppableId) ?? []), list]);
 
-  /**
-   * Unregister a strategy when the droppable is destroyed.
-   */
-  unregisterStrategy(droppableId: string): void {
-    this.#strategies.delete(droppableId);
-    this.#itemKeys.delete(droppableId);
-    this.#placeholderHeights.delete(droppableId);
+    return () => {
+      const others = this.#virtualLists.get(droppableId)?.filter((other) => other !== list) ?? [];
+      if (others.length > 0) {
+        this.#virtualLists.set(droppableId, others);
+      } else {
+        this.#virtualLists.delete(droppableId);
+      }
+    };
   }
 
   /**
@@ -130,7 +124,7 @@ export class DragIndexCalculatorService {
    * Used by draggable to calculate source index with variable heights.
    */
   getStrategyForDroppable(droppableId: string): VirtualScrollStrategy | undefined {
-    return this.#strategies.get(droppableId);
+    return this.#virtualListOf(droppableId)?.strategy;
   }
 
   /**
@@ -139,7 +133,7 @@ export class DragIndexCalculatorService {
    */
   getItemKeys(droppableElement: HTMLElement): readonly unknown[] | null {
     const cache = this.#resolveDroppable(droppableElement);
-    const itemKeys = cache.droppableId ? this.#itemKeys.get(cache.droppableId) : undefined;
+    const itemKeys = this.#virtualListOf(cache.droppableId)?.itemKeys;
     if (itemKeys) {
       return itemKeys();
     }
@@ -465,15 +459,17 @@ export class DragIndexCalculatorService {
 
   /** The height of the placeholder a list renders for an item dragged in from another list */
   #placeholderHeightOf(cache: DroppableCache, draggedItemHeight: number): number {
-    const placeholderHeight = cache.droppableId
-      ? this.#placeholderHeights.get(cache.droppableId)
-      : undefined;
-    return placeholderHeight?.() ?? draggedItemHeight;
+    return this.#virtualListOf(cache.droppableId)?.placeholderHeight?.() ?? draggedItemHeight;
+  }
+
+  /** The virtual list registered under a droppable ID now, if any */
+  #virtualListOf(droppableId: string | null): VirtualListRegistration | undefined {
+    return droppableId ? this.#virtualLists.get(droppableId)?.at(-1) : undefined;
   }
 
   /** The strategy the list has registered now, if any */
   #strategyOf(cache: DroppableCache): VirtualScrollStrategy | null {
-    return (cache.droppableId ? this.#strategies.get(cache.droppableId) : null) ?? null;
+    return this.#virtualListOf(cache.droppableId)?.strategy ?? null;
   }
 
   /** The list's configured row height, or the dragged item's height (50px without one) */
@@ -577,7 +573,7 @@ export class DragIndexCalculatorService {
   ): number {
     // Check if a registered strategy exists
     const droppableId = this.#positionCalculator.getDroppableId(droppableElement);
-    const strategy = droppableId ? this.#strategies.get(droppableId) : null;
+    const strategy = this.#virtualListOf(droppableId)?.strategy;
     const strategyItemCount = strategy?.getItemCount();
     if (strategyItemCount !== undefined && Number.isFinite(strategyItemCount)) {
       return Math.max(0, strategyItemCount);

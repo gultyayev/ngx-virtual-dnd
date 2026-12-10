@@ -1801,10 +1801,10 @@ describe('DragIndexCalculatorService', () => {
 
     it('stops using a strategy once it is unregistered', () => {
       const droppable = createVirtualDroppable('list-h', { itemHeight: 50, totalItems: 30 });
-      service.registerStrategy('list-h', fixedStrategy(50));
+      const unregister = service.registerStrategy('list-h', fixedStrategy(50));
       expect(indexAt210(droppable)).toBe(4);
 
-      service.unregisterStrategy('list-h');
+      unregister();
       droppable.querySelector('vdnd-virtual-scroll')!.setAttribute('data-item-height', '100');
 
       // The configured height alone places the slots now

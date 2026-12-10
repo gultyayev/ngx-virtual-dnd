@@ -499,7 +499,7 @@ Controls edge auto-scrolling during drag operations. Usually configured via comp
 | Method | Signature | Description |
 |--------|-----------|-------------|
 | `registerContainer` | `(id, element, config?) => void` | Register a scroll container for auto-scroll |
-| `unregisterContainer` | `(id) => void` | Unregister a scroll container |
+| `unregisterContainer` | `(id, element?) => void` | Unregister the scroll containers with this ID, or only `element` |
 | `startMonitoring` | `(onScroll?) => void` | Start monitoring cursor position for auto-scroll |
 | `stopMonitoring` | `() => void` | Stop monitoring |
 | `isScrolling` | `() => boolean` | Whether auto-scroll is currently active |

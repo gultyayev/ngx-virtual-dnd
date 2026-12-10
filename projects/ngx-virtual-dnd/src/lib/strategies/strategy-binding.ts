@@ -87,7 +87,8 @@ export interface ListStrategySource {
  *    (`setExcludedIndex`); the total height keeps it.
  * 4. Source index: the list finds the dragged item by its key, so items added or removed above
  *    it during the drag (a live update) move the drag's source index with it. The drop reports
- *    that index (`moveItem` removes the item there), and the placeholder is placed by it.
+ *    that index (`moveItem` removes the item there), and the placeholder is placed by it. Of
+ *    lists that share the ID, only the one whose strategy counts moves it.
  * @internal
  */
 export function bindListStrategy(source: ListStrategySource): void {
@@ -102,11 +103,12 @@ export function bindListStrategy(source: ListStrategySource): void {
     const droppableId = source.droppableId();
     const strategy = source.strategy();
     if (droppableId) {
-      dragIndexCalculator.registerStrategy(droppableId, strategy, {
-        itemKeys: source.itemKeys,
-        placeholderHeight: source.placeholderHeight,
-      });
-      onCleanup(() => dragIndexCalculator.unregisterStrategy(droppableId));
+      onCleanup(
+        dragIndexCalculator.registerStrategy(droppableId, strategy, {
+          itemKeys: source.itemKeys,
+          placeholderHeight: source.placeholderHeight,
+        }),
+      );
     }
   });
 
@@ -120,7 +122,12 @@ export function bindListStrategy(source: ListStrategySource): void {
     const index = source.excludedIndex();
     const droppableId = source.droppableId();
     if (index >= 0 && droppableId && droppableId === dragState.sourceDroppableId()) {
-      untracked(() => dragState.updateSourceIndex(index));
+      untracked(() => {
+        // The placeholder math goes by that strategy and this index
+        if (dragIndexCalculator.getStrategyForDroppable(droppableId) === source.strategy()) {
+          dragState.updateSourceIndex(index);
+        }
+      });
     }
   });
 }

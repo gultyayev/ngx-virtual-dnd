@@ -176,6 +176,85 @@ describe('AutoScrollService', () => {
 
       expect(mockElement.scrollTop).toBe(before);
     });
+
+    it('should only unregister the given one of the containers under an ID', () => {
+      // A droppable with the ID of the scroller in it
+      const droppable = document.createElement('div');
+      setupDrag({ x: 150, y: 480 });
+      service.registerContainer('test-container', mockElement);
+      service.registerContainer('test-container', droppable);
+      startMonitoringWithScheduler();
+      const scrolls = (): boolean => {
+        const before = mockElement.scrollTop;
+        flushRAF();
+        return mockElement.scrollTop > before;
+      };
+
+      expect(scrolls()).toBe(true);
+
+      service.unregisterContainer('test-container', droppable);
+      expect(scrolls()).toBe(true);
+
+      // Without an element, everything under the ID goes
+      service.registerContainer('test-container', droppable);
+      service.unregisterContainer('test-container');
+      expect(scrolls()).toBe(false);
+    });
+
+    // A page opened above another of its kind: one ID, one rect. The later one in the page is
+    // painted on top, whichever registered first.
+    it.each([
+      ['the one below', true],
+      ['the one on top', false],
+    ])(
+      'should scroll the container on top of another at its depth when %s registered first',
+      (_, belowFirst) => {
+        const below = mockElement;
+        const onTop = document.createElement('div');
+        for (const [name, value] of Object.entries({
+          scrollHeight: 1000,
+          clientHeight: 400,
+          scrollWidth: 200,
+          clientWidth: 200,
+        })) {
+          Object.defineProperty(onTop, name, { value, configurable: true });
+        }
+        onTop.getBoundingClientRect = below.getBoundingClientRect;
+        const page = document.createElement('div');
+        page.append(below, onTop);
+        document.body.append(page);
+        setupDrag({ x: 150, y: 480 });
+        for (const container of belowFirst ? [below, onTop] : [onTop, below]) {
+          service.registerContainer('test-container', container);
+        }
+        startMonitoringWithScheduler();
+
+        flushRAF();
+
+        expect(onTop.scrollTop).toBeGreaterThan(0);
+        expect(below.scrollTop).toBe(200);
+        page.remove();
+      },
+    );
+
+    it('should keep both containers registered when they swap their IDs', () => {
+      const other = document.createElement('div');
+      setupDrag({ x: 150, y: 480 });
+      service.registerContainer('other', mockElement);
+      service.registerContainer('test-container', other);
+
+      // Each moves on its own, the one after the other
+      service.unregisterContainer('other', mockElement);
+      service.registerContainer('test-container', mockElement);
+      service.unregisterContainer('test-container', other);
+      service.registerContainer('other', other);
+      startMonitoringWithScheduler();
+
+      const before = mockElement.scrollTop;
+      flushRAF();
+      expect(mockElement.scrollTop).toBeGreaterThan(before);
+      service.unregisterContainer('other');
+    });
   });
 
   // ---------------------------------------------------------------------------
@@ -991,6 +1070,8 @@ describe('AutoScrollService', () => {
         width: 200,
       });
 
+      // container-1 is later in the page, so it is painted on top and comes first
+      document.createElement('div').append(element2, mockElement);
       setupDrag({ x: 150, y: 480 });
       service.registerContainer('container-1', mockElement);
       service.registerContainer('container-2', element2);
@@ -1367,7 +1448,8 @@ describe('AutoScrollService', () => {
         clientHeight: 400,
         scrollTop: 0,
       });
-      // Initially siblings (equal depth) — registration order decides.
+      // Initially siblings (equal depth): the one later in the page comes first
+      document.createElement('div').append(b, a);
       service.registerContainer('a', a);
       service.registerContainer('b', b);
 
