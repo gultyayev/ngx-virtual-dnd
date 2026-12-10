@@ -54,8 +54,10 @@ export class TopLayerListComponent {
 }
 
 /**
- * E2E fixture: lists in a modal dialog and in a popover. The browser shows both in its top layer,
- * above every `z-index` of the page, and the drag preview must show above them.
+ * E2E fixture: lists in a modal dialog and in popovers. The browser shows them in its top layer,
+ * above every `z-index` of the page, and the drag preview must show above them. One popover is
+ * positioned `absolute` (as a positioning library may do) inside a box that clips its overflow,
+ * which shows none of it in the top layer.
  */
 @Component({
   selector: 'app-top-layer-demo',
@@ -74,6 +76,26 @@ export class TopLayerListComponent {
       <button class="btn" type="button" data-testid="open-popover" popovertarget="tld-popover">
         Open popover
       </button>
+      <div class="tld-toolbar">
+        <button
+          class="btn"
+          type="button"
+          data-testid="open-positioned-popover"
+          popovertarget="tld-positioned-popover"
+        >
+          Open positioned popover
+        </button>
+        <div
+          popover
+          class="tld-panel tld-positioned"
+          id="tld-positioned-popover"
+          role="dialog"
+          aria-label="Tasks in a positioned popover"
+          data-testid="positioned-popover"
+        >
+          <app-top-layer-list name="positioned" />
+        </div>
+      </div>
     </main>
 
     <dialog #dialog class="tld-panel" aria-label="Tasks in a dialog" data-testid="dialog">
@@ -126,6 +148,23 @@ export class TopLayerListComponent {
       border-radius: var(--radius-lg);
       background: var(--surface);
       color: var(--ink);
+    }
+
+    .tld-toolbar {
+      position: relative;
+      overflow: hidden;
+      margin-top: 16px;
+      padding: 8px;
+      border-radius: var(--radius-lg);
+      background: var(--surface-raised);
+    }
+
+    .tld-positioned {
+      position: absolute;
+      inset: auto;
+      top: 300px;
+      left: 16px;
+      margin: 0;
     }
   `,
 })

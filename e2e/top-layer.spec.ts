@@ -43,6 +43,22 @@ test.describe('Lists in the top layer', () => {
     await expect(tasks(page, 'popover')).toHaveText(['Task 3', 'Task 1', 'Task 2', 'Task 4']);
   });
 
+  test('shows the preview of a keyboard drag in a popover positioned in a box that clips', async ({
+    page,
+  }) => {
+    // The box clips none of the popover, which shows in the top layer
+    await page.getByTestId('open-positioned-popover').click();
+    const row = page
+      .getByTestId('positioned-popover')
+      .locator('[data-draggable-id="positioned-1"]');
+    await row.focus();
+    await page.keyboard.press('Space');
+    await expect(row).toHaveAttribute('aria-grabbed', 'true');
+    await page.keyboard.press('ArrowDown');
+
+    await expect(page.getByTestId('vdnd-drag-preview')).toBeVisible();
+  });
+
   for (const layer of ['dialog', 'popover'] as const) {
     test(`Escape during a drag in a ${layer} only cancels the drag`, async ({ page }) => {
       const panel = page.getByTestId(layer);

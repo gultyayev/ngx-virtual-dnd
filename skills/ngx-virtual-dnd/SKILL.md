@@ -46,7 +46,9 @@ These mistakes produce no build error, only a list that does not drag or drops w
 
 8. **Bind `(drop)` on every list that can receive items.** It fires only on the destination droppable, so in a multi-list setup each list needs the handler.
 
-9. **With fixed heights, every row must be exactly `itemHeight` px tall**, borders and padding included (`box-sizing: border-box`). Fixed-height offsets are `index * itemHeight`, so rows of another height drift from the calculated positions and items drop in the wrong place. Use `[dynamicItemHeight]="true"` when rows differ.
+9. **With fixed heights, every row must be exactly `itemHeight` px tall**, borders and padding included (`box-sizing: border-box`). Fixed-height offsets are `index * itemHeight`, so rows of another height drift from the calculated positions and items drop in the wrong place (dev mode warns when a drag picks one up). Use `[dynamicItemHeight]="true"` when rows differ.
+
+10. **Track the lists and rows of an `@for` by their ID** (`track column.id`), not by object. With immutable state, tracking by object re-creates a list or row whenever its object changes, which breaks a drag in progress: the drag cancels when its row is re-created, and a keyboard drag stops responding when its target list is. Replace arrays immutably and keep item keys stable. Keyboard drags reuse the virtual list’s keys until the array or tracking function changes.
 
 ## Quick start
 
@@ -407,6 +409,7 @@ By default the preview is a styled clone of the dragged element. Supply a templa
 
 - `$implicit` is the draggable's `vdndDraggableData` (`null` if none was set), so pass `[vdndDraggableData]` when using a template. `droppableId` is the list the drag started in.
 - The default clone is made when the drag starts, copying computed styles for every element of the row. For rows with many elements (low-end devices), a template preview is cheaper: with a template, drags skip the clone.
+- Keyboard previews follow slot changes, scroll, resize and placeholder slides. An unrelated layout shift may leave the preview behind until the next movement.
 - The preview box is sized to the dragged element and keeps the point where the user grabbed the item under the pointer. `cursorOffset` (default `{ x: 8, y: 8 }`) is only a fallback for when no grab offset is known; library-started drags always have one.
 - The preview element (class `vdnd-drag-preview`) is `inert` and `aria-hidden="true"`: focus and screen readers skip it, so announce drags yourself.
 - It is moved into a body-level `div.vdnd-overlay-container` (this escapes ancestor `transform`s that would break `position: fixed`). Your component's styles still apply to elements in the preview template, but selectors that depend on ancestors (e.g. `.board .card`) no longer match — style the preview by its own classes.
@@ -418,7 +421,7 @@ The drop-position placeholder rendered inside lists is an empty element with the
 
 ```css
 .vdnd-drag-placeholder {
-  border: 2px dashed #9aa4b2;
+  border: 2px dashed #7d8696; /* at least 3:1 with the list behind it (WCAG 1.4.11) */
   border-radius: 8px;
   box-sizing: border-box;
 }
@@ -482,7 +485,7 @@ Useful signals: `isDragging`, `draggedItem`, `draggedItemId`, `sourceDroppableId
 | `ArrowLeft` / `ArrowRight` | — | Moves to the neighbouring droppable of the same group, by on-screen x position, skipping disabled and hidden ones |
 | `Escape` | — | Cancels (also cancels pointer drags) |
 
-- Every arrow key scrolls the list, and the scroll containers around it, to show the target slot, so the keyboard reaches items that are not rendered.
+- Every arrow key scrolls the list, and the scroll containers around it, to show the target slot, so the keyboard reaches items that are not rendered. The preview moves to that slot, and hides while the user scrolls it out of view.
 - `Space` and `Enter` act once per press (auto-repeat is ignored): holding the key that picked an item up doesn't drop it. Held arrow keys keep moving the target.
 - The keys a drag uses don't reach the page's own listeners: the `Escape` that cancels a drag (pointer or keyboard) leaves a dialog around the list open. While the focus is in a text field, `select`, checkbox or editable content outside the item, keys go there and only `Escape` acts on the drag.
 - A list disabled or hidden (`display: none`, `visibility: hidden`) after a keyboard drag moved into it takes no drop: `Space` or `Enter` ends the drag with no destination, and focus returns to the item in its own list.

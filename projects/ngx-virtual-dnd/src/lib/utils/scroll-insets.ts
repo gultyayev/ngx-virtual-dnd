@@ -186,6 +186,88 @@ function scrollsVertically(element: Element): boolean {
   return overflowY === 'auto' || overflowY === 'scroll' || overflowY === 'overlay';
 }
 
+/** Overflow values that clip what overflows the element (all but `visible`) */
+const CLIPPING_OVERFLOW = new Set(['hidden', 'clip', 'auto', 'scroll', 'overlay']);
+
+/**
+ * `element` and the elements around it that clip it with their overflow, nearest first, looking
+ * past shadow roots: a board that scrolls sideways, a panel that hides what it can't fit. Not the
+ * root element or the body, whose overflow goes to the viewport, nor one an element is positioned
+ * out of: `position: fixed` leaves all of them, as does the top layer (see inTopLayer), and
+ * `absolute` those up to the nearest positioned one (a transform, which holds such an element too,
+ * is not looked at).
+ */
+function overflowClippers(element: Element): Element[] {
+  const { documentElement, body } = element.ownerDocument;
+  const clippers: Element[] = [];
+  let outOfStatic = false;
+  for (let current: Element | null = element; current; current = parentAcrossShadow(current)) {
+    if (current === documentElement || current === body) {
+      continue;
+    }
+    const { overflowX, overflowY, position } = getComputedStyle(current);
+    const positioned = position !== '' && position !== 'static';
+    if (outOfStatic && !positioned) {
+      continue;
+    }
+    outOfStatic = false;
+    if (CLIPPING_OVERFLOW.has(overflowX) || CLIPPING_OVERFLOW.has(overflowY)) {
+      clippers.push(current);
+    }
+    if (position === 'fixed' || inTopLayer(current)) {
+      break;
+    }
+    outOfStatic = position === 'absolute';
+  }
+  return clippers;
+}
+
+/**
+ * Whether the browser shows `element` in its top layer, where no element around it clips it: a
+ * modal dialog, or a popover that shows. Positioned `absolute`, as a positioning library may place
+ * one, it still is.
+ */
+function inTopLayer(element: Element): boolean {
+  const selector =
+    element.localName === 'dialog'
+      ? ':modal'
+      : element.hasAttribute('popover')
+        ? ':popover-open'
+        : null;
+  if (selector === null) {
+    return false;
+  }
+  try {
+    return element.matches(selector);
+  } catch {
+    // A browser without the selector shows no such element in a top layer
+    return false;
+  }
+}
+
+/**
+ * Whether the box `rect` (viewport px), laid out in `scroller`, shows: neither that element, when it
+ * scrolls, nor a scroll container around it hides all of its height, but for a sliver (a row that
+ * ends right at an edge can reach a fraction of a pixel past it). Nor all of it does an element
+ * that clips its overflow, from `inside` (the list the box is in) out, or the viewport.
+ */
+export function showsIn(scroller: Element, rect: DOMRect, inside: Element = scroller): boolean {
+  const ancestors = scrollAncestors(scroller);
+  let shown = clipToScrollContainers(
+    // An empty placeholder has no width in a flex column that doesn't stretch it
+    new DOMRect(rect.left, rect.top, Math.max(1, rect.width), rect.height),
+    scrollsVertically(scroller) ? [scroller, ...ancestors] : ancestors,
+  );
+  for (const clipper of overflowClippers(inside)) {
+    shown = intersectRects(shown, clipper.getBoundingClientRect());
+  }
+  const view = scroller.ownerDocument.defaultView;
+  if (view) {
+    shown = intersectRects(shown, new DOMRect(0, 0, view.innerWidth, view.innerHeight));
+  }
+  return shown !== null && shown.height > 1;
+}
+
 /** `uncoveredRect` of what shows of a scroll container: for the page, the viewport. */
 function shownUncoveredRect(container: Element): DOMRect | null {
   return uncoveredRect(

@@ -598,6 +598,32 @@ describe('DragPreviewComponent', () => {
       );
     });
 
+    it('hides while a keyboard drag has no position', () => {
+      dragStateService.startDrag(
+        createMockDraggedItem(),
+        { x: 100, y: 100 },
+        { x: 0, y: 0 },
+        null,
+        'list-1',
+        null,
+        1,
+        0,
+        true,
+      );
+      fixture.detectChanges();
+      const preview = queryPreview('.vdnd-drag-preview')!;
+      expect(preview.style.visibility).toBe('');
+
+      dragStateService.setKeyboardPosition(null);
+      scheduler.runFrameWriters();
+      expect(preview.style.visibility).toBe('hidden');
+
+      dragStateService.setKeyboardPosition({ x: 100, y: 250 });
+      scheduler.runFrameWriters();
+      expect(preview.style.visibility).toBe('');
+      expect(preview.style.transform).toBe('translate3d(100px, 250px, 0)');
+    });
+
     it('stops writing once destroyed', () => {
       startPointerDrag();
       const preview = queryPreview('.vdnd-drag-preview')!;

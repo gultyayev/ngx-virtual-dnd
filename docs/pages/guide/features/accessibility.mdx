@@ -18,7 +18,7 @@ Every draggable can be moved with the keyboard, with nothing to enable. The exce
 | <kbd>←</kbd> <kbd>→</kbd> | —                              | Moves to the neighbouring list in the same group, by on-screen position, skipping disabled and hidden lists |
 | <kbd>Escape</kbd>         | —                              | Cancels. Also cancels pointer drags.                                                                        |
 
-Each arrow key scrolls the list, and the scroll containers around it, to show where the item will land. So the keyboard reaches every item in a virtual list, not just the rendered ones.
+Each arrow key scrolls the list, and the scroll containers around it, to show where the item will land, and moves the preview there. So the keyboard reaches every item in a virtual list, not just the rendered ones. If the user scrolls that place out of view, the preview hides until it shows again.
 
 A held <kbd>Space</kbd> or <kbd>Enter</kbd> acts once: holding the key that picked an item up doesn't drop it, only a new press does. A held arrow key keeps moving the target.
 
@@ -49,6 +49,10 @@ After a keyboard drop or cancel, focus returns to the draggable element itself. 
 - `aria-grabbed` on draggables and `aria-dropeffect="move"` on droppables
 
 `aria-grabbed` and `aria-dropeffect` are deprecated since ARIA 1.1, and most screen readers ignore them. They do not tell screen reader users that an item can be dragged, how to drag it, or where it is. Add instructions and announcements yourself, as described below.
+
+## Drop position
+
+A pointer drag shows where the item will land with the placeholder alone, which is empty until you [style it](/guide/features/preview-and-placeholder#placeholder). Give its border or background a contrast of at least 3:1 with the list behind it, as [WCAG](https://www.w3.org/WAI/WCAG22/Understanding/non-text-contrast.html) asks of what users need to see to operate a control.
 
 ## Instructions
 

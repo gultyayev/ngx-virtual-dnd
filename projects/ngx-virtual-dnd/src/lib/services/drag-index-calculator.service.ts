@@ -3,12 +3,7 @@ import { type CursorPosition, END_OF_LIST, type GrabOffset } from '../models/dra
 import { PositionCalculatorService } from './position-calculator.service';
 import type { VirtualScrollStrategy } from '../models/virtual-scroll-strategy';
 import { closestAcrossShadow, parentAcrossShadow } from '../utils/composed-dom';
-import {
-  listDraggables,
-  listItems,
-  listVirtualScroll,
-  PLACEHOLDER_DRAGGABLE_ID,
-} from '../utils/list-draggables';
+import { listItems, listPlaceholder, listVirtualScroll } from '../utils/list-draggables';
 import { constraintElementOf, constraintRectOf } from '../utils/constraint-rect';
 import { probePlaceholderIndex } from '../utils/placeholder-probe';
 import {
@@ -17,6 +12,7 @@ import {
   revealRange,
   revealRangeAround,
   scrollAncestors,
+  showsIn,
   uncoveredRect,
   visibleRect,
 } from '../utils/scroll-insets';
@@ -67,11 +63,22 @@ export interface DroppableScrollGeometry {
   isVirtual: boolean;
 }
 
+/** Where the drop slot of a droppable shows. */
+export interface ShownSlot {
+  /** Its top-left corner (viewport px) */
+  corner: CursorPosition;
+  /**
+   * Whether the corner is that of a placeholder, which takes the place of a whole row: the dragged
+   * item sits inside it by the row's margins. Else it is where the item itself goes.
+   */
+  isPlaceholder: boolean;
+}
+
 /** A virtual list, as it registers for its droppable ID */
 interface VirtualListRegistration {
   strategy: VirtualScrollStrategy;
-  /** The keys of all its items, in order (see getItemKeys) */
-  itemKeys?: () => readonly unknown[];
+  /** A lazy reader for the keys of the items as they are now. */
+  keySnapshot?: () => () => readonly unknown[];
   /**
    * The height of the placeholder it renders for an item dragged in from another list: the room
    * it makes below its rows. The dragged item's height when not given.
@@ -128,19 +135,20 @@ export class DragIndexCalculatorService {
   }
 
   /**
-   * The keys of all items of a droppable, in order: those a virtual list tracks them by, or the
-   * draggable IDs of a list of plain rows. Null for a virtual list that registered none.
+   * A virtual list captures the current array and key function without enumerating it.
+   * Plain rows have only their current DOM, so collect their IDs now.
    */
-  getItemKeys(droppableElement: HTMLElement): readonly unknown[] | null {
+  getKeySnapshot(droppableElement: HTMLElement): (() => readonly unknown[]) | null {
     const cache = this.#resolveDroppable(droppableElement);
-    const itemKeys = this.#virtualListOf(cache.droppableId)?.itemKeys;
-    if (itemKeys) {
-      return itemKeys();
+    const snapshot = this.#virtualListOf(cache.droppableId)?.keySnapshot;
+    if (snapshot) {
+      return snapshot();
     }
     if (this.#strategyOf(cache) || cache.containerType !== 'fallback') {
       return null;
     }
-    return listItems(droppableElement).map((row) => row.getAttribute('data-draggable-id'));
+    const keys = listItems(droppableElement).map((row) => row.getAttribute('data-draggable-id'));
+    return () => keys;
   }
 
   clearCache(): void {
@@ -263,37 +271,86 @@ export class DragIndexCalculatorService {
   }
 
   /**
-   * revealSlot for a list of plain rows (an `@for` of draggables), which renders all of them and
-   * no placeholder of its own: the slot starts where row `index` does, or below the last row shown
-   * before it (the dragged row is hidden), or is the `vdnd-placeholder` the list renders itself.
-   * Scrolls the containers around the list, nearest first and the page last (see `revealRange`).
+   * revealSlot for a list of plain rows (an `@for` of draggables), which renders all of them: the
+   * slot is the placeholder the list renders itself, or where a drop would put the item. Scrolls
+   * the containers around the list, nearest first and the page last (see `revealRange`).
    */
   #revealRenderedSlot(list: HTMLElement, index: number, height: number): void {
-    const draggables = listDraggables(list);
-    const placeholder = draggables.find(
-      (draggable) => draggable.getAttribute('data-draggable-id') === PLACEHOLDER_DRAGGABLE_ID,
-    );
-    const placeholderRect = placeholder?.getBoundingClientRect();
-    if (placeholderRect && placeholderRect.height > 0) {
-      revealRange(list, placeholderRect.top, placeholderRect.bottom);
-      return;
-    }
+    const placeholder = this.#placeholderRect(listPlaceholder(list));
+    const top = placeholder?.top ?? this.#plainSlot(list, index).corner.y;
+    revealRange(list, top, placeholder?.bottom ?? top + height);
+  }
 
-    const rows = placeholder ? draggables.filter((row) => row !== placeholder) : draggables;
-    let top = list.getBoundingClientRect().top;
+  /**
+   * Where the slot at `index` of a droppable shows (see {@link ShownSlot}), as rendered. Null while
+   * it doesn't: scrolled out of view, not rendered by a virtual list, or in a hidden list.
+   */
+  getShownSlot(
+    droppableElement: HTMLElement,
+    index: number,
+    element: HTMLElement | null,
+  ): ShownSlot | null {
+    const cache = this.#resolveDroppable(droppableElement);
+    const placeholder = this.#placeholderRect(element);
+    if (placeholder) {
+      return showsIn(cache.scrollContainer, placeholder, droppableElement)
+        ? { corner: { x: placeholder.left, y: placeholder.top }, isPlaceholder: true }
+        : null;
+    }
+    if (this.#strategyOf(cache) || cache.containerType !== 'fallback') {
+      return null;
+    }
+    const { corner, beside } = this.#plainSlot(droppableElement, index);
+    return showsIn(cache.scrollContainer, beside, droppableElement)
+      ? { corner, isPlaceholder: false }
+      : null;
+  }
+
+  #placeholderRect(element: HTMLElement | null): DOMRect | null {
+    const rect = element?.getBoundingClientRect();
+    return rect && rect.height > 0 ? rect : null;
+  }
+
+  /**
+   * Where a drop at `index` puts the item's top-left corner in a list of plain rows without a
+   * placeholder, and the rect it goes by (`beside`). The slot itself may never show: below the last
+   * row of a list scrolled to its end there is no room for it.
+   */
+  #plainSlot(list: HTMLElement, index: number): { corner: CursorPosition; beside: DOMRect } {
+    // The place of the row at the index, which the drop moves down
+    const rows = listItems(list);
     const atIndex = rows[index]?.getBoundingClientRect();
     if (atIndex && atIndex.height > 0) {
-      top = atIndex.top;
-    } else {
-      for (let i = Math.min(index, rows.length) - 1; i >= 0; i--) {
-        const row = rows[i].getBoundingClientRect();
-        if (row.height > 0) {
-          top = row.bottom;
-          break;
-        }
-      }
+      return { corner: { x: atIndex.left, y: atIndex.top }, beside: atIndex };
     }
-    revealRange(list, top, top + height);
+
+    // At the end: below the last row shown (the dragged one is hidden), as far as that one is below
+    // the row before it
+    let last: DOMRect | null = null;
+    let gap = 0;
+    for (let i = Math.min(index, rows.length) - 1; i >= 0; i--) {
+      const row = rows[i].getBoundingClientRect();
+      if (row.height === 0) {
+        continue;
+      }
+      if (last) {
+        gap = Math.max(0, last.top - row.bottom);
+        break;
+      }
+      last = row;
+    }
+    if (last) {
+      return { corner: { x: last.left, y: last.bottom + gap }, beside: last };
+    }
+
+    // No row shows: the start of the list's content
+    const rect = list.getBoundingClientRect();
+    const { paddingLeft, paddingTop } = getComputedStyle(list);
+    const corner = {
+      x: rect.left + list.clientLeft + (parseFloat(paddingLeft) || 0),
+      y: rect.top + list.clientTop + (parseFloat(paddingTop) || 0),
+    };
+    return { corner, beside: rect };
   }
 
   calculatePlaceholderIndex(args: {

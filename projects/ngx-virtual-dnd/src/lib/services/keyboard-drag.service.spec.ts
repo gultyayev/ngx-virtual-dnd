@@ -1,5 +1,6 @@
-import { Component, signal } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { PlaceholderComponent } from '../components/placeholder.component';
 import { VirtualSortableListComponent } from '../components/virtual-sortable-list.component';
 import { DraggableDirective } from '../directives/draggable.directive';
 import { DroppableDirective } from '../directives/droppable.directive';
@@ -10,6 +11,7 @@ import { DraggedItem, DropEvent, END_OF_LIST } from '../models/drag-drop.models'
 import type { PlaceholderMoveEvent } from '../models/drag-drop.models';
 import { DroppableRegistryService } from './droppable-registry.service';
 import { DragIndexCalculatorService } from './drag-index-calculator.service';
+import { DragSchedulerService } from './drag-scheduler.service';
 import { FixedHeightStrategy } from '../strategies/fixed-height.strategy';
 
 /** Two lists of one-letter items, which a test changes during a drag */
@@ -81,6 +83,43 @@ class PlainLiveLists extends LiveLists {}
 })
 class VirtualLiveLists extends LiveLists {
   readonly idOf = (id: string): string => id;
+}
+
+/** Two lists of plain rows, which render a placeholder unless a test turns it off */
+@Component({
+  template: `
+    @for (list of lists; track list.id) {
+      <div [vdndDroppable]="list.id" vdndDroppableGroup="g">
+        @for (id of list.ids(); track id) {
+          @if (list.placeholderIndex() === $index) {
+            <vdnd-placeholder />
+          }
+          <div [vdndDraggable]="id" vdndDraggableGroup="g"></div>
+        }
+        @if (list.placeholderIndex() === list.ids().length) {
+          <vdnd-placeholder />
+        }
+      </div>
+    }
+  `,
+  imports: [DraggableDirective, DroppableDirective, PlaceholderComponent],
+})
+class SlotLists {
+  readonly #dragState = inject(DragStateService);
+  readonly rendersPlaceholder = signal(true);
+  readonly lists = [this.#list('list', ['a', 'b', 'c', 'd']), this.#list('other', [])];
+
+  #list(id: string, items: string[]) {
+    return {
+      id,
+      ids: signal(items),
+      placeholderIndex: computed(() =>
+        this.rendersPlaceholder() && this.#dragState.activeDroppableId() === id
+          ? this.#dragState.placeholderIndex()
+          : null,
+      ),
+    };
+  }
 }
 
 describe('KeyboardDragService', () => {
@@ -801,6 +840,13 @@ describe('KeyboardDragService', () => {
       });
     });
 
+    it('should have no position while a virtual list does not render the slot', () => {
+      start(0);
+      TestBed.tick();
+
+      expect(dragState.cursorPosition()).toBeNull();
+    });
+
     it('should leave a list with its own reveal to it', () => {
       const reveal = jest.fn();
       service.registerRevealer('list', reveal);
@@ -812,6 +858,270 @@ describe('KeyboardDragService', () => {
       expect(list.scrollTop).toBe(0);
       service.unregisterRevealer('list', reveal);
     });
+  });
+
+  describe('position of the drag', () => {
+    let fixture: ComponentFixture<SlotLists>;
+    /** Where the lists and their rows start, and the margins above and left of each row */
+    let layout: { top: number; rowsTop: number; marginLeft: number; marginTop: number };
+
+    const nextFrame = (): Promise<void> =>
+      new Promise((resolve) => requestAnimationFrame(() => resolve()));
+
+    const listElement = (id: string): HTMLElement =>
+      fixture.nativeElement.querySelector(`[data-droppable-id="${id}"]`);
+
+    /** The lists side by side, 300px wide, with their 50px rows below each other */
+    const measure = (element: Element): DOMRect => {
+      const list = element.closest('[data-droppable-id]');
+      if (!list) {
+        return new DOMRect(0, 0, 800, 600);
+      }
+      const left = list === listElement('list') ? 20 : 420;
+      if (element === list) {
+        return new DOMRect(left, layout.top, 300, 200);
+      }
+      let top = layout.top + layout.rowsTop - list.scrollTop;
+      for (const child of Array.from(list.children) as HTMLElement[]) {
+        const isRow = child.tagName !== 'VDND-PLACEHOLDER';
+        const isHidden = child.style.display === 'none';
+        const [marginLeft, marginTop] = isRow ? [layout.marginLeft, layout.marginTop] : [0, 0];
+        if (child === element) {
+          return isHidden
+            ? new DOMRect(0, 0, 0, 0)
+            : new DOMRect(left + marginLeft, top + marginTop, 300 - marginLeft, 50);
+        }
+        top += isHidden ? 0 : marginTop + 50;
+      }
+      return new DOMRect(0, 0, 0, 0);
+    };
+
+    const press = (key: string, target: EventTarget = document): void => {
+      target.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+    };
+
+    const pickUp = (id: string): void =>
+      press(' ', fixture.nativeElement.querySelector(`[data-draggable-id="${id}"]`));
+
+    beforeEach(() => {
+      layout = { top: 100, rowsTop: 0, marginLeft: 0, marginTop: 0 };
+      fixture = TestBed.createComponent(SlotLists);
+      jest.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (
+        this: Element,
+      ) {
+        return measure(this);
+      });
+      fixture.detectChanges();
+    });
+
+    afterEach(() => {
+      dragState.cancelDrag();
+      fixture.destroy();
+      jest.restoreAllMocks();
+    });
+
+    it('does not remeasure a stationary slot on idle frames or unrelated renders', async () => {
+      pickUp('b');
+      fixture.detectChanges();
+      await nextFrame();
+      const measure = jest.spyOn(TestBed.inject(DragIndexCalculatorService), 'getShownSlot');
+      fixture.detectChanges();
+      fixture.detectChanges();
+      await nextFrame();
+      await nextFrame();
+      expect(measure).not.toHaveBeenCalled();
+    });
+
+    it('should move to the placeholder after each render', () => {
+      pickUp('b');
+      fixture.detectChanges();
+      expect(dragState.cursorPosition()).toEqual({ x: 20, y: 150 });
+
+      press('ArrowDown');
+      press('ArrowDown');
+      expect(dragState.cursorPosition()).toEqual({ x: 20, y: 150 });
+      fixture.detectChanges();
+      expect(dragState.cursorPosition()).toEqual({ x: 20, y: 250 });
+
+      service.moveToDroppable('other', 0, 0);
+      fixture.detectChanges();
+      expect(dragState.cursorPosition()).toEqual({ x: 420, y: 100 });
+    });
+
+    it('should keep the place the item has inside its slot', () => {
+      layout = { top: 100, rowsTop: 0, marginLeft: 8, marginTop: 4 };
+      pickUp('b');
+      // What the app shows when a drag starts moves the list in the same render
+      layout.top = 160;
+      fixture.detectChanges();
+      expect(dragState.cursorPosition()).toEqual({ x: 28, y: 160 + 54 + 4 });
+
+      press('ArrowUp');
+      fixture.detectChanges();
+      expect(dragState.cursorPosition()).toEqual({ x: 28, y: 160 + 4 });
+    });
+
+    it('should not count what an app shows above the rows when the drag starts', () => {
+      pickUp('b');
+      layout.rowsTop = 30;
+      fixture.detectChanges();
+
+      expect(dragState.cursorPosition()).toEqual({ x: 20, y: 180 });
+    });
+
+    it('should stay on the slot the page shows until it renders the next', () => {
+      pickUp('b');
+      fixture.detectChanges();
+
+      const frame = jest.spyOn(window, 'requestAnimationFrame').mockReturnValue(0);
+      listElement('list').dispatchEvent(new Event('scroll'));
+      const [[paint]] = frame.mock.calls;
+      service.moveToDroppable('other', 0, 0);
+      paint(0);
+      expect(dragState.cursorPosition()).toEqual({ x: 20, y: 150 });
+    });
+
+    it('should move the preview in the render that moves the slot', () => {
+      const scheduler = TestBed.inject(DragSchedulerService);
+      let written: unknown = null;
+      const writer = (): void => {
+        written = dragState.cursorPosition();
+      };
+      scheduler.addFrameWriter(writer);
+      pickUp('b');
+      fixture.detectChanges();
+
+      press('ArrowDown');
+      fixture.detectChanges();
+
+      expect(written).toEqual({ x: 20, y: 200 });
+      scheduler.removeFrameWriter(writer);
+    });
+
+    it('should go by the placeholder alone when it first renders in another slot', () => {
+      layout = { top: 100, rowsTop: 0, marginLeft: 8, marginTop: 4 };
+      pickUp('b');
+      press('ArrowUp');
+      fixture.detectChanges();
+
+      expect(dragState.cursorPosition()).toEqual({ x: 20, y: 100 });
+    });
+
+    it('should follow a scroll in the next frame, with no position while out of view', async () => {
+      const list = listElement('list');
+      list.style.overflowY = 'auto';
+      Object.defineProperty(list, 'scrollHeight', { value: 1000 });
+      Object.defineProperty(list, 'clientHeight', { value: 200 });
+      pickUp('b');
+      fixture.detectChanges();
+
+      list.scrollTop = 30;
+      list.dispatchEvent(new Event('scroll'));
+      await nextFrame();
+      expect(dragState.cursorPosition()).toEqual({ x: 20, y: 120 });
+
+      list.scrollTop = 100;
+      list.dispatchEvent(new Event('scroll'));
+      await nextFrame();
+      expect(dragState.cursorPosition()).toBeNull();
+
+      list.scrollTop = 0;
+      list.dispatchEvent(new Event('scroll'));
+      await nextFrame();
+      expect(dragState.cursorPosition()).toEqual({ x: 20, y: 150 });
+    });
+
+    it('coalesces viewport changes and drops pending work on external cancellation', async () => {
+      pickUp('b');
+      fixture.detectChanges();
+      await nextFrame();
+      const measure = jest.spyOn(TestBed.inject(DragIndexCalculatorService), 'getShownSlot');
+      const scroll = (): void => {
+        listElement('list').dispatchEvent(new Event('scroll'));
+      };
+      scroll();
+      scroll();
+      window.dispatchEvent(new Event('resize'));
+      await nextFrame();
+      expect(measure).toHaveBeenCalledTimes(1);
+
+      scroll();
+      dragState.cancelDrag();
+      scroll();
+      window.dispatchEvent(new Event('resize'));
+      await nextFrame();
+      expect(measure).toHaveBeenCalledTimes(1);
+    });
+
+    it('should stop with the drag', async () => {
+      pickUp('b');
+      fixture.detectChanges();
+      press('Escape');
+      fixture.detectChanges();
+      const requestFrame = jest.spyOn(window, 'requestAnimationFrame');
+
+      await new Promise((resolve) => setTimeout(resolve, 50));
+
+      expect(requestFrame).not.toHaveBeenCalled();
+      expect(dragState.cursorPosition()).toBeNull();
+    });
+
+    describe('in a list without a placeholder', () => {
+      beforeEach(() => {
+        fixture.componentInstance.rendersPlaceholder.set(false);
+        layout = { top: 100, rowsTop: 0, marginLeft: 8, marginTop: 4 };
+      });
+
+      it('should take the place of the row a drop moves down', () => {
+        pickUp('b');
+        fixture.detectChanges();
+        expect(dragState.cursorPosition()).toEqual({ x: 28, y: 158 });
+
+        // Before row d, now the second one shown below a
+        press('ArrowDown');
+        fixture.detectChanges();
+        expect(dragState.cursorPosition()).toEqual(
+          (({ x, y }) => ({ x, y }))(
+            fixture.nativeElement.querySelector('[data-draggable-id="d"]').getBoundingClientRect(),
+          ),
+        );
+      });
+
+      it('should follow the last row at the end, as far apart as the rows are', () => {
+        pickUp('d');
+        fixture.detectChanges();
+
+        expect(dragState.cursorPosition()).toEqual({ x: 28, y: 100 + 3 * 54 + 4 });
+      });
+
+      it('should start an empty list inside its padding', () => {
+        listElement('other').style.padding = '12px 6px';
+        pickUp('a');
+        fixture.detectChanges();
+        service.moveToDroppable('other', 0, 0);
+        fixture.detectChanges();
+
+        expect(dragState.cursorPosition()).toEqual({ x: 426, y: 112 });
+      });
+    });
+  });
+
+  it('only reads rendered IDs on pickup and navigation in a large fixed list', () => {
+    const fixture = TestBed.createComponent(VirtualLiveLists);
+    const idOf = jest.spyOn(fixture.componentInstance, 'idOf');
+    fixture.componentInstance.ids.set(Array.from({ length: 100_000 }, (_, i) => String(i)));
+    fixture.detectChanges();
+    const item = fixture.nativeElement.querySelector('[data-draggable-id="1"]');
+    item.getBoundingClientRect = () => new DOMRect(0, 50, 300, 50);
+    idOf.mockClear();
+    item.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true }));
+    fixture.detectChanges();
+    service.moveDown();
+    fixture.detectChanges();
+    expect(service.targetIndex()).toBe(2);
+    expect(idOf.mock.calls.length).toBeLessThan(100);
+    dragState.cancelDrag();
+    fixture.destroy();
   });
 
   describe.each([

@@ -118,7 +118,10 @@ export class DragStateService {
   /** Index where the placeholder should be inserted */
   readonly placeholderIndex = this.#placeholderIndex.asReadonly();
 
-  /** Current cursor position */
+  /**
+   * Current cursor position. During a keyboard drag, the item's top-left corner in the slot it
+   * would drop into, or null while that slot is out of view.
+   */
   readonly cursorPosition = this.#cursorPosition.asReadonly();
 
   /** Offset from cursor to element top-left (for maintaining grab position) */
@@ -405,6 +408,22 @@ export class DragStateService {
     this.#keyboardTargetIndex.set(targetIndex);
     this.#activeDroppableId.set(droppableId);
     this.#placeholderIndex.set(this.#keyboardPlaceholderIndex(droppableId, targetIndex));
+  }
+
+  /**
+   * Move a keyboard drag's position (it has no cursor) to the item's top-left corner in the slot
+   * it is in, or to null while that slot is out of view.
+   * @internal
+   */
+  setKeyboardPosition(position: CursorPosition | null): void {
+    if (!this.#state().isDragging || !this.#state().isKeyboardDrag) {
+      return;
+    }
+
+    const current = this.#cursorPosition();
+    if (current?.x !== position?.x || current?.y !== position?.y) {
+      this.#cursorPosition.set(position);
+    }
   }
 
   /**

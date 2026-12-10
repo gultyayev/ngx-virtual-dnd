@@ -7,7 +7,7 @@ description: Customize the element that follows the pointer and the drop-positio
 
 During a drag the original element is hidden. Two elements take its place:
 
-- the **preview**, which follows the pointer
+- the **preview**, which follows the pointer, or moves to the placeholder in a [keyboard drag](/guide/features/accessibility#keyboard)
 - the **placeholder**, an empty slot that marks where the item will land
 
 ## Default preview
@@ -67,7 +67,7 @@ Lists render the placeholder at the drop position, sized to the dragged item. It
 ```css
 .vdnd-drag-placeholder {
   box-sizing: border-box;
-  border: 2px dashed #9aa4b2;
+  border: 2px dashed #7d8696; /* at least 3:1 with the list behind it */
   border-radius: 8px;
 }
 ```

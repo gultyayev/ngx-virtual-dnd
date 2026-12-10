@@ -31,9 +31,9 @@ protected readonly dragState = inject(DragStateService);
 | `activeDroppableId`   | `string \| null`         | List currently targeted                                                                          |
 | `placeholderId`       | `string \| null`         | **Deprecated**, use `placeholderIndex`. `END_OF_LIST` while a list is targeted, otherwise `null` |
 | `placeholderIndex`    | `number \| null`         | Current drop index                                                                               |
-| `cursorPosition`      | `CursorPosition \| null` | Pointer position                                                                                 |
+| `cursorPosition`      | `CursorPosition \| null` | Pointer position; in a keyboard drag, the item's corner in its target slot (`null` out of view)  |
 | `grabOffset`          | `GrabOffset \| null`     | Offset between the pointer and the item's top-left corner                                        |
-| `initialPosition`     | `CursorPosition \| null` | Pointer position at drag start                                                                   |
+| `initialPosition`     | `CursorPosition \| null` | `cursorPosition` at drag start                                                                   |
 | `lockAxis`            | `'x' \| 'y' \| null`     | Axis lock of the current drag                                                                    |
 | `isKeyboardDrag`      | `boolean`                | The drag was started with the keyboard                                                           |
 | `keyboardTargetIndex` | `number \| null`         | Target index during a keyboard drag, kept between the same items when the list's items change    |

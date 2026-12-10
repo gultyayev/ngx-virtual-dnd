@@ -37,6 +37,11 @@ const MIN_SHIFT_PX = 0.5;
 /** The running slide of every element, whichever list animates it (see `shiftOffsetY`). */
 const runningShifts = new WeakMap<Element, RunningShift>();
 
+/** The list's own slide. Unrelated CSS animations should not keep the keyboard preview awake. */
+export function shiftAnimation(element: Element): Animation | undefined {
+  return runningShifts.get(element)?.animation;
+}
+
 /**
  * How far a running slide draws `element` below its layout position, in px (0 when it has
  * none), so a measurement can find the slot the element actually sits in.

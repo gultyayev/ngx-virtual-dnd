@@ -215,18 +215,21 @@ test.describe('Interactive children', () => {
   }) => {
     const preview = page.getByTestId('vdnd-drag-preview');
     const comment = page.getByTestId('comment');
+    const row = page.locator('[data-draggable-id="row-1"]');
 
-    await page.locator('[data-draggable-id="row-1"]').focus();
+    await row.focus();
     await page.keyboard.press('Space');
     await expect(preview).toBeVisible();
 
     await comment.click();
     await page.keyboard.type('a b');
     await expect(comment).toHaveValue('a b');
-    await expect(preview).toBeVisible();
+    // Still dragging (the preview hides while the field has the list scrolled out of view)
+    await expect(row).toHaveAttribute('aria-grabbed', 'true');
 
     // Escape still ends the drag from there
     await page.keyboard.press('Escape');
+    await expect(row).not.toHaveAttribute('aria-grabbed', 'true');
     await expect(preview).toBeHidden();
     await expect(comment).toHaveValue('a b');
     expect(await rowIds(page, 'rows')).toEqual(['row-1', 'row-2', 'row-3']);

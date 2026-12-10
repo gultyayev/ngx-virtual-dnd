@@ -62,7 +62,10 @@ export interface DragState {
   placeholderId: string | null;
   /** Index where the placeholder should be inserted */
   placeholderIndex: number | null;
-  /** Current cursor position */
+  /**
+   * Current cursor position. During a keyboard drag, the item's top-left corner in the slot it
+   * would drop into, or null while that slot is out of view.
+   */
   cursorPosition: CursorPosition | null;
   /** Offset from cursor to element top-left (for maintaining grab position) */
   grabOffset: GrabOffset | null;

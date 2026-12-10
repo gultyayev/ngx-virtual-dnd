@@ -149,7 +149,7 @@ Virtual content for external scroll containers (page-level scroll). Must be plac
 
 **Selector:** `vdnd-drag-preview`
 
-Renders the dragged item preview. Teleports its host into a body-level `div.vdnd-overlay-container` to escape ancestor CSS transforms (ancestor-dependent selectors stop matching). Use `provideVdndPreviewTopLayer(true)` at the drag source to enable the browser's top layer. Without `previewTemplate` it shows a styled clone of the dragged element. The preview box is sized to the dragged element, and is `inert` and `aria-hidden="true"` (default and custom previews alike: no focus, nothing for screen readers). With `VDND_ANIMATION_CONFIG` it stays up after a drop or cancel to play the drop animation (class `vdnd-drag-preview-dropping`).
+Renders the dragged item preview, at the pointer or on the target slot of a keyboard drag. Teleports its host into a body-level `div.vdnd-overlay-container` to escape ancestor CSS transforms (ancestor-dependent selectors stop matching). Use `provideVdndPreviewTopLayer(true)` at the drag source to enable the browser's top layer. Without `previewTemplate` it shows a styled clone of the dragged element. The preview box is sized to the dragged element, and is `inert` and `aria-hidden="true"` (default and custom previews alike: no focus, nothing for screen readers). With `VDND_ANIMATION_CONFIG` it stays up after a drop or cancel to play the drop animation (class `vdnd-drag-preview-dropping`).
 
 **Required** — place once in your template.
 
@@ -479,7 +479,7 @@ function removeAt<T>(list: T[], index: number): T[];
 | `activeDroppableId` | `Signal<string \| null>` |
 | `placeholderId` | `Signal<string \| null>` — deprecated, always `END_OF_LIST` or `null`; use `placeholderIndex` |
 | `placeholderIndex` | `Signal<number \| null>` |
-| `cursorPosition` | `Signal<CursorPosition \| null>` |
+| `cursorPosition` | `Signal<CursorPosition \| null>` — pointer position; in a keyboard drag the item's top-left corner in the target slot, `null` while that is scrolled out of view |
 | `grabOffset` | `Signal<GrabOffset \| null>` |
 | `initialPosition` | `Signal<CursorPosition \| null>` |
 | `lockAxis` | `Signal<'x' \| 'y' \| null>` |

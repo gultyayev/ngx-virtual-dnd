@@ -1,4 +1,10 @@
-import { readScrollInset, scrollAncestors, uncoveredRect, visibleRect } from './scroll-insets';
+import {
+  readScrollInset,
+  scrollAncestors,
+  showsIn,
+  uncoveredRect,
+  visibleRect,
+} from './scroll-insets';
 
 describe('scroll insets', () => {
   let element: HTMLElement;
@@ -209,6 +215,80 @@ describe('visible part of an element', () => {
     const list = box(scroller, 100, 130);
 
     expect(visibleRect(list)).toBeNull();
+  });
+
+  it('should tell whether a box shows in a scroller and the containers around it', () => {
+    // The page shows 60..300 below its header; the list scrolls in 100..400
+    const page = box(document.body, 0, 300, { scroller: true, insetTop: 60 });
+    const list = box(page, 100, 400);
+    list.style.overflowY = 'auto';
+    Object.defineProperty(list, 'scrollHeight', { value: 1000 });
+    Object.defineProperty(list, 'clientHeight', { value: 300 });
+    const shows = (top: number, width = 200): boolean =>
+      showsIn(list, new DOMRect(0, top, width, 50));
+
+    expect([shows(120), shows(60), shows(290)]).toEqual([true, true, true]);
+    // Out of the list, out of the page, or only a rounding error inside
+    expect([shows(40), shows(310), shows(50.5), shows(299.5)]).toEqual([
+      false,
+      false,
+      false,
+      false,
+    ]);
+    // An empty placeholder that its container doesn't stretch
+    expect(shows(120, 0)).toBe(true);
+  });
+
+  it('should not show a box that an element around the list hides with its overflow', () => {
+    // A board the page scrolls sideways, which no scroll container of the library marks
+    const board = box(document.body, 0, 300);
+    board.style.overflowX = 'auto';
+    const list = box(board, 100, 300);
+    const shows = (left: number): boolean => showsIn(list, new DOMRect(left, 120, 200, 50));
+
+    // Scrolled out to the left, partly in view, in view
+    expect([shows(-400), shows(-150), shows(0)]).toEqual([false, true, true]);
+  });
+
+  it('should not show a box outside the viewport', () => {
+    const list = box(document.body, 0, 2000);
+    const shows = (top: number): boolean => showsIn(list, new DOMRect(0, top, 200, 50));
+
+    expect([shows(innerHeight - 100), shows(innerHeight + 10)]).toEqual([true, false]);
+  });
+
+  it('should not clip a box to an element its list is positioned out of', () => {
+    // (Longhands: jsdom doesn't compute them from the overflow shorthand)
+    const hideOverflow = (el: HTMLElement): void => {
+      Object.assign(el.style, { overflowX: 'hidden', overflowY: 'hidden' });
+    };
+    // A fixed panel's list, in an element that hides its overflow
+    const clipped = box(document.body, 0, 100);
+    hideOverflow(clipped);
+    const fixed = box(clipped, 200, 400);
+    fixed.style.position = 'fixed';
+    // An absolute list, out of the static element around it, not out of its containing block
+    const frame = box(document.body, 0, 500);
+    frame.style.position = 'relative';
+    hideOverflow(frame);
+    const panel = box(frame, 0, 100);
+    hideOverflow(panel);
+    const absolute = box(panel, 200, 400);
+    absolute.style.position = 'absolute';
+    const shows = (list: HTMLElement, top: number): boolean =>
+      showsIn(list, new DOMRect(0, top, 200, 50));
+
+    expect([shows(fixed, 250), shows(absolute, 250), shows(absolute, 600)]).toEqual([
+      true,
+      true,
+      false,
+    ]);
+  });
+
+  it('should not clip a box to an element that does not scroll', () => {
+    const list = box(document.body, 100, 200);
+
+    expect(showsIn(list, new DOMRect(0, 200, 200, 50))).toBe(true);
   });
 
   it('should list the scroll containers around an element, nearest first', () => {

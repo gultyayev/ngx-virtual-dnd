@@ -354,10 +354,13 @@ export class VirtualForDirective<T> implements OnInit, OnDestroy {
    * Every item's track key, in order. Computed once per items change, and only when something
    * reads it: a dynamic-height strategy or a drag. A fixed-height strategy needs only the count.
    */
-  readonly #itemKeys = computed(() => {
-    const trackByFn = this.vdndVirtualForTrackBy();
-    return this.vdndVirtualForOf().map((item, i) => trackByFn(i, item));
+  readonly #keySnapshot = computed(() => {
+    const items = this.vdndVirtualForOf();
+    const key = this.vdndVirtualForTrackBy();
+    // A keyboard drag can retain this version without reading all its keys on pickup.
+    return computed(() => items.map((item, index) => key(index, item)));
   });
+  readonly #itemKeys = () => this.#keySnapshot()();
 
   /**
    * Index of the dragged item in this list (-1 if not present or not dragging). The index where
@@ -412,6 +415,7 @@ export class VirtualForDirective<T> implements OnInit, OnDestroy {
       strategy: this.#strategy,
       itemCount: () => this.vdndVirtualForOf().length,
       itemKeys: this.#itemKeys,
+      keySnapshot: this.#keySnapshot,
       droppableId: this.#effectiveDroppableId,
       excludedIndex: this.#excludedDraggedIndex,
       // The dragged item's (see #placeholderHeight)

@@ -60,11 +60,10 @@ export interface ListStrategySource {
   strategy: () => VirtualScrollStrategy;
   /** The number of items */
   itemCount: () => number;
-  /**
-   * The items' track keys; only read when the strategy needs them (see `setStrategyItems`) or a
-   * keyboard drag is in this list
-   */
+  /** Only read when the strategy needs them (see `setStrategyItems`). */
   itemKeys: () => unknown[];
+  /** A stable, lazy reader per immutable items array and tracking function. */
+  keySnapshot?: () => () => readonly unknown[];
   /** The list's droppable ID, if it is one */
   droppableId: () => string | null | undefined;
   /** The dragged item's index while the drag is from this list, otherwise -1 */
@@ -105,7 +104,7 @@ export function bindListStrategy(source: ListStrategySource): void {
     if (droppableId) {
       onCleanup(
         dragIndexCalculator.registerStrategy(droppableId, strategy, {
-          itemKeys: source.itemKeys,
+          keySnapshot: source.keySnapshot,
           placeholderHeight: source.placeholderHeight,
         }),
       );

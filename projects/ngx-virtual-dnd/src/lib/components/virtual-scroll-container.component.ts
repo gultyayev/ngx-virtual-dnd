@@ -474,10 +474,13 @@ export class VirtualScrollContainerComponent<T>
    * a dynamic-height strategy, a drag, or a sticky item outside the rendered rows. A fixed-height
    * strategy needs only the item count.
    */
-  readonly #itemIds = computed(() => {
-    const idFn = this.itemIdFn();
-    return this.items().map((item) => idFn(item));
+  readonly #keySnapshot = computed(() => {
+    const items = this.items();
+    const key = this.itemIdFn();
+    // A keyboard drag can retain this version without reading all its keys on pickup.
+    return computed(() => items.map((item) => key(item)));
   });
+  readonly #itemIds = () => this.#keySnapshot()();
 
   /**
    * Index of each item ID (the last, when several share one), for the sticky items outside the
@@ -674,6 +677,7 @@ export class VirtualScrollContainerComponent<T>
       strategy: this.#strategy,
       itemCount: () => this.items().length,
       itemKeys: this.#itemIds,
+      keySnapshot: this.#keySnapshot,
       // Read when the effect runs: a subclass can override the input with a field of its own
       droppableId: () => this.droppableId(),
       excludedIndex: this.#draggedItemIndex,

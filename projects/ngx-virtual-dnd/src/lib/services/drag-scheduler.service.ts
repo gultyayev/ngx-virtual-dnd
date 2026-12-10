@@ -29,6 +29,8 @@ export type SchedulerTickFn = (cursor: CursorPosition | null, cursorDirty: boole
  * PointerDragHandler calls `queueCursorUpdate()` instead of managing its own
  * RAF per pointermove. This coalesces all moves within a frame into one update
  * and ensures pointer-move work always runs after participant work.
+ *
+ * KeyboardDragService runs just the writers when its slot moves. It needs no pointer loop.
  */
 @Injectable({
   providedIn: 'root',
@@ -144,6 +146,16 @@ export class DragSchedulerService {
     }
   }
 
+  /**
+   * Run the frame writers now: a render changed what they write, and it can come after the tick
+   * of the frame that paints it.
+   */
+  runFrameWriters(): void {
+    for (const writer of this.#frameWriters) {
+      writer();
+    }
+  }
+
   #scheduleNextTick(): void {
     this.#rafId = requestAnimationFrame(() => this.#tick());
   }
@@ -184,9 +196,7 @@ export class DragSchedulerService {
     }
 
     // Phase 3 — frame writers (apply this frame's state to the DOM)
-    for (const writer of this.#frameWriters) {
-      writer();
-    }
+    this.runFrameWriters();
 
     // Reschedule only if still active (a writer is not expected to stop it, but may).
     if (this.#onTick !== null) {

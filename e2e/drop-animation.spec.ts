@@ -1,6 +1,7 @@
 import { expect, Locator, test } from '@playwright/test';
 import { DemoPage } from './fixtures/demo.page';
 import { afterInputHandled } from './fixtures/drag-sync';
+import { poll } from './fixtures/polling';
 
 /**
  * Long enough never to finish on its own during a test: the tests pause the animation and
@@ -59,6 +60,18 @@ async function heldLayerOpacityAt(preview: Locator, progress: number): Promise<n
   }, progress);
 }
 
+/**
+ * Press ArrowDown `rows` times, and return the preview's box once it is on the slot there: it
+ * follows the keys with the next frame.
+ */
+async function moveDown(demoPage: DemoPage, rows: number): Promise<Rect> {
+  const top = async (): Promise<number> => (await demoPage.dragPreview.boundingBox())!.y;
+  const start = await top();
+  await demoPage.keyboardMoveDown(rows);
+  await poll(top).toBeCloseTo(start + rows * 50, 0);
+  return (await demoPage.dragPreview.boundingBox())!;
+}
+
 function expectSameBox(actual: Rect, expected: Rect): void {
   expect(actual.x).toBeCloseTo(expected.x, 0);
   expect(actual.y).toBeCloseTo(expected.y, 0);
@@ -87,8 +100,7 @@ test.describe('Drop animation', () => {
 
     await demoPage.startKeyboardDrag('list1', 0);
     await expect(demoPage.dragPreview).toBeVisible();
-    await demoPage.keyboardMoveDown(2);
-    const releaseBox = (await demoPage.dragPreview.boundingBox())!;
+    const releaseBox = await moveDown(demoPage, 2);
     await demoPage.keyboardDrop();
 
     // The drop itself is not delayed: the list is already reordered
@@ -120,8 +132,7 @@ test.describe('Drop animation', () => {
 
     await demoPage.startKeyboardDrag('list1', 0);
     await expect(demoPage.dragPreview).toBeVisible();
-    await demoPage.keyboardMoveDown(2);
-    const releaseBox = (await demoPage.dragPreview.boundingBox())!;
+    const releaseBox = await moveDown(demoPage, 2);
     await demoPage.keyboardDrop();
 
     await expect(demoPage.host).toHaveAttribute('data-last-drop-destination-index', '2');

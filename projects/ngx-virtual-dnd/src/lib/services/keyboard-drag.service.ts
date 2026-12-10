@@ -1,28 +1,49 @@
 import {
   afterEveryRender,
   afterNextRender,
+  afterRenderEffect,
   computed,
   inject,
   Injectable,
   Injector,
+  NgZone,
   signal,
+  untracked,
 } from '@angular/core';
 import { DragStateService } from './drag-state.service';
 import { DragIndexCalculatorService } from './drag-index-calculator.service';
+import { DragSchedulerService } from './drag-scheduler.service';
 import { DroppableRegistryService } from './droppable-registry.service';
-import { DraggedItem, END_OF_LIST, GrabOffset } from '../models/drag-drop.models';
+import { CursorPosition, DraggedItem, END_OF_LIST, GrabOffset } from '../models/drag-drop.models';
 import {
   followInsertionIndex,
   insertionToPlaceholderIndex,
   type ItemIndex,
+  type PlaceholderIndex,
 } from '../utils/index-semantics';
+import { shadowRootsAround } from '../utils/composed-dom';
+import { listPlaceholder } from '../utils/list-draggables';
+import { shiftAnimation } from '../utils/shift-animator';
 
 /** The items of the list a keyboard drag is in, as rendered */
 interface TargetListItems {
   droppableId: string;
-  keys: readonly unknown[];
+  keys: () => readonly unknown[];
   /** The dragged item's index among them, or null in a list other than its own */
   sourceIndex: ItemIndex | null;
+}
+
+/** How far `inner` is right of and below `outer` (0 when it is not) */
+function insetFrom(outer: CursorPosition, inner: CursorPosition): GrabOffset {
+  return { x: Math.max(0, inner.x - outer.x), y: Math.max(0, inner.y - outer.y) };
+}
+
+/** The slot of a keyboard drag, as last rendered */
+interface RenderedSlot {
+  list: HTMLElement;
+  index: PlaceholderIndex;
+  /** Whether it is the slot the item was picked up from */
+  isSource: boolean;
 }
 
 /**
@@ -36,7 +57,10 @@ export class KeyboardDragService {
   readonly #dragState = inject(DragStateService);
   readonly #dragIndexCalculator = inject(DragIndexCalculatorService);
   readonly #registry = inject(DroppableRegistryService);
+  readonly #scheduler = inject(DragSchedulerService);
   readonly #injector = inject(Injector);
+  readonly #zone = inject(NgZone);
+  readonly #slotRevision = signal(0);
 
   /**
    * Item count of the current droppable, as given at drag start or on a move to another list.
@@ -98,6 +122,7 @@ export class KeyboardDragService {
       true, // isKeyboardDrag
     );
     this.#followItems();
+    this.#followSlot(item, cursorPosition);
   }
 
   /**
@@ -180,6 +205,7 @@ export class KeyboardDragService {
     if (!this.isActive() || droppableId === null) {
       return;
     }
+    this.#slotRevision.update((n) => n + 1);
     const reveal = this.#revealers.get(droppableId);
     if (reveal) {
       reveal();
@@ -279,21 +305,21 @@ export class KeyboardDragService {
 
   #followChange(previous: TargetListItems, current: TargetListItems): void {
     const target = this.targetIndex();
-    if (
-      target === null ||
-      (previous.keys.length === current.keys.length &&
-        previous.keys.every((key, i) => key === current.keys[i]))
-    ) {
+    if (target === null || previous.keys === current.keys) {
       return;
     }
-    const otherKeys = ({ keys, sourceIndex }: TargetListItems): readonly unknown[] =>
-      keys.filter((_, i) => i !== sourceIndex);
+    const before = previous.keys();
+    const after = current.keys();
+    if (before.length === after.length && before.every((key, i) => key === after[i])) {
+      return;
+    }
     // New items next to an item that has not moved leave it where it is
     const preferred = target === previous.sourceIndex ? current.sourceIndex : null;
+    this.#slotRevision.update((n) => n + 1);
     const followed = followInsertionIndex(
       target,
-      otherKeys(previous),
-      otherKeys(current),
+      before.filter((_, i) => i !== previous.sourceIndex),
+      after.filter((_, i) => i !== current.sourceIndex),
       preferred ?? target,
     );
     if (followed !== target) {
@@ -306,12 +332,135 @@ export class KeyboardDragService {
   #targetListItems(): TargetListItems | null {
     const droppableId = this.activeDroppableId();
     const element = droppableId !== null ? this.#registry.getById(droppableId) : null;
-    const keys = element ? this.#dragIndexCalculator.getItemKeys(element) : null;
+    const keys = element ? this.#dragIndexCalculator.getKeySnapshot(element) : null;
     if (droppableId === null || !keys) {
       return null;
     }
     const isSourceList = droppableId === this.#dragState.sourceDroppableId();
     return { droppableId, keys, sourceIndex: isSourceList ? this.sourceIndex() : null };
+  }
+
+  /**
+   * A new slot is measured after rendering. Scrolling and resizing move the existing slot,
+   * and only a running placeholder slide needs consecutive frames.
+   */
+  #followSlot(item: DraggedItem, pickedUpAt: CursorPosition): void {
+    const sourceList = this.#registry.getById(item.droppableId);
+    const pickedUpInList = sourceList && this.#toListPosition(sourceList, pickedUpAt);
+    let rendered: RenderedSlot | null = null;
+    // The item's place inside a placeholder, which takes the slot of its whole row: the row's
+    // margins, or the padding of markup around the draggable
+    let inset: GrabOffset | null = null;
+
+    const follow = (): void => {
+      if (!rendered) {
+        slide = undefined;
+        return;
+      }
+      const placeholder = listPlaceholder(rendered.list);
+      slide = placeholder ? shiftAnimation(placeholder) : undefined;
+      const slot = this.#dragIndexCalculator.getShownSlot(
+        rendered.list,
+        rendered.index,
+        placeholder,
+      );
+      if (!slot?.isPlaceholder) {
+        this.#dragState.setKeyboardPosition(slot?.corner ?? null);
+        return;
+      }
+      // Measured in the slot the item left, relative to the list: what an app shows or hides above
+      // the list when a drag starts moves it in the same render
+      inset ??=
+        rendered.isSource && pickedUpInList
+          ? insetFrom(this.#toListPosition(rendered.list, slot.corner), pickedUpInList)
+          : { x: 0, y: 0 };
+      const { x, y } = slot.corner;
+      this.#dragState.setKeyboardPosition({ x: x + inset.x, y: y + inset.y });
+    };
+
+    let frame: number | null = null;
+    let slide: Animation | undefined;
+    let listeners: AbortController | undefined;
+    let observer: ResizeObserver | undefined;
+    const schedule = (): void => {
+      if (frame === null) {
+        frame = requestAnimationFrame(() => {
+          frame = null;
+          paint();
+        });
+      }
+    };
+    const paint = (): void => {
+      follow();
+      this.#scheduler.runFrameWriters();
+      if (slide?.playState === 'running') {
+        schedule();
+      }
+    };
+
+    const watch = (list: HTMLElement | undefined): void => {
+      listeners?.abort();
+      observer?.disconnect();
+      if (!list) return;
+      listeners = new AbortController();
+      const options = { capture: true, passive: true, signal: listeners.signal };
+      // Scroll events do not bubble and do not leave their shadow root.
+      for (const root of [window, ...shadowRootsAround(list)]) {
+        root.addEventListener('scroll', schedule, options);
+      }
+      window.addEventListener('resize', schedule, options);
+      if (typeof ResizeObserver !== 'undefined') {
+        observer = new ResizeObserver(schedule);
+        observer.observe(list);
+      }
+    };
+
+    const follower = afterRenderEffect(
+      {
+        read: () => {
+          if (this.#dragState.draggedItem() !== item) {
+            stop();
+            return;
+          }
+          this.#slotRevision();
+          const slot = this.#renderedSlot();
+          untracked(() =>
+            this.#zone.runOutsideAngular(() => {
+              if (slot?.list !== rendered?.list) watch(slot?.list);
+              rendered = slot;
+              paint();
+            }),
+          );
+        },
+      },
+      { injector: this.#injector },
+    );
+    const stop = (): void => {
+      follower.destroy();
+      watch(undefined);
+      if (frame !== null) cancelAnimationFrame(frame);
+    };
+    this.#dragState.onDragEnded(stop);
+  }
+
+  /** The slot the drag is in, or null in a list that is not registered. */
+  #renderedSlot(): RenderedSlot | null {
+    const droppableId = this.activeDroppableId();
+    const list = droppableId !== null ? this.#registry.getById(droppableId) : null;
+    const index = this.#dragState.placeholderIndex();
+    if (!list || index === null) {
+      return null;
+    }
+    const isSource =
+      droppableId === this.#dragState.sourceDroppableId() &&
+      this.targetIndex() === this.sourceIndex();
+    return { list, index, isSource };
+  }
+
+  /** `position` (viewport px) relative to where the rows of `list` start. */
+  #toListPosition(list: HTMLElement, { x, y }: CursorPosition): CursorPosition {
+    const { rect, scrollTop } = this.#dragIndexCalculator.getScrollGeometry(list);
+    return { x: x - rect.left, y: y - rect.top + scrollTop };
   }
 
   #revealActivePlaceholder(): void {

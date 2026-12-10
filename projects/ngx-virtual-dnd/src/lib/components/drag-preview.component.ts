@@ -53,7 +53,7 @@ interface SettlingPreview {
 }
 
 /**
- * Renders a preview of the dragged item that follows the cursor.
+ * Renders a preview of the dragged item that follows the cursor, or the slot a keyboard drag is in.
  *
  * The component automatically teleports itself into a body-level overlay container,
  * so it works correctly even inside ancestors with CSS `transform` (e.g. Ionic pages).
@@ -203,8 +203,8 @@ export class DragPreviewComponent<T = unknown> implements OnDestroy {
 
   /**
    * Moves the preview inside the drag scheduler's frame, right after the hit-test wrote the
-   * cursor (bound for stable add/remove). The render-time write in the constructor covers the
-   * rest: the preview appearing, keyboard drags and the settle.
+   * cursor, or a keyboard drag the position of its slot (bound for stable add/remove). The
+   * render-time write in the constructor covers the rest: the preview appearing and the settle.
    */
   readonly #writeFramePosition = (): void => {
     const preview = this.previewElement()?.nativeElement;
@@ -250,9 +250,9 @@ export class DragPreviewComponent<T = unknown> implements OnDestroy {
       },
     });
 
-    // Place the preview when it appears or anything but the cursor changes (drag start,
-    // keyboard drags, the settle). The cursor is read untracked; pointer moves are written by
-    // #writeFramePosition. Runs before the settle's afterNextRender reads the transform.
+    // Place the preview when it appears or anything but the cursor changes (drag start, the
+    // settle). The cursor is read untracked: #writeFramePosition writes its moves. Runs before the
+    // settle's afterNextRender reads the transform.
     afterRenderEffect({
       write: () => {
         const preview = this.previewElement()?.nativeElement;
@@ -381,8 +381,12 @@ export class DragPreviewComponent<T = unknown> implements OnDestroy {
     layer.togglePopover(true);
   }
 
-  /** Transform-based positioning for better performance (avoid layout from left/top). */
+  /**
+   * Transform-based positioning for better performance (avoid layout from left/top). Without a
+   * position (a keyboard drag whose slot is scrolled out of view) the preview hides.
+   */
   #place(preview: HTMLElement, placement: Placement, cursor: CursorPosition | null): void {
+    preview.style.visibility = placement.settled || cursor ? '' : 'hidden';
     const { x, y } = this.#positionAt(placement, cursor);
     preview.style.transform = `translate3d(${x}px, ${y}px, 0)`;
   }

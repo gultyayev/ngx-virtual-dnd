@@ -43,6 +43,7 @@ Breaking any of these rules causes no build error. The list just does not drag, 
 6. **Give every virtual list a height**, with `containerHeight` or with CSS. A list without a height collapses to 0 px. To size `<vdnd-sortable-list>` with CSS, set the height on its inner `vdnd-virtual-scroll` from a global stylesheet.
 7. **Put `vdndDraggable` on the root element of the item template.** A wrapper around it would stay in the list during the drag and leave a gap.
 8. **Bind `(drop)` on every list that can receive items.** It fires on the destination only.
-9. **With fixed heights, make every row exactly `itemHeight` pixels tall**, borders and padding included. Otherwise the rows on screen drift away from the positions the list calculates. For rows of different heights, use [`dynamicItemHeight`](/guide/features/dynamic-heights).
+9. **With fixed heights, make every row exactly `itemHeight` pixels tall**, borders and padding included. Otherwise the rows on screen drift away from the positions the list calculates. In dev mode, the console warns when a drag picks up a row of another height. For rows of different heights, use [`dynamicItemHeight`](/guide/features/dynamic-heights).
+10. **Track the lists and rows you render with `@for` by their ID** (`track column.id`), not by object. With immutable state, tracking by object re-creates a list or row whenever its object changes, which breaks a drag in progress: the drag cancels when its row is re-created, and a keyboard drag stops responding when its target list is. Replace arrays immutably and keep item keys stable. Keyboard drags reuse the virtual list’s keys until the array or tracking function changes.
 
 [Troubleshooting](/guide/more/troubleshooting) maps common symptoms back to these rules.

@@ -1,20 +1,11 @@
-/**
- * The draggables of a list in page order: its descendants carrying `data-draggable-id`, however
- * deeply each is wrapped (row markup, a component rendering the draggable inside its host), but
- * not those of a list nested inside it.
- */
-export function listDraggables(list: HTMLElement): HTMLElement[] {
-  return Array.from(list.querySelectorAll<HTMLElement>('[data-draggable-id]')).filter((draggable) =>
-    isOwnDraggable(list, draggable),
-  );
-}
-
 /** The `data-draggable-id` `vdnd-placeholder` marks itself with: a slot, not an item */
 export const PLACEHOLDER_DRAGGABLE_ID = 'placeholder';
 
 /**
- * The items of a list in page order: its draggables (see `listDraggables`) without a
- * `vdnd-placeholder` it renders among them, which would shift the indexes after it.
+ * The items of a list in page order: its descendants carrying `data-draggable-id`, however deeply
+ * each is wrapped (row markup, a component rendering the draggable inside its host), but not those
+ * of a list nested inside it, nor a `vdnd-placeholder` it renders among them, which would shift the
+ * indexes after it.
  */
 export function listItems(list: HTMLElement): HTMLElement[] {
   return Array.from(list.querySelectorAll<HTMLElement>('[data-draggable-id]')).filter(
@@ -22,6 +13,14 @@ export function listItems(list: HTMLElement): HTMLElement[] {
       draggable.getAttribute('data-draggable-id') !== PLACEHOLDER_DRAGGABLE_ID &&
       isOwnDraggable(list, draggable),
   );
+}
+
+/** The placeholder rendered in a list's drop slot: its own, or a `vdnd-placeholder` among the rows */
+export function listPlaceholder(list: HTMLElement): HTMLElement | null {
+  const placeholders = list.querySelectorAll<HTMLElement>(
+    `.vdnd-drag-placeholder, [data-draggable-id="${PLACEHOLDER_DRAGGABLE_ID}"]`,
+  );
+  return Array.from(placeholders).find((element) => isOwnDraggable(list, element)) ?? null;
 }
 
 function isOwnDraggable(list: HTMLElement, draggable: HTMLElement): boolean {
