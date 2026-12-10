@@ -481,8 +481,7 @@ export class DraggableDirective implements OnChanges, OnInit, OnDestroy {
 
     // A held key repeats its keydown: only the first one picks the item up or drops it, so
     // holding Space doesn't drop the item and pick it up again on every repeat. The repeats
-    // stop here, like a first keydown that picks up or drops (a keyboard drag's document
-    // listener only consumes repeats).
+    // stop here, like a first keydown that picks up or drops.
     if (isRepeat(event)) {
       event.stopPropagation();
       return;
@@ -490,18 +489,17 @@ export class DraggableDirective implements OnChanges, OnInit, OnDestroy {
 
     // If we're in a keyboard drag, Space drops the item
     if (this.#keyboardHandler.isActive()) {
-      event.stopPropagation(); // Prevent document listener from receiving this event
+      event.stopPropagation();
       this.#keyboardHandler.complete();
       return;
     }
 
-    // Another drag is in progress: don't replace it. The key goes on to the document, where a
-    // keyboard drag of another item drops with it.
+    // Another drag is in progress: don't replace it.
     if (this.#dragState.isDragging()) {
       return;
     }
 
-    // Start keyboard drag. The document listener it adds must not receive this event.
+    // Start keyboard drag. Its keys, this one included, are not the page's.
     event.stopPropagation();
     // Picked up during a press that went pending
     this.#takeOffPendingLook();

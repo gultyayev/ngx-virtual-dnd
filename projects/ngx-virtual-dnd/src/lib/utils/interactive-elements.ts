@@ -51,6 +51,17 @@ export function isInTextEntryDraggable(
 }
 
 /**
+ * Whether a key goes to a field, a select, a checkbox or an editable element elsewhere on the page
+ * than `draggable`. An editor around the draggable is not elsewhere: its keys are the drag's.
+ */
+export function isTypedElsewhere(event: KeyboardEvent, draggable: Element): boolean {
+  // Not `event.target`: for a field inside a shadow root, that is the shadow host at the document
+  const target = event.composedPath()[0];
+  const control = target instanceof Element ? target.closest(TEXT_ENTRY_SELECTOR) : null;
+  return control !== null && !control.contains(draggable);
+}
+
+/**
  * The control (see `INTERACTIVE_ELEMENT_SELECTOR`) nested inside `draggable` that contains
  * `target`, or null. Neither the draggable itself nor a control around it counts, so a row inside
  * a `[contenteditable]` editor still drags.

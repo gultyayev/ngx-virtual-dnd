@@ -209,4 +209,26 @@ test.describe('Interactive children', () => {
     await page.keyboard.press('Escape');
     await expect(page.getByTestId('vdnd-drag-preview')).toBeHidden();
   });
+
+  test('typing into a field outside the lists during a keyboard drag goes into the field', async ({
+    page,
+  }) => {
+    const preview = page.getByTestId('vdnd-drag-preview');
+    const comment = page.getByTestId('comment');
+
+    await page.locator('[data-draggable-id="row-1"]').focus();
+    await page.keyboard.press('Space');
+    await expect(preview).toBeVisible();
+
+    await comment.click();
+    await page.keyboard.type('a b');
+    await expect(comment).toHaveValue('a b');
+    await expect(preview).toBeVisible();
+
+    // Escape still ends the drag from there
+    await page.keyboard.press('Escape');
+    await expect(preview).toBeHidden();
+    await expect(comment).toHaveValue('a b');
+    expect(await rowIds(page, 'rows')).toEqual(['row-1', 'row-2', 'row-3']);
+  });
 });

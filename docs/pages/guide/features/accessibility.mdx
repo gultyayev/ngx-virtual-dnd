@@ -22,6 +22,8 @@ Each arrow key scrolls the list, and the scroll containers around it, to show wh
 
 A held <kbd>Space</kbd> or <kbd>Enter</kbd> acts once: holding the key that picked an item up doesn't drop it, only a new press does. A held arrow key keeps moving the target.
 
+The keys a drag uses don't reach the rest of the page: the <kbd>Escape</kbd> that cancels a drag leaves the dialog around the list open. While the focus is in a text field, a `select`, a checkbox or editable content outside the item, the keys go there instead, and only <kbd>Escape</kbd> acts on the drag.
+
 ### Hidden lists
 
 A hidden list is still in the page but not shown: `display: none` on it or an ancestor (an inactive tab, a column hidden by a media query), `visibility: hidden`, or a size of zero.

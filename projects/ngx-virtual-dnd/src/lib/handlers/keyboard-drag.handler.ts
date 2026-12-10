@@ -3,6 +3,7 @@ import { DragStateService } from '../services/drag-state.service';
 import { KeyboardDragService } from '../services/keyboard-drag.service';
 import { DragEndEvent, DraggedItem, DragStartEvent } from '../models/drag-drop.models';
 import { queryByAttribute } from '../utils/attribute-selectors';
+import { isTypedElsewhere } from '../utils/interactive-elements';
 import { createDragEndEvent, endDragInZone } from './drag-end';
 import {
   type DragSourceDeps,
@@ -116,7 +117,9 @@ export class KeyboardDragHandler {
 
     // Add document-level keyboard listener (since element is hidden with display:none)
     this.#deps.ngZone.runOutsideAngular(() => {
-      document.addEventListener('keydown', this.#onDocumentKeyDown);
+      // In the capture phase: the page's own listeners don't get the drag's keys, such as the
+      // Escape that would close a dialog around the list
+      document.addEventListener('keydown', this.#onDocumentKeyDown, { capture: true });
     });
 
     this.#deps.callbacks.onDragStart(
@@ -354,6 +357,10 @@ export class KeyboardDragHandler {
       this.#cleanupDocumentListener();
       return;
     }
+    // The user went on to a field outside the item: what they type there is not the drag's
+    if (event.key !== 'Escape' && isTypedElsewhere(event, this.#deps.getContext().element)) {
+      return;
+    }
     this.handleKey(event);
   };
 
@@ -364,7 +371,7 @@ export class KeyboardDragHandler {
     this.#ownDrag = null;
     // Server rendering destroys the directive without a global document, and never added it
     if (typeof document !== 'undefined') {
-      document.removeEventListener('keydown', this.#onDocumentKeyDown);
+      document.removeEventListener('keydown', this.#onDocumentKeyDown, { capture: true });
     }
   }
 }

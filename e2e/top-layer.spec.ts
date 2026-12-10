@@ -43,6 +43,23 @@ test.describe('Lists in the top layer', () => {
     await expect(tasks(page, 'popover')).toHaveText(['Task 3', 'Task 1', 'Task 2', 'Task 4']);
   });
 
+  for (const layer of ['dialog', 'popover'] as const) {
+    test(`Escape during a drag in a ${layer} only cancels the drag`, async ({ page }) => {
+      const panel = page.getByTestId(layer);
+      await page.getByTestId(`open-${layer}`).click();
+      await dragOnto(page, `${layer}-1`, `${layer}-3`);
+
+      await page.keyboard.press('Escape');
+      await expect(page.getByTestId('vdnd-drag-preview')).toBeHidden();
+      await expect(panel).toBeVisible();
+      await page.mouse.up();
+      await expect(tasks(page, layer)).toHaveText(['Task 1', 'Task 2', 'Task 3', 'Task 4']);
+
+      await page.keyboard.press('Escape');
+      await expect(panel).toBeHidden();
+    });
+  }
+
   test("keeps the page's popover styles off the preview", async ({ page }) => {
     await page.addStyleTag({
       content: `

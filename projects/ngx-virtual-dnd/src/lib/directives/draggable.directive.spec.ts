@@ -2513,14 +2513,19 @@ describe('DraggableDirective', () => {
       expect(component.dragStartEvents).toEqual([]);
     });
 
-    it('should not cancel a drag with Escape while a modifier key is held', () => {
+    it('should cancel a pointer drag with Escape while a modifier key is held', () => {
       attemptPointerDrag(draggableNative);
 
       draggableNative.dispatchEvent(
-        new KeyboardEvent('keydown', { key: 'Escape', shiftKey: true, cancelable: true }),
+        new KeyboardEvent('keydown', {
+          key: 'Escape',
+          shiftKey: true,
+          bubbles: true,
+          cancelable: true,
+        }),
       );
 
-      expect(dragStateService.isDragging()).toBe(true);
+      expect(dragStateService.isDragging()).toBe(false);
     });
 
     it('should cancel a drag with the legacy Esc key name', () => {

@@ -1068,6 +1068,35 @@ describe('PointerDragHandler', () => {
       // Should not have called onDragEnd yet (only onDragStart)
       expect(mockCallbacks.onDragEnd).not.toHaveBeenCalled();
     });
+
+    /** Press Escape on the page's body. Returns whether it was left to the page. */
+    const pressEscapeOnPage = (): { listened: boolean; prevented: boolean } => {
+      const onKeydown = jest.fn();
+      document.body.addEventListener('keydown', onKeydown);
+      const event = new KeyboardEvent('keydown', {
+        key: 'Escape',
+        bubbles: true,
+        cancelable: true,
+      });
+      document.body.dispatchEvent(event);
+      document.body.removeEventListener('keydown', onKeydown);
+      return { listened: onKeydown.mock.calls.length > 0, prevented: event.defaultPrevented };
+    };
+
+    it('should keep the Escape that cancels the drag from a dialog around the list', () => {
+      handler.onPointerDown(createMouseDown(150, 220), false);
+      document.dispatchEvent(createMouseEvent('mousemove', 160, 220));
+
+      // The browser closes a dialog as the default action, a library in a listener of its own
+      expect(pressEscapeOnPage()).toEqual({ listened: false, prevented: true });
+      expect(mockCallbacks.onDragEnd).toHaveBeenCalledWith(true);
+    });
+
+    it('should leave Escape to the page while the press has not become a drag', () => {
+      handler.onPointerDown(createMouseDown(150, 220), false);
+
+      expect(pressEscapeOnPage()).toEqual({ listened: true, prevented: false });
+    });
   });
 
   describe('focus loss', () => {

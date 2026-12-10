@@ -777,7 +777,7 @@ describe('KeyboardDragHandler', () => {
       const removeListener = jest.spyOn(document, 'removeEventListener');
       try {
         handler.activate();
-        const listener = addListener.mock.calls.find(([type]) => type === 'keydown')?.[1];
+        const added = addListener.mock.calls.find(([type]) => type === 'keydown') ?? [];
         // The keyboard drag state was reset elsewhere; another item's keyboard drag started
         mockDragState.draggedItem.mockReturnValue({ height: 50 });
 
@@ -785,8 +785,8 @@ describe('KeyboardDragHandler', () => {
         pressOnDocument('ArrowDown');
 
         expect(mockKeyboardDrag.moveDown).not.toHaveBeenCalled();
-        expect(listener).toBeDefined();
-        expect(removeListener).toHaveBeenCalledWith('keydown', listener);
+        expect(added).not.toEqual([]);
+        expect(removeListener).toHaveBeenCalledWith(...added);
       } finally {
         addListener.mockRestore();
         removeListener.mockRestore();
@@ -800,6 +800,101 @@ describe('KeyboardDragHandler', () => {
       pressOnDocument('ArrowDown');
 
       expect(mockKeyboardDrag.moveDown).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('keys pressed outside the item', () => {
+    let page: HTMLElement;
+
+    /** Press a key on an element of the page. Returns whether the key was left to it. */
+    const press = (target: Element, key: string): boolean => {
+      const onKeydown = jest.fn();
+      target.addEventListener('keydown', onKeydown);
+      const event = new KeyboardEvent('keydown', {
+        key,
+        bubbles: true,
+        cancelable: true,
+        composed: true,
+      });
+      target.dispatchEvent(event);
+      target.removeEventListener('keydown', onKeydown);
+      return onKeydown.mock.calls.length === 1 && !event.defaultPrevented;
+    };
+
+    const append = <K extends keyof HTMLElementTagNameMap>(
+      tag: K,
+      parent: Node = page,
+    ): HTMLElementTagNameMap[K] => parent.appendChild(document.createElement(tag));
+
+    beforeEach(() => {
+      page = document.body.appendChild(document.createElement('div'));
+      page.appendChild(mockContext.element);
+      mockKeyboardDrag.isActive.mockReturnValue(true);
+      handler.activate();
+    });
+
+    afterEach(() => {
+      handler.destroy();
+      page.remove();
+    });
+
+    it('should leave what is typed into a field to the field', () => {
+      const field = append('input');
+
+      for (const key of [' ', 'Enter', 'Tab', 'ArrowDown', 'ArrowUp', 'ArrowLeft', 'ArrowRight']) {
+        expect([key, press(field, key)]).toEqual([key, true]);
+      }
+
+      expect(mockKeyboardDrag.moveDown).not.toHaveBeenCalled();
+      expect(mockKeyboardDrag.moveUp).not.toHaveBeenCalled();
+      expect(mockPositionCalculator.findAdjacentDroppable).not.toHaveBeenCalled();
+      expect(mockCallbacks.onDragEnd).not.toHaveBeenCalled();
+    });
+
+    it('should leave what is typed into editable content or a shadow root to it', () => {
+      const editor = append('div');
+      editor.setAttribute('contenteditable', 'true');
+      const shadowField = append('input', append('div').attachShadow({ mode: 'open' }));
+
+      expect(press(append('p', editor), ' ')).toBe(true);
+      expect(press(shadowField, ' ')).toBe(true);
+      expect(mockCallbacks.onDragEnd).not.toHaveBeenCalled();
+    });
+
+    it('should cancel the drag with Escape pressed in a field', () => {
+      expect(press(append('input'), 'Escape')).toBe(false);
+
+      expect(mockCallbacks.onDragEnd).toHaveBeenCalledWith(
+        expect.objectContaining({ cancelled: true }),
+      );
+    });
+
+    it('should take the keys pressed in an editor around the item', () => {
+      const editor = append('div');
+      editor.setAttribute('contenteditable', 'true');
+      editor.appendChild(mockContext.element);
+
+      expect(press(editor, 'ArrowDown')).toBe(false);
+
+      expect(mockKeyboardDrag.moveDown).toHaveBeenCalledTimes(1);
+    });
+
+    it('should take the keys pressed on a button', () => {
+      expect(press(append('button'), 'ArrowDown')).toBe(false);
+
+      expect(mockKeyboardDrag.moveDown).toHaveBeenCalledTimes(1);
+    });
+
+    it('should keep the Escape that cancels the drag from a dialog around the list', () => {
+      expect(press(document.body, 'Escape')).toBe(false);
+
+      const onKeydown = jest.fn();
+      handler.activate();
+      document.body.addEventListener('keydown', onKeydown);
+      press(page, 'Escape');
+      document.body.removeEventListener('keydown', onKeydown);
+
+      expect(onKeydown).not.toHaveBeenCalled();
     });
   });
 

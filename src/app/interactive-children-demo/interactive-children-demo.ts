@@ -21,7 +21,7 @@ interface Row {
  * controls' state. Two more lists hold rows inside a contenteditable region and rows that are
  * buttons themselves: a control around the row, or the row itself, doesn't block a drag. The
  * last list holds rows that are their own editing host: their text takes presses and Space, and
- * their non-editable grip drags them.
+ * their non-editable grip drags them. The field below the lists keeps its keys during a drag.
  */
 @Component({
   selector: 'app-interactive-children-demo',
@@ -173,6 +173,11 @@ interface Row {
           }
         </div>
       </div>
+
+      <label class="field icd-card">
+        <span class="field-lbl">Comment</span>
+        <input class="input" type="text" data-testid="comment" />
+      </label>
     </main>
 
     <vdnd-drag-preview />

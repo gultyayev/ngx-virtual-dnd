@@ -169,8 +169,8 @@ Use direct `element.scrollTop += delta` (not `scrollBy()`) with synchronous call
 **Constraints:**
 
 - Hidden elements (`display: none`) can't receive keyboard events or focus
-- Solution: Document-level keyboard listeners during drag
-- Gotcha: Call `stopPropagation()` when starting to prevent immediate drop
+- Solution: Document-level keyboard listeners during drag, in the capture phase (a pointer drag's Escape too): the page's own listeners, such as a dialog's for Escape, must not act on the drag's keys
+- Keys typed into a field elsewhere on the page are the field's (`isTypedElsewhere`), all but Escape
 - Focus: Restore with `afterNextRender()` using `EnvironmentInjector`
 - Scroll into view: every arrow key scrolls the target slot into the visible part of the list, synchronously (a drop can follow before the next render). `vdnd-virtual-scroll` registers its own revealer with `KeyboardDragService`; every other list goes through `DragIndexCalculatorService.revealSlot`, now and once more after the next render: strategy offsets for virtual lists, the rendered rows (or a `vdnd-placeholder`) for plain `@for` lists, scrolling each container around them nearest first, clear of the insets of the scroll containers around it that can't scroll the slot out from under them (`revealRange`). A virtual list scrolls itself first, then the containers around it reveal what its scroll range can't (`revealRangeAround`: its first slot under a page's sticky header).
 - Live updates: after each render, `KeyboardDragService` compares the item keys of the list the slot is in and moves the slot with the items around it (`followInsertionIndex`), then reveals it again. It never goes by the dragged item's own move: an app that reorders its list in `(placeholderMove)` would move the slot on with every move

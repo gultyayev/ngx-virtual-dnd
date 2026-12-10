@@ -222,8 +222,9 @@ export class PointerDragHandler {
         document.addEventListener('mousemove', this.#onPointerMove, { signal });
         document.addEventListener('mouseup', this.#onPointerUp, { signal });
       }
-      // Listen for Escape key on document to cancel drag
-      document.addEventListener('keydown', this.#onEscapeKeyDown, { signal });
+      // Escape cancels the drag. In the capture phase, so that a listener of the page doesn't
+      // close a dialog around the list with it.
+      document.addEventListener('keydown', this.#onEscapeKeyDown, { capture: true, signal });
       // Switching windows or tabs mid-drag means the release never reaches this page: cancel
       // instead of leaving the drag active until the next press.
       window.addEventListener('blur', this.#onFocusLost, { signal });
@@ -406,6 +407,8 @@ export class PointerDragHandler {
    */
   readonly #onEscapeKeyDown = (event: KeyboardEvent): void => {
     if (event.key === 'Escape' && this.#deps.callbacks.isDragging()) {
+      event.preventDefault();
+      event.stopPropagation();
       try {
         this.#deps.callbacks.onDragEnd(true);
       } finally {
