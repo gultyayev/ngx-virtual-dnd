@@ -133,6 +133,8 @@ Scroll insets in nested scrollers, list components and plain `@for` lists are te
 `/tall-card` drags cards 200px tall into lists of 50px rows, one of each kind (`?rows=3` for lists
 too short to scroll).
 
+`/clone-fidelity` checks the preview of a canvas. The parts a test compares carry `data-part`.
+
 ### 9) Scrub animations instead of waiting for them
 
 Shift animations are WAAPI animations: start them with a long duration

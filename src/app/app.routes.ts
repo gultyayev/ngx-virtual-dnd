@@ -53,6 +53,11 @@ export const routes: Routes = [
       import('./shadow-dom-demo/shadow-dom-demo').then((m) => m.ShadowDomDemoComponent),
   },
   {
+    path: 'clone-fidelity',
+    loadComponent: () =>
+      import('./clone-fidelity/clone-fidelity-demo').then((m) => m.CloneFidelityDemoComponent),
+  },
+  {
     path: 'top-layer',
     loadComponent: () =>
       import('./top-layer-demo/top-layer-demo').then((m) => m.TopLayerDemoComponent),

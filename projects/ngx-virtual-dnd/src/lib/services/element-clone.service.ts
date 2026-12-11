@@ -203,43 +203,18 @@ export class ElementCloneService {
       }
     });
 
-    // Handle video elements - replace with poster or placeholder
-    const videos = clone.querySelectorAll('video');
-    videos.forEach((video) => {
-      const poster = video.poster;
-      if (poster) {
-        const img = document.createElement('img');
-        img.src = poster;
-        img.style.width = '100%';
-        img.style.height = '100%';
-        img.style.objectFit = 'cover';
-        video.replaceWith(img);
-      } else {
-        // Create a placeholder
-        const placeholder = document.createElement('div');
-        placeholder.style.cssText = `
-          width: 100%;
-          height: 100%;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-        `;
-        video.replaceWith(placeholder);
+    // Keep live media out of the preview. Use a custom template for media-specific layouts.
+    for (const media of Array.from(clone.querySelectorAll<HTMLElement>('video, iframe'))) {
+      const poster = media instanceof HTMLVideoElement ? media.poster : '';
+      const replacement = document.createElement(poster ? 'img' : 'div');
+      if (replacement instanceof HTMLImageElement) {
+        replacement.src = poster;
       }
-    });
-
-    // Handle iframes - replace with placeholder
-    const iframes = clone.querySelectorAll('iframe');
-    iframes.forEach((iframe) => {
-      const placeholder = document.createElement('div');
-      const iframeStyles = window.getComputedStyle(iframe);
-      placeholder.style.width = iframeStyles.width;
-      placeholder.style.height = iframeStyles.height;
-      placeholder.style.display = 'flex';
-      placeholder.style.alignItems = 'center';
-      placeholder.style.justifyContent = 'center';
-      iframe.replaceWith(placeholder);
-    });
+      // The clone already carries the dimensions copied in the style pass.
+      replacement.style.width = media.style.width;
+      replacement.style.height = media.style.height;
+      media.replaceWith(replacement);
+    }
   }
 
   /**
