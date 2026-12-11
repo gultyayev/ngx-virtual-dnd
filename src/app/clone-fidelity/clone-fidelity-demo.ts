@@ -14,7 +14,8 @@ import {
 
 /**
  * E2E fixture: rows the drag preview must show as they are, each sized by the page's styles. Each
- * part a test compares is marked with `data-part`: a row with a canvas and a row
+ * part a test compares is marked with `data-part`: a row its component's styles lay out as a grid
+ * (the clone keeps their scoping attributes), a row with a canvas and a row
  * with a select.
  */
 @Component({
@@ -24,6 +25,11 @@ import {
   template: `
     <main class="cf" vdndGroup="fidelity">
       <div vdndDroppable="rows">
+        <div class="cf-row cf-grid" vdndDraggable="grid">
+          <span data-part="grid-number">1</span>
+          <span data-part="grid-title">Laid out as a grid</span>
+          <span data-part="grid-status">Done</span>
+        </div>
         <div class="cf-row" vdndDraggable="canvas">
           <canvas #canvas class="cf-media" width="96" height="54" data-part="canvas"></canvas>
           <span data-part="canvas-label">Canvas</span>
@@ -59,6 +65,11 @@ import {
       border-radius: var(--radius-lg);
       background: var(--surface);
       color: var(--ink);
+    }
+
+    .cf-grid {
+      display: grid;
+      grid-template-columns: 40px 1fr 80px;
     }
 
     .cf-media {

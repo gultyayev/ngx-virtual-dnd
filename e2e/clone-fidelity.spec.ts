@@ -42,7 +42,7 @@ test.describe('The drag preview of a row', () => {
     await expect(page.locator('[data-draggable-id="canvas"]')).toBeVisible();
   });
 
-  for (const id of ['canvas','select']) {
+  for (const id of ['grid', 'canvas', 'select']) {
     test(`lays out the ${id} row as the row`, async ({ page }) => {
       const row = page.locator(`[data-draggable-id="${id}"]`);
       const inRow = await partsOf(row);
