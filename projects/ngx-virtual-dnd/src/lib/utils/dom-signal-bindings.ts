@@ -54,7 +54,9 @@ export function bindScrollTopSignal(options: {
  * tab) or put back in the page gets its offset restored or reset without a `scroll` event, and
  * reads 0 while it has no layout box, so the scroll listener can miss or mis-read it. The
  * observer reports such an element at size 0 and again once it has a box, right after layout,
- * so the read forces no extra layout.
+ * so the read forces no extra layout. The report without a box changes nothing: its height and
+ * offset of 0 would render the list empty, and showing it again would create the rows in view
+ * anew, their state lost.
  *
  * The observer reports after the frame's layout and before its paint, so whatever `onCommit`
  * renders for a changed height or scroll position shows in that frame. Left to the change
@@ -80,6 +82,10 @@ export function bindResizeObserverHeightSignal(options: {
 
   ngZone.runOutsideAngular(() => {
     observer = new ResizeObserver(() => {
+      // Hidden from layout: keep what it showed, for when it shows again
+      if (element.getClientRects().length === 0) {
+        return;
+      }
       let changed = false;
       // The height the element shows (its padding box), as the first read below: rows scroll
       // through a scroll container's padding too, which the entry's content rect leaves out.

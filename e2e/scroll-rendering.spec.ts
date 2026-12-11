@@ -104,6 +104,47 @@ test.describe('Showing and resizing', () => {
     });
   }
 
+  // Hidden, a list keeps the rows it shows: rendered anew when it shows again, they would lose
+  // their state (the text typed into one, the focus, a row the user expanded)
+  for (const list of [SORTABLE_LIST, VIEWPORT, SCROLLABLE, DYNAMIC_LIST]) {
+    test(`${list.name} keeps its rows while hidden`, async ({ page }) => {
+      await page.goto(list.path, { waitUntil: 'domcontentloaded' });
+      const droppable = page.locator(`[data-droppable-id="${list.droppableId}"]`);
+      await expect(droppable.locator('[data-draggable-id]').first()).toBeVisible();
+
+      const lost = await droppable.evaluate(async (droppable) => {
+        const frames = async (count: number): Promise<void> => {
+          for (let i = 0; i < count; i++) {
+            await new Promise((resolve) => requestAnimationFrame(resolve));
+          }
+        };
+        const scrolls = (element: Element): boolean =>
+          ['auto', 'scroll'].includes(getComputedStyle(element).overflowY) &&
+          element.scrollHeight > element.clientHeight;
+        let scroller: Element | null = droppable;
+        while (scroller && !scrolls(scroller)) scroller = scroller.parentElement;
+        scroller ??= Array.from(droppable.querySelectorAll('*')).find(scrolls) ?? null;
+        const holder = scroller?.parentElement;
+        if (!scroller || !holder) throw new Error('No scroll container around the list');
+
+        scroller.scrollTop = 700;
+        await frames(2);
+        const rows = Array.from(scroller.querySelectorAll('[data-draggable-id]')).map(
+          (row) => [row, row.getAttribute('data-draggable-id')] as const,
+        );
+        holder.style.display = 'none';
+        await frames(2);
+        holder.style.display = '';
+        await frames(2);
+        return rows
+          .filter(([row, id]) => !row.isConnected || row.getAttribute('data-draggable-id') !== id)
+          .map(([, id]) => id);
+      });
+
+      expect(lost, 'rows rendered anew, or for another item').toEqual([]);
+    });
+  }
+
   // Lists sized by CSS: 300px to 700px tall
   for (const list of [VIEWPORT, SCROLLABLE]) {
     test(`${list.name} paints rows where it grows, in the frame it grows`, async ({ page }) => {

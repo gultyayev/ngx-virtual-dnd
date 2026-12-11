@@ -246,6 +246,10 @@ beforeEach(() => {
   globalThis.ResizeObserver = MockResizeObserver as unknown as typeof ResizeObserver;
   viewportHeight = 300;
   jest.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockImplementation(() => viewportHeight);
+  // jsdom lays nothing out: here every element has a box, as on a page that shows the lists
+  jest
+    .spyOn(Element.prototype, 'getClientRects')
+    .mockImplementation(() => ({ length: 1 }) as unknown as DOMRectList);
 });
 
 afterEach(() => {

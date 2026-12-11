@@ -20,6 +20,7 @@ describe('DOM signal bindings', () => {
   let element: HTMLElement;
   let offset: number;
   let shownHeight: number;
+  let hasBox: boolean;
 
   beforeAll(() => {
     originalResizeObserver = globalThis.ResizeObserver;
@@ -34,11 +35,14 @@ describe('DOM signal bindings', () => {
     lastResizeCallback = null;
     offset = 0;
     shownHeight = 0;
+    hasBox = true;
     element = document.createElement('div');
     // jsdom has no layout: scrollTop reads whatever the test last scrolled to, and clientHeight
     // the height the last resize gave the element
     Object.defineProperty(element, 'scrollTop', { get: () => offset, configurable: true });
     Object.defineProperty(element, 'clientHeight', { get: () => shownHeight, configurable: true });
+    // No box while hidden from layout (display: none on it or around it)
+    element.getClientRects = () => ({ length: hasBox ? 1 : 0 }) as DOMRectList;
   });
 
   afterEach(() => {
@@ -81,6 +85,25 @@ describe('DOM signal bindings', () => {
       resize(300);
 
       expect(scrollTop()).toBe(0);
+    });
+
+    it('should keep the height and offset of an element hidden from layout', () => {
+      // A list in an inactive tab reads 0 for both: rendering that would destroy the rows in
+      // view, and showing it again would create them anew, their state lost
+      const height = signal(0);
+      const scrollTop = signal(1200);
+      const onCommit = jest.fn();
+      shownHeight = 300;
+      offset = 1200;
+      bindResizeObserverHeightSignal({ element, ngZone, height, scrollTop, onCommit });
+
+      hasBox = false;
+      offset = 0;
+      resize(0);
+
+      expect(height()).toBe(300);
+      expect(scrollTop()).toBe(1200);
+      expect(onCommit).not.toHaveBeenCalled();
     });
 
     it('should pick up an offset restored without a scroll event', () => {
