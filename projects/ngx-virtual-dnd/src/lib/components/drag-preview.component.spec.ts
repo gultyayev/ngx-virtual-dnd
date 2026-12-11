@@ -1,4 +1,4 @@
-import { ApplicationRef, Component, inject, TemplateRef, viewChild } from '@angular/core';
+import { ApplicationRef, Component, inject, signal, TemplateRef, viewChild } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { DragPreviewComponent, DragPreviewContext } from './drag-preview.component';
 import { DragStateService } from '../services/drag-state.service';
@@ -15,11 +15,13 @@ interface TestItemData {
 
 // Test host for default/cloned element tests
 @Component({
-  template: ` <vdnd-drag-preview [cursorOffset]="cursorOffset" /> `,
+  template: ` <vdnd-drag-preview [cursorOffset]="cursorOffset()" /> `,
   imports: [DragPreviewComponent],
 })
 class DefaultTestHostComponent {
-  cursorOffset = { x: 8, y: 8 };
+  // A signal, as a plain property set from the test doesn't render an OnPush host (the default
+  // from Angular 22)
+  readonly cursorOffset = signal({ x: 8, y: 8 });
 }
 
 // Separate test host for custom template tests
@@ -331,8 +333,7 @@ describe('DragPreviewComponent', () => {
       fixture.detectChanges();
       fixture.detectChanges();
 
-      fixture.componentInstance.cursorOffset = { x: 20, y: 30 };
-      fixture.changeDetectorRef.markForCheck();
+      fixture.componentInstance.cursorOffset.set({ x: 20, y: 30 });
       fixture.detectChanges();
 
       const preview = queryPreview('.vdnd-drag-preview');
