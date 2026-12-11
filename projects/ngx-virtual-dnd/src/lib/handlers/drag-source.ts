@@ -73,6 +73,10 @@ export function createDraggedItem(
   context: DragSourceContext,
   source: DragSource,
 ): DraggedItem {
+  // In dev mode, the setup mistakes a drag shows and nothing else reports
+  deps.overlayContainer.warnIfNoPreview();
+  deps.dragIndexCalculator.warnIfNotItemHeight(source.droppableId, context.element);
+
   let clonedElement: HTMLElement | undefined;
   if (!deps.overlayContainer.hasTemplatePreview()) {
     // A row picked up again while a drop animation hides it (until the last drop's preview

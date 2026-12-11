@@ -1,6 +1,7 @@
-import { inject, Injectable } from '@angular/core';
+import { inject, Injectable, isDevMode } from '@angular/core';
 import { type CursorPosition, END_OF_LIST, type GrabOffset } from '../models/drag-drop.models';
 import { PositionCalculatorService } from './position-calculator.service';
+import { FixedHeightStrategy } from '../strategies/fixed-height.strategy';
 import type { VirtualScrollStrategy } from '../models/virtual-scroll-strategy';
 import { closestAcrossShadow, parentAcrossShadow } from '../utils/composed-dom';
 import { listItems, listPlaceholder, listVirtualScroll } from '../utils/list-draggables';
@@ -124,6 +125,37 @@ export class DragIndexCalculatorService {
         this.#virtualLists.delete(droppableId);
       }
     };
+  }
+
+  /** Whether warnIfNotItemHeight has warned */
+  #warnedItemHeight = false;
+
+  /**
+   * In dev mode, warn once when a row picked up from a virtual list with a fixed `itemHeight` is
+   * not that tall: the rows on screen drift from the slots the list computes, so drops land off.
+   * Call before the row is hidden. It reads the row's layout height, which a transform doesn't
+   * scale.
+   */
+  warnIfNotItemHeight(droppableId: string | null, row: HTMLElement): void {
+    if (this.#warnedItemHeight || !isDevMode()) {
+      return;
+    }
+    const strategy = this.#virtualListOf(droppableId)?.strategy;
+    if (!(strategy instanceof FixedHeightStrategy)) {
+      return;
+    }
+    const itemHeight = strategy.getItemHeight(0);
+    const height = row.offsetHeight;
+    if (height === 0 || Math.abs(height - itemHeight) <= 1) {
+      return;
+    }
+    this.#warnedItemHeight = true;
+    console.warn(
+      `[ngx-virtual-dnd] A row of list "${droppableId}" is ${height}px tall, but the list has ` +
+        `itemHeight ${itemHeight}: drops land off as the rows drift from where the list puts ` +
+        'them. Make every row exactly itemHeight tall (borders and padding included), or set ' +
+        'dynamicItemHeight.',
+    );
   }
 
   /**

@@ -1,4 +1,13 @@
-import { computed, Injectable, OnDestroy, signal } from '@angular/core';
+import {
+  afterNextRender,
+  computed,
+  inject,
+  Injectable,
+  Injector,
+  isDevMode,
+  OnDestroy,
+  signal,
+} from '@angular/core';
 
 /**
  * Service that manages a shared overlay container appended to `document.body`.
@@ -34,6 +43,44 @@ export class OverlayContainerService implements OnDestroy {
    */
   setTemplatePreviewActive(active: boolean): void {
     this.#templatePreviewCount.update((count) => Math.max(0, count + (active ? 1 : -1)));
+  }
+
+  readonly #injector = inject(Injector);
+
+  /** Number of mounted drag previews, of any kind (see warnIfNoPreview) */
+  #previewCount = 0;
+
+  /** Whether warnIfNoPreview has warned */
+  #warnedNoPreview = false;
+
+  /** Count a mounted drag preview in (`mounted = true`) or out. Balanced per preview. */
+  setPreviewMounted(mounted: boolean): void {
+    this.#previewCount = Math.max(0, this.#previewCount + (mounted ? 1 : -1));
+  }
+
+  /**
+   * In dev mode, warn once when a drag starts and no drag preview is mounted after the render that
+   * follows: the drag hides its item, and nothing follows the pointer. A preview rendered only
+   * during drags (`@if (dragState.isDragging())`) mounts in that render.
+   */
+  warnIfNoPreview(): void {
+    if (this.#previewCount > 0 || this.#warnedNoPreview || !isDevMode()) {
+      return;
+    }
+    afterNextRender(
+      () => {
+        if (this.#previewCount > 0 || this.#warnedNoPreview) {
+          return;
+        }
+        this.#warnedNoPreview = true;
+        console.warn(
+          '[ngx-virtual-dnd] A drag started without a drag preview: the dragged item is hidden, ' +
+            'and nothing follows the pointer. Render <vdnd-drag-preview /> once, for example in ' +
+            'the root component.',
+        );
+      },
+      { injector: this.#injector },
+    );
   }
 
   /**

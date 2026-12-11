@@ -89,6 +89,7 @@ describe('KeyboardDragHandler', () => {
       getScrollGeometry: jest.fn().mockReturnValue({ rect: { top: 200 }, scrollTop: 0 }),
       // The item is the list's first row
       getStrategyForDroppable: jest.fn().mockReturnValue({ findIndexAtOffset: () => 0 }),
+      warnIfNotItemHeight: jest.fn(),
     };
 
     mockElementClone = {
@@ -123,7 +124,10 @@ describe('KeyboardDragHandler', () => {
       positionCalculator: mockPositionCalculator,
       dragIndexCalculator: mockDragIndexCalculator,
       elementClone: mockElementClone,
-      overlayContainer: { hasTemplatePreview: jest.fn().mockReturnValue(false) },
+      overlayContainer: {
+        hasTemplatePreview: jest.fn().mockReturnValue(false),
+        warnIfNoPreview: jest.fn(),
+      },
       ngZone: mockNgZone,
       envInjector: mockEnvInjector,
       callbacks: mockCallbacks,
@@ -199,7 +203,10 @@ describe('KeyboardDragHandler', () => {
         positionCalculator: mockPositionCalculator,
         dragIndexCalculator: mockDragIndexCalculator,
         elementClone: { cloneElement: cloneSpy },
-        overlayContainer: { hasTemplatePreview: jest.fn().mockReturnValue(true) },
+        overlayContainer: {
+          hasTemplatePreview: jest.fn().mockReturnValue(true),
+          warnIfNoPreview: jest.fn(),
+        },
         ngZone: mockNgZone,
         envInjector: mockEnvInjector,
         callbacks: mockCallbacks,
@@ -952,7 +959,10 @@ describe('KeyboardDragHandler', () => {
         positionCalculator: realPositionCalc,
         dragIndexCalculator: realIndexCalc,
         elementClone: mockElementClone,
-        overlayContainer: { hasTemplatePreview: jest.fn().mockReturnValue(false) },
+        overlayContainer: {
+          hasTemplatePreview: jest.fn().mockReturnValue(false),
+          warnIfNoPreview: jest.fn(),
+        },
         ngZone: mockNgZone,
         envInjector: TestBed.inject(EnvironmentInjector),
         callbacks: mockCallbacks,

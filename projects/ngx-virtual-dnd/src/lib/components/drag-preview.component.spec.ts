@@ -1,4 +1,4 @@
-import { ApplicationRef, Component, TemplateRef, viewChild } from '@angular/core';
+import { ApplicationRef, Component, inject, TemplateRef, viewChild } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { DragPreviewComponent, DragPreviewContext } from './drag-preview.component';
 import { DragStateService } from '../services/drag-state.service';
@@ -41,6 +41,19 @@ class CustomTemplateTestHostComponent {
   readonly customTemplate =
     viewChild.required<TemplateRef<DragPreviewContext<TestItemData>>>('customTemplate');
   cursorOffset = { x: 8, y: 8 };
+}
+
+// Test host that renders its preview only while a drag is on
+@Component({
+  template: `
+    @if (dragState.isDragging()) {
+      <vdnd-drag-preview />
+    }
+  `,
+  imports: [DragPreviewComponent],
+})
+class DragOnlyPreviewHostComponent {
+  protected readonly dragState = inject(DragStateService);
 }
 
 // Test host with the drop animation turned on
@@ -127,6 +140,43 @@ describe('DragPreviewComponent', () => {
 
         const host = overlayContainer!.querySelector('vdnd-drag-preview');
         expect(host).not.toBeNull();
+      });
+    });
+
+    describe('setup check', () => {
+      it('keeps the missing-preview warning off while it is mounted', () => {
+        const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+        try {
+          overlayContainerService.warnIfNoPreview();
+          expect(warn).not.toHaveBeenCalled();
+
+          fixture.destroy();
+          overlayContainerService.warnIfNoPreview();
+          TestBed.inject(ApplicationRef).tick();
+          expect(warn).toHaveBeenCalledTimes(1);
+        } finally {
+          warn.mockRestore();
+        }
+      });
+
+      it('lets a preview rendered only during drags mount before it checks', () => {
+        const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+        try {
+          fixture.destroy();
+          const dragOnly = TestBed.createComponent(DragOnlyPreviewHostComponent);
+          dragOnly.detectChanges();
+
+          // As a drag start does
+          dragStateService.startDrag(createMockDraggedItem(), { x: 100, y: 100 });
+          overlayContainerService.warnIfNoPreview();
+          dragOnly.detectChanges();
+          TestBed.inject(ApplicationRef).tick();
+
+          expect(queryPreview('.vdnd-drag-preview')).not.toBeNull();
+          expect(warn).not.toHaveBeenCalled();
+        } finally {
+          warn.mockRestore();
+        }
       });
     });
 

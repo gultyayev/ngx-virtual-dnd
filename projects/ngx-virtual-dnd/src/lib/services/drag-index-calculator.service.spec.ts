@@ -5,6 +5,7 @@ import type { VirtualScrollStrategy } from '../models/virtual-scroll-strategy';
 import { DragIndexCalculatorService } from './drag-index-calculator.service';
 import { PositionCalculatorService } from './position-calculator.service';
 import { FixedHeightStrategy } from '../strategies/fixed-height.strategy';
+import { DynamicHeightStrategy } from '../strategies/dynamic-height.strategy';
 
 class MockStrategy implements VirtualScrollStrategy {
   readonly #version = signal(0);
@@ -1855,4 +1856,76 @@ describe('DragIndexCalculatorService', () => {
       expect(indexAt210(droppable)).toBe(2);
     });
   });
+
+  describe('warnIfNotItemHeight', () => {
+    let warn: jest.SpyInstance;
+
+    /** A row whose border box is `height` px tall */
+    const rowOfHeight = (height: number): HTMLElement => {
+      const row = document.createElement('div');
+      Object.defineProperty(row, 'offsetHeight', { value: height });
+      return row;
+    };
+
+    beforeEach(() => {
+      warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+    });
+
+    afterEach(() => {
+      warn.mockRestore();
+    });
+
+    it('warns once, in dev mode, when a row of a fixed-height list is not itemHeight tall', () => {
+      service.registerStrategy('list', new FixedHeightStrategy(50));
+
+      service.warnIfNotItemHeight('list', rowOfHeight(58));
+      service.warnIfNotItemHeight('list', rowOfHeight(58));
+
+      expect(warn).toHaveBeenCalledTimes(1);
+      expect(warn.mock.calls[0][0]).toContain('58px');
+      expect(warn.mock.calls[0][0]).toContain('itemHeight 50');
+    });
+
+    it('does not warn for a row within a pixel of itemHeight', () => {
+      service.registerStrategy('list', new FixedHeightStrategy(50));
+
+      service.warnIfNotItemHeight('list', rowOfHeight(51));
+
+      expect(warn).not.toHaveBeenCalled();
+    });
+
+    it('does not warn for a list with dynamic heights', () => {
+      service.registerStrategy('list', new DynamicHeightStrategy(50));
+
+      service.warnIfNotItemHeight('list', rowOfHeight(80));
+
+      expect(warn).not.toHaveBeenCalled();
+    });
+
+    it('does not warn for a list of plain rows', () => {
+      service.warnIfNotItemHeight('list', rowOfHeight(80));
+
+      expect(warn).not.toHaveBeenCalled();
+    });
+
+    it('never warns in production', () => {
+      service.registerStrategy('list', new FixedHeightStrategy(50));
+
+      inProduction(() => service.warnIfNotItemHeight('list', rowOfHeight(58)));
+
+      expect(warn).not.toHaveBeenCalled();
+    });
+  });
 });
+
+/** Run `fn` as a production build does: isDevMode() is false while it runs */
+function inProduction(fn: () => void): void {
+  const global = globalThis as { ngDevMode?: unknown };
+  const devMode = global.ngDevMode;
+  global.ngDevMode = false;
+  try {
+    fn();
+  } finally {
+    global.ngDevMode = devMode;
+  }
+}

@@ -17,6 +17,8 @@ describe('drag source', () => {
   let isVirtual: boolean;
   let hasTemplatePreview: boolean;
   let clone: HTMLElement;
+  let warnIfNoPreview: jest.Mock;
+  let warnIfNotItemHeight: jest.Mock;
   let deps: DragSourceDeps;
 
   beforeEach(() => {
@@ -33,6 +35,8 @@ describe('drag source', () => {
     isVirtual = false;
     hasTemplatePreview = false;
     clone = document.createElement('div');
+    warnIfNoPreview = jest.fn();
+    warnIfNotItemHeight = jest.fn();
 
     deps = {
       positionCalculator: {
@@ -44,9 +48,10 @@ describe('drag source', () => {
         // The list's rows start at 100 and it is scrolled by 400
         getScrollGeometry: () => ({ rect: rectAt(100, 120), scrollTop: 400, isVirtual }),
         getStrategyForDroppable: () => strategy,
+        warnIfNotItemHeight,
       },
       elementClone: { cloneElement: () => clone },
-      overlayContainer: { hasTemplatePreview: () => hasTemplatePreview },
+      overlayContainer: { hasTemplatePreview: () => hasTemplatePreview, warnIfNoPreview },
     } as unknown as DragSourceDeps;
   });
 
@@ -92,6 +97,13 @@ describe('drag source', () => {
 
   describe('createDraggedItem', () => {
     const context = () => ({ element: rows[0], draggableId: 'a', data: { name: 'A' } });
+
+    it('checks the setup as the item is picked up: a preview, and a row as tall as itemHeight', () => {
+      createDraggedItem(deps, context(), measureDragSource(deps, rows[0], 'group'));
+
+      expect(warnIfNoPreview).toHaveBeenCalledTimes(1);
+      expect(warnIfNotItemHeight).toHaveBeenCalledWith('list', rows[0]);
+    });
 
     it('records the item with its size, list, data and preview clone', () => {
       const item = createDraggedItem(deps, context(), measureDragSource(deps, rows[0], 'group'));

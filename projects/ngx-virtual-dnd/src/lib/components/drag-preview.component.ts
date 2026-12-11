@@ -227,6 +227,7 @@ export class DragPreviewComponent<T = unknown> implements OnDestroy {
 
   constructor() {
     this.#scheduler.addFrameWriter(this.#writeFramePosition);
+    this.#overlayContainer.setPreviewMounted(true);
 
     // Teleport host element into the body-level overlay container after first render.
     // This escapes any ancestor CSS transforms that would break position: fixed.
@@ -313,6 +314,7 @@ export class DragPreviewComponent<T = unknown> implements OnDestroy {
 
   ngOnDestroy(): void {
     this.#scheduler.removeFrameWriter(this.#writeFramePosition);
+    this.#overlayContainer.setPreviewMounted(false);
     this.#dropAnimator?.cancel();
     if (this.#templateRegistered) {
       this.#overlayContainer.setTemplatePreviewActive(false);
