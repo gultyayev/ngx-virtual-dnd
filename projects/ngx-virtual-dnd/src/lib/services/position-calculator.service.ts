@@ -6,6 +6,7 @@ import {
   parentAcrossShadow,
   shadowRootsAround,
 } from '../utils/composed-dom';
+import { isStyleVisible } from '../utils/style-visibility';
 import { visibleRect } from '../utils/scroll-insets';
 
 /**
@@ -447,7 +448,7 @@ export class PositionCalculatorService {
         continue;
       }
       const candidate = candidates[i];
-      if (this.#isDroppableDisabled(candidate) || !this.#isStyleVisible(candidate)) {
+      if (this.#isDroppableDisabled(candidate) || !isStyleVisible(candidate)) {
         continue;
       }
       return candidate;
@@ -649,28 +650,14 @@ export class PositionCalculatorService {
    * mounted droppable that is `display: none` (itself or an ancestor), collapsed to zero
    * size, or `visibility: hidden` is not: the user can't see it, and the dropped item's row
    * could not take focus there. (Pointer hit-testing skips the same droppables: one that is
-   * `display: none` or zero-size has no rect to hit, and it checks {@link #isStyleVisible}.)
+   * `display: none` or zero-size has no rect to hit, and it checks {@link isStyleVisible}.)
    */
   #isDroppableVisible(el: HTMLElement, rect: DOMRect): boolean {
     // display: none (all-zero rect) or a collapsed container
     if (rect.right <= rect.left || rect.bottom <= rect.top) {
       return false;
     }
-    return this.#isStyleVisible(el);
-  }
-
-  /**
-   * Whether the droppable's style lets it show: not `visibility: hidden` or `collapse` (itself
-   * or an ancestor) and, where `checkVisibility()` exists, not `display: none` or skipped by
-   * `content-visibility` either. Reads style, never layout.
-   */
-  #isStyleVisible(el: HTMLElement): boolean {
-    if (typeof el.checkVisibility === 'function') {
-      return el.checkVisibility({ visibilityProperty: true });
-    }
-    // Fallback where checkVisibility() is unavailable (older browsers, jsdom)
-    const visibility = getComputedStyle(el).visibility;
-    return visibility !== 'hidden' && visibility !== 'collapse';
+    return isStyleVisible(el);
   }
 
   /**
@@ -686,7 +673,7 @@ export class PositionCalculatorService {
 
   /**
    * Whether the droppable with the given ID can take a drop now: it is rendered, enabled and its
-   * style lets it show (see {@link #isStyleVisible}: not `visibility: hidden`, nor
+   * style lets it show (see {@link isStyleVisible}: not `visibility: hidden`, nor
    * `display: none` where `checkVisibility()` exists), as pointer hit-testing and keyboard
    * navigation require. Revalidates a keyboard drag's target at drop time: it may have been
    * disabled or hidden after the drag navigated into it. Reads style, never layout.
@@ -694,6 +681,6 @@ export class PositionCalculatorService {
    */
   canDropIntoById(id: string): boolean {
     const element = this.getDroppableById(id);
-    return element !== null && !this.#isDroppableDisabled(element) && this.#isStyleVisible(element);
+    return element !== null && !this.#isDroppableDisabled(element) && isStyleVisible(element);
   }
 }

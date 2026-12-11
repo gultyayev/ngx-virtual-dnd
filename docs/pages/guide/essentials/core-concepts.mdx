@@ -38,8 +38,8 @@ Breaking any of these rules causes no build error. The list just does not drag, 
 1. **Every draggable and droppable needs a group**, even when there is only one list. Wrap them in `vdndGroup`, or set `vdndDraggableGroup` / `vdndDroppableGroup` (`group` on `<vdnd-sortable-list>`). Without a group, dragging is disabled and the only hint is a warning in the console in dev mode.
 2. **Declare the item `<ng-template>` inside the `vdndGroup` element.** Templates resolve injection where they are declared, not where they are rendered.
 3. **The draggable ID must equal the list's item ID**: what `itemIdFn(item)` returns, or the `trackBy` key for `*vdndVirtualFor`. IDs are strings, so convert numeric IDs the same way in both places.
-4. **Draggable IDs must be unique across all lists**, and droppable IDs must be unique on the page.
-5. **Render `<vdnd-drag-preview />` once.** Without it, dragging works but nothing follows the pointer.
+4. **Draggable IDs must be unique across all lists**, and droppable IDs must be unique on the page. This includes hidden lists on stacked pages. Duplicate droppable IDs are unsupported. Development builds warn about collisions and the library skips ambiguous drops.
+5. **Render `<vdnd-drag-preview />` once.** Without it, dragging works but nothing follows the pointer. In dev mode, the console warns at the first drag.
 6. **Give every virtual list a height**, with `containerHeight` or with CSS. A list without a height collapses to 0 px. To size `<vdnd-sortable-list>` with CSS, set the height on its inner `vdnd-virtual-scroll` from a global stylesheet.
 7. **Put `vdndDraggable` on the root element of the item template.** A wrapper around it would stay in the list during the drag and leave a gap.
 8. **Bind `(drop)` on every list that can receive items.** It fires on the destination only.

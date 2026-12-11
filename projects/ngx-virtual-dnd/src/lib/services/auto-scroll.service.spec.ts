@@ -237,6 +237,40 @@ describe('AutoScrollService', () => {
       },
     );
 
+    // As the hit-test skips it: a page kept after another of its kind, hidden by its style
+    it.each(['visibility', 'contentVisibility'] as const)(
+      'should scroll the container that shows of two at its depth, not one hidden by %s',
+      (property) => {
+        const shows = mockElement;
+        const hidden = document.createElement('div');
+        for (const [name, value] of Object.entries({
+          scrollHeight: 1000,
+          clientHeight: 400,
+          scrollWidth: 200,
+          clientWidth: 200,
+        })) {
+          Object.defineProperty(hidden, name, { value, configurable: true });
+        }
+        hidden.getBoundingClientRect = shows.getBoundingClientRect;
+        hidden.style[property] = 'hidden';
+        // jsdom has no checkVisibility(), and computes no content-visibility: as browsers report
+        hidden.checkVisibility = () => false;
+        const page = document.createElement('div');
+        page.append(shows, hidden);
+        document.body.append(page);
+        setupDrag({ x: 150, y: 480 });
+        service.registerContainer('test-container', shows);
+        service.registerContainer('test-container', hidden);
+        startMonitoringWithScheduler();
+
+        flushRAF();
+
+        expect(shows.scrollTop).toBeGreaterThan(200);
+        expect(hidden.scrollTop).toBe(0);
+        page.remove();
+      },
+    );
+
     it('should keep both containers registered when they swap their IDs', () => {
       const other = document.createElement('div');
       setupDrag({ x: 150, y: 480 });

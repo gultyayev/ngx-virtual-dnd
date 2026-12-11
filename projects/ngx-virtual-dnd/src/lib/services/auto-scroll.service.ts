@@ -15,6 +15,7 @@ import {
   scrollAncestors,
   uncoveredRect,
 } from '../utils/scroll-insets';
+import { isStyleVisible } from '../utils/style-visibility';
 
 /**
  * Configuration for auto-scroll behavior.
@@ -375,6 +376,10 @@ export class AutoScrollService {
       const shown = clipToScrollContainers(rect, ancestors);
 
       if (!shown || !this.#positionCalculator.isInsideContainer(cursor, shown)) {
+        continue;
+      }
+      // Hidden by its style (a page kept below another of its kind), as the hit-test skips it
+      if (!isStyleVisible(element)) {
         continue;
       }
 

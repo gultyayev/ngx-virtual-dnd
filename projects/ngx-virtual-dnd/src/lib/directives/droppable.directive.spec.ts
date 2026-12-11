@@ -177,7 +177,6 @@ class DragOnlyDropZoneHostComponent {
       vdndDroppable="dup-list"
       vdndDroppableGroup="test-group"
       [vdndDroppableData]="'first'"
-      [disabled]="firstDisabled()"
       (drop)="onDrop($event)"
     ></div>
     <div
@@ -190,7 +189,6 @@ class DragOnlyDropZoneHostComponent {
   imports: [DroppableDirective],
 })
 class DuplicateIdDroppablesHostComponent {
-  firstDisabled = signal(false);
   dropEvents: DropEvent[] = [];
 
   onDrop(event: DropEvent): void {
@@ -684,31 +682,16 @@ describe('DroppableDirective', () => {
       host.destroy();
     });
 
-    it('delivers exactly one drop when two droppables share the target ID', () => {
+    it('warns about duplicate IDs and skips the ambiguous drop', () => {
+      const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
       const host = TestBed.createComponent(DuplicateIdDroppablesHostComponent);
       host.detectChanges();
-
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining('dup-list'));
       dragOntoFrom('dup-list', () => host.detectChanges());
       dragStateService.endDrag();
-      host.detectChanges();
-
-      expect(host.componentInstance.dropEvents.length).toBe(1);
-      // The first in document order, as the drop animation and focus restore resolve the ID
-      expect(host.componentInstance.dropEvents[0].destination.data).toBe('first');
+      expect(host.componentInstance.dropEvents).toEqual([]);
       host.destroy();
-    });
-
-    it('delivers to the enabled one when the first droppable sharing the ID is disabled', () => {
-      // Pointer hit-testing skips the disabled one and targets the enabled one
-      const host = TestBed.createComponent(DuplicateIdDroppablesHostComponent);
-      host.componentInstance.firstDisabled.set(true);
-      host.detectChanges();
-
-      dragOntoFrom('dup-list', () => host.detectChanges());
-      dragStateService.endDrag();
-
-      expect(host.componentInstance.dropEvents.map((e) => e.destination.data)).toEqual(['second']);
-      host.destroy();
+      warn.mockRestore();
     });
 
     it('follows the rendered disabled state when disabled changes without a render', () => {

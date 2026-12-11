@@ -1,4 +1,4 @@
-import { Injectable } from '@angular/core';
+import { afterNextRender, inject, Injectable, Injector, isDevMode } from '@angular/core';
 import { DragState } from '../models/drag-drop.models';
 import { compareAcrossShadow } from '../utils/composed-dom';
 
@@ -29,6 +29,7 @@ interface DroppableRegistration {
   providedIn: 'root',
 })
 export class DroppableRegistryService {
+  readonly #injector = inject(Injector);
   readonly #byGroup = new Map<string, DroppableRegistration[]>();
 
   readonly #byId = new Map<string, DroppableRegistration[]>();
@@ -50,6 +51,19 @@ export class DroppableRegistryService {
     this.#add(this.#byGroup, group, registration);
     if (id) {
       this.#add(this.#byId, id, registration);
+      // A render can briefly overlap registrations while swapping IDs. Check only collisions.
+      if (isDevMode() && this.#byId.get(id)?.length === 2) {
+        afterNextRender(
+          () => {
+            if (this.#lookup(id) === undefined) {
+              console.warn(
+                `[ngx-virtual-dnd] Duplicate droppable ID "${id}". Give each list a unique ID or omit it. Drops involving this ID are skipped.`,
+              );
+            }
+          },
+          { injector: this.#injector },
+        );
+      }
     }
     this.#notify(group);
 
@@ -89,43 +103,17 @@ export class DroppableRegistryService {
     return elements.sort(compareAcrossShadow);
   }
 
-  /**
-   * The droppable with this ID that is in the document, or null. If a re-render briefly
-   * leaves two with the same ID, returns the first in document order.
-   */
+  /** Return only a single connected droppable. */
   getById(id: string): HTMLElement | null {
-    return this.#firstById(id)?.element ?? null;
+    return this.#lookup(id)?.element ?? null;
   }
 
-  /**
-   * Hand an ended drag to the drop handler of its target (`activeDroppableId`), so a drop
-   * reaches exactly one droppable. IDs should be unique; if several connected droppables share
-   * it (briefly, while re-rendering), those in the source list's group come first, then
-   * document order, and the first that takes the drop gets it. Does nothing when the drag had
-   * no target or item, or the target is no longer registered.
-   */
+  /** Never guess which list to mutate if the app has reused an ID. */
   deliverDrop(endedState: DragState): void {
-    const targetId = endedState.activeDroppableId;
-    const registrations = targetId ? this.#byId.get(targetId) : undefined;
-    if (!registrations || !endedState.draggedItem) {
-      return;
-    }
-
-    const sourceId = endedState.sourceDroppableId;
-    const dragGroup = sourceId ? this.#firstById(sourceId)?.group : undefined;
-    const candidates = registrations
-      .filter((registration) => registration.onDrop && registration.element.isConnected)
-      .sort(
-        (a, b) =>
-          Number(b.group === dragGroup) - Number(a.group === dragGroup) ||
-          compareAcrossShadow(a.element, b.element),
-      );
-
-    for (const { onDrop } of candidates) {
-      if (onDrop?.(endedState)) {
-        return;
-      }
-    }
+    const { sourceDroppableId, activeDroppableId, draggedItem } = endedState;
+    if (!activeDroppableId || !draggedItem) return;
+    if (sourceDroppableId && this.#lookup(sourceDroppableId) === undefined) return;
+    this.#lookup(activeDroppableId)?.onDrop?.(endedState);
   }
 
   /**
@@ -137,21 +125,15 @@ export class DroppableRegistryService {
     return () => this.#listeners.delete(listener);
   }
 
-  /** The registration with this ID that is in the document and first in document order. */
-  #firstById(id: string): DroppableRegistration | null {
+  /** Null for an absent list, undefined for an ambiguous ID. */
+  #lookup(id: string): DroppableRegistration | null | undefined {
     const registrations = this.#byId.get(id);
-    if (!registrations) {
-      return null;
-    }
-
+    if (!registrations) return null;
     let match: DroppableRegistration | null = null;
     for (const registration of registrations) {
-      if (
-        registration.element.isConnected &&
-        (!match || compareAcrossShadow(registration.element, match.element) < 0)
-      ) {
-        match = registration;
-      }
+      if (!registration.element.isConnected) continue;
+      if (match) return undefined;
+      match = registration;
     }
     return match;
   }
