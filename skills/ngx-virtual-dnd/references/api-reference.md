@@ -78,7 +78,7 @@ Low-level virtual scroll container. Use with `DroppableDirective` for custom lay
 | `containerHeight` | `number` | `undefined` | No | Container height in pixels. Without it, give the element a CSS height (measured via ResizeObserver) |
 | `overscan` | `number` | `3` | No | Items to render beyond visible viewport |
 | `recycleRows` | `boolean` | `false` | No | Render rows that scroll in with the views of rows that scroll out (see `vdnd-sortable-list`) |
-| `stickyItemIds` | `string[]` | `[]` | No | Item IDs to keep rendered regardless of scroll position |
+| `stickyItemIds` | `string[]` | `[]` | No | IDs of rows to keep mounted offscreen, for example a focused editor |
 | `trackByFn` | `(index: number, item: T) => string \| number` | derived from `itemIdFn` | No | Track-by function |
 | `autoStickyDraggedItem` | `boolean` | `true` | No | Auto-stick dragged item during drag |
 

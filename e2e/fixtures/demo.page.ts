@@ -31,6 +31,8 @@ export interface DemoSettings {
   dropAnimation?: number;
   /** Reuse the views of rows that scroll out for the rows that scroll in */
   recycleRows?: boolean;
+  /** An item of the first list that stays rendered at any scroll position (`stickyItemIds`) */
+  sticky?: string;
 }
 
 export class DemoPage {

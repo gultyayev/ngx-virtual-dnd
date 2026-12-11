@@ -46,6 +46,36 @@ import {
   validScrollInset,
 } from '../utils/scroll-insets';
 
+// Record only the declarations we change. A later binding on the row takes precedence.
+function liftRow(style: CSSStyleDeclaration) {
+  const saved = ['position', 'left', 'right', 'top'].map((property) => ({
+    property,
+    value: style.getPropertyValue(property),
+    priority: style.getPropertyPriority(property),
+  }));
+  const applied: Record<string, string> = { position: 'absolute', left: '0px', right: '0px' };
+  Object.assign(style, applied);
+  return {
+    move(top: string) {
+      if (applied['top'] !== undefined && style.top !== applied['top']) return;
+      if (applied['top'] !== top) {
+        style.top = top;
+        applied['top'] = style.top;
+      }
+    },
+    restore() {
+      for (const { property, value, priority } of saved) {
+        if (
+          style.getPropertyValue(property) === applied[property] &&
+          !style.getPropertyPriority(property)
+        ) {
+          style.setProperty(property, value, priority);
+        }
+      }
+    },
+  };
+}
+
 /**
  * Context provided to the item template.
  */
@@ -216,6 +246,9 @@ export class VirtualScrollContainerComponent<T>
 
   /** The content wrapper's bottom padding last set (see #render) */
   #contentPaddingSet: string | null = null;
+
+  /** Sticky rows outside the rendered range, out of the rows' flow (see #placeStickyRows) */
+  #liftedRows = new Map<HTMLElement, ReturnType<typeof liftRow>>();
 
   /** Whether #revealPlaceholder is scheduled to run again after the next render */
   #revealAfterRenderPending = false;
@@ -962,8 +995,41 @@ export class VirtualScrollContainerComponent<T>
         this.#viewCheckPending,
       );
       this.#updateMeasuredRows();
+      this.#placeStickyRows();
       this.#renderPlaceholder(outlet, slot, placeholderHeight);
     });
+  }
+
+  /**
+   * Take each sticky row outside the rendered range out of the rows' flow, to its own place: in
+   * the flow it would show after the last row, and make the list a row longer. Back in the range,
+   * it joins the flow again. Placed, not hidden: it stays rendered to keep its state, such as the
+   * focus of a field in it.
+   */
+  #placeStickyRows(): void {
+    // The automatic sticky row is already hidden by its draggable and takes no space.
+    if (!this.#liftedRows.size && !this.stickyItemIds().length) return;
+    const { start, end } = this.#renderRange();
+    const strategy = this.#strategy();
+    const lifted = new Map<HTMLElement, ReturnType<typeof liftRow>>();
+    for (const { view } of this.#rowRenderer.rows) {
+      const { index, isSticky } = view.context;
+      if (!isSticky || (index >= start && index <= end) || index === this.#draggedItemIndex())
+        continue;
+      const element = view.rootNodes.find(
+        (node: Node): node is HTMLElement => node.nodeType === Node.ELEMENT_NODE,
+      );
+      if (!element) continue;
+      const row = this.#liftedRows.get(element) ?? liftRow(element.style);
+      lifted.set(element, row);
+      // Relative to the content wrapper, which starts where the first rendered row does
+      const top = `${strategy.getOffsetForIndex(index) - strategy.getOffsetForIndex(start)}px`;
+      row.move(top);
+    }
+    for (const [element, row] of this.#liftedRows) {
+      if (!lifted.has(element)) row.restore();
+    }
+    this.#liftedRows = lifted;
   }
 
   /**
@@ -1002,6 +1068,7 @@ export class VirtualScrollContainerComponent<T>
   }
 
   ngOnDestroy(): void {
+    for (const row of this.#liftedRows.values()) row.restore();
     this.#scrollCleanup?.();
     this.#resizeCleanup?.();
     const itemResizeObserver = this.#itemResizeObserver();

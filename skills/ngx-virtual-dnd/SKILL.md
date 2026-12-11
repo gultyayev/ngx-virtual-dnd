@@ -392,7 +392,7 @@ These inputs exist on `vdndDroppable` and on `vdnd-sortable-list`:
 List rendering options:
 
 - **`overscan`** (default `3`) — extra items rendered above and below the viewport. On `vdnd-sortable-list`, `vdnd-virtual-scroll` and `*vdndVirtualFor` (`overscan: 5` in the microsyntax).
-- **`stickyItemIds`** (`vdnd-virtual-scroll` only) — IDs of items that stay rendered at any scroll position. The dragged item is kept rendered automatically (`autoStickyDraggedItem`, default `true`).
+- **`stickyItemIds`** (`vdnd-virtual-scroll` only) — IDs of rows to keep mounted offscreen, for example a focused editor. They still scroll with the list. The dragged item is kept rendered automatically (`autoStickyDraggedItem`, default `true`).
 - **`recycleRows`** (default `false`; `vdnd-sortable-list` and `vdnd-virtual-scroll`; `*vdndVirtualFor` always recycles) — rows that scroll in reuse the views of rows that scroll out, so scrolling creates few components and elements. Enable it only for rows that render purely from their item: a recycled row's components are not created again (`ngOnInit` runs once), and state no binding sets (component fields, unbound input values, classes set from code) carries over to the next item. Read item-dependent signal inputs in a row component's template, not its host bindings. Details: [guides](references/guides.md#row-recycling).
 
 ## Drag preview and placeholder

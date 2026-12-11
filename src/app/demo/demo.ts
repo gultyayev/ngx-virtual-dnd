@@ -51,6 +51,8 @@ interface DemoSettings {
   list2DroppableDisabled: boolean;
   dragStateDebug: boolean;
   recycleRows: boolean;
+  /** An item of the first list kept rendered at any scroll position (`?sticky=list1-2`) */
+  stickyItemId: string | null;
 }
 
 /**
@@ -186,7 +188,8 @@ export class DemoComponent {
   /** IDs of items that should always be rendered (dragged item needs to stay for reference) */
   readonly stickyIds = computed(() => {
     const draggedItem = this.#dragState.draggedItem();
-    return draggedItem ? [draggedItem.draggableId] : [];
+    const ids = this.#initial.stickyItemId ? [this.#initial.stickyItemId] : [];
+    return draggedItem ? [...ids, draggedItem.draggableId] : ids;
   });
 
   /** The verbose API's lists, whose `placeholderMove` the constructor subscribes to. */
@@ -393,5 +396,6 @@ function readDemoSettings(params: ParamMap): DemoSettings {
     list2DroppableDisabled: flag('list2Disabled', false),
     dragStateDebug: flag('dragStateDebug', true),
     recycleRows: flag('recycleRows', false),
+    stickyItemId: params.get('sticky'),
   };
 }
