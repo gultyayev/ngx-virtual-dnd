@@ -1,4 +1,10 @@
-import { Component, provideZonelessChangeDetection, signal } from '@angular/core';
+import {
+  ApplicationRef,
+  ChangeDetectionStrategy,
+  Component,
+  provideZonelessChangeDetection,
+  signal,
+} from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { ScrollableDirective } from './scrollable.directive';
@@ -7,6 +13,11 @@ import { DragIndexCalculatorService } from '../services/drag-index-calculator.se
 import { DroppableRegistryService } from '../services/droppable-registry.service';
 import { KeyboardDragService } from '../services/keyboard-drag.service';
 import { FixedHeightStrategy } from '../strategies/fixed-height.strategy';
+import { VirtualForDirective } from './virtual-for.directive';
+import { VirtualContentComponent } from '../components/virtual-content.component';
+import { DragStateService } from '../services/drag-state.service';
+import { VDND_SCROLL_CONTAINER, VdndScrollContainer } from '../tokens/scroll-container.token';
+import { END_OF_LIST } from '../models/drag-drop.models';
 
 class MockResizeObserver {
   observe = jest.fn();
@@ -257,5 +268,98 @@ describe('ScrollableDirective', () => {
       scrollable.scrollBy(10_000);
       expect(scrollToSpy).toHaveBeenLastCalledWith({ top: 5000 - 300 });
     });
+  });
+});
+
+/** A list of its own (vdndScrollable and *vdndVirtualFor) in the first row of a page list */
+@Component({
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `
+    <vdnd-virtual-content [itemHeight]="50">
+      <ng-container *vdndVirtualFor="let item of items; trackBy: trackByKey; droppableId: 'outer'">
+        <div class="row">
+          @if (item.key === 'k0') {
+            <div vdndScrollable style="height: 100px; overflow: auto">
+              <ng-container
+                *vdndVirtualFor="
+                  let sub of subs;
+                  itemHeight: 20;
+                  trackBy: trackByKey;
+                  droppableId: 'inner'
+                "
+              >
+                <div>{{ sub.key }}</div>
+              </ng-container>
+            </div>
+          }
+        </div>
+      </ng-container>
+    </vdnd-virtual-content>
+  `,
+  imports: [VirtualContentComponent, VirtualForDirective, ScrollableDirective],
+  providers: [{ provide: VDND_SCROLL_CONTAINER, useExisting: NestedListHostComponent }],
+})
+class NestedListHostComponent implements VdndScrollContainer {
+  readonly items = Array.from({ length: 30 }, (_, i) => ({ key: `k${i}` }));
+  readonly subs = Array.from({ length: 5 }, (_, i) => ({ key: `s${i}` }));
+  readonly trackByKey = (_index: number, item: { key: string }): string => item.key;
+  readonly scrollTop = signal(0);
+  readonly containerHeight = signal(300);
+  readonly nativeElement = document.createElement('div');
+  readonly scrollTo = jest.fn();
+}
+
+describe('ScrollableDirective around a list in a row of a page list', () => {
+  const originalResizeObserver = globalThis.ResizeObserver;
+
+  beforeEach(() => {
+    globalThis.ResizeObserver = class {
+      observe = jest.fn();
+      unobserve = jest.fn();
+      disconnect = jest.fn();
+    } as unknown as typeof ResizeObserver;
+    TestBed.configureTestingModule({
+      imports: [NestedListHostComponent],
+      providers: [provideZonelessChangeDetection()],
+    });
+  });
+
+  afterEach(() => {
+    globalThis.ResizeObserver = originalResizeObserver;
+  });
+
+  // The list in the row is its own, not the rows of the page list around it
+  it('leaves the page list its items and its rows box, during a drag into the inner list too', () => {
+    const appRef = TestBed.inject(ApplicationRef);
+    const fixture = TestBed.createComponent(NestedListHostComponent);
+    fixture.detectChanges();
+    appRef.tick();
+    const content = (fixture.nativeElement as HTMLElement).querySelector('vdnd-virtual-content')!;
+    const page = () => ({
+      items: content.getAttribute('data-total-items'),
+      height: content.querySelector<HTMLElement>(':scope > .vdnd-virtual-area')?.style.height,
+    });
+    expect(page()).toEqual({ items: '30', height: '1500px' });
+
+    TestBed.inject(DragStateService).startDrag(
+      {
+        draggableId: 'other-item',
+        droppableId: 'other',
+        element: document.createElement('div'),
+        height: 200,
+        width: 100,
+      },
+      { x: 0, y: 0 },
+      { x: 0, y: 0 },
+      null,
+      'inner',
+      END_OF_LIST,
+      2,
+      null,
+    );
+    appRef.tick();
+
+    expect(page()).toEqual({ items: '30', height: '1500px' });
+    TestBed.inject(DragStateService).endDrag();
   });
 });

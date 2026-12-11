@@ -10,6 +10,7 @@ import {
   signal,
 } from '@angular/core';
 import { VDND_SCROLL_CONTAINER, VdndScrollContainer } from '../tokens/scroll-container.token';
+import { VDND_VIRTUAL_VIEWPORT } from '../tokens/virtual-viewport.token';
 import { AutoScrollConfig, AutoScrollService } from '../services/auto-scroll.service';
 import { bindResizeObserverHeightSignal, bindScrollTopSignal } from '../utils/dom-signal-bindings';
 import { createAutoScrollRegistration } from '../utils/auto-scroll-registration';
@@ -74,7 +75,11 @@ import { ViewportChangeListeners } from '../utils/viewport-changes';
  */
 @Directive({
   selector: '[vdndScrollable]',
-  providers: [{ provide: VDND_SCROLL_CONTAINER, useExisting: ScrollableDirective }],
+  providers: [
+    { provide: VDND_SCROLL_CONTAINER, useExisting: ScrollableDirective },
+    // A list in it is its own, not the rows of a viewport around it (a page list it is a row of)
+    { provide: VDND_VIRTUAL_VIEWPORT, useValue: null },
+  ],
   host: {
     class: 'vdnd-scrollable',
     '[style.overflow-anchor]': '"none"',
