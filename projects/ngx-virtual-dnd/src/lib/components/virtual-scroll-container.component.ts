@@ -961,7 +961,7 @@ export class VirtualScrollContainerComponent<T>
         recycle,
         this.#viewCheckPending,
       );
-      this.#unobserveRemovedRows();
+      this.#updateMeasuredRows();
       this.#renderPlaceholder(outlet, slot, placeholderHeight);
     });
   }
@@ -1162,15 +1162,32 @@ export class VirtualScrollContainerComponent<T>
    * after the next change detection). A detached row reports a size of 0 at a shallow depth: when
    * the render runs in a ResizeObserver callback (a resize, see #renderNow), the browser can't
    * deliver that in the same frame and raises a ResizeObserver loop error.
+   *
+   * A row the render recycled for another item is observed again as that item's row, right away
+   * too: without zone.js, the browser can report its resize before the next change detection,
+   * which would measure it as the row of the item it showed before.
    */
-  #unobserveRemovedRows(): void {
+  #updateMeasuredRows(): void {
     const observer = this.#itemResizeObserver();
     if (!observer) return;
     for (const [key, element] of this.#observedElementByKey) {
       if (!element.isConnected) {
         observer.unobserve(element);
         this.#observedElementByKey.delete(key);
+        continue;
       }
+      const id = element.getAttribute('data-draggable-id');
+      if (id === key) continue;
+      observer.unobserve(element);
+      this.#observedElementByKey.delete(key);
+      this.#observedElements.delete(element);
+      if (id === null) continue;
+      const other = this.#observedElementByKey.get(id);
+      if (other && other !== element) observer.unobserve(other);
+      // Observed anew, it is reported in this frame whether or not its size changed
+      this.#observedElements.set(element, id);
+      this.#observedElementByKey.set(id, element);
+      observer.observe(element, { box: 'border-box' });
     }
   }
 

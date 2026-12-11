@@ -7,6 +7,7 @@ import { ScrollableDirective } from './directives/scrollable.directive';
 import { VirtualForDirective } from './directives/virtual-for.directive';
 import { ContentHeaderDirective } from './directives/content-header.directive';
 import { DraggableDirective } from './directives/draggable.directive';
+import { DynamicHeightStrategy } from './strategies/dynamic-height.strategy';
 
 /**
  * A browser dispatches a scroll event in the frame whose scroll position it reports, before
@@ -127,6 +128,28 @@ class MeasuredVirtualScrollHostComponent {
   imports: [VirtualScrollContainerComponent, DraggableDirective],
 })
 class DynamicVirtualScrollHostComponent {
+  readonly rows = ROWS;
+  readonly rowId = (row: Row): string => row.id;
+}
+
+@Component({
+  template: `
+    <ng-template #row let-row>
+      <div class="row" [attr.data-id]="row.id" [vdndDraggable]="row.id">{{ row.id }}</div>
+    </ng-template>
+    <vdnd-virtual-scroll
+      [items]="rows"
+      [itemHeight]="50"
+      [dynamicItemHeight]="true"
+      [recycleRows]="true"
+      [containerHeight]="300"
+      [itemIdFn]="rowId"
+      [itemTemplate]="row"
+    />
+  `,
+  imports: [VirtualScrollContainerComponent, DraggableDirective],
+})
+class RecyclingVirtualScrollHostComponent {
   readonly rows = ROWS;
   readonly rowId = (row: Row): string => row.id;
 }
@@ -456,6 +479,34 @@ describe('rendering a resize in its resize observer callback', () => {
     expect(renderedIds(fixture)).toContain('row-100');
     expect(measuredRows.every((row) => !row.isConnected)).toBe(true);
     expect([...rowObserver.targets].filter((target) => !target.isConnected)).toEqual([]);
+    fixture.destroy();
+  });
+
+  // Without zone.js, nothing renders the app between a render in a ResizeObserver callback (the
+  // list's height changing after a scroll) and the resizes the browser reports in that frame: a
+  // recycled row must be measured as the row of its new item
+  it('measures a recycled row as the row of the item it renders now, in that render', () => {
+    const fixture = setUp(RecyclingVirtualScrollHostComponent);
+    fixture.detectChanges();
+    const scroller = query(fixture, 'vdnd-virtual-scroll');
+    const before = Array.from(
+      scroller.querySelectorAll('[data-draggable-id]'),
+      (row) => [row, row.getAttribute('data-draggable-id')] as const,
+    );
+    const measured = jest.spyOn(DynamicHeightStrategy.prototype, 'setMeasuredHeight');
+
+    scroller.scrollTop = 5000;
+    resized(scroller, 300);
+    const recycled = before.find(
+      ([row, id]) => row.isConnected && row.getAttribute('data-draggable-id') !== id,
+    );
+    if (!recycled) throw new Error('No row was recycled for another item');
+    const [row] = recycled;
+    // jsdom lays nothing out: the row's border box, which the browser would report
+    Object.defineProperty(row, 'offsetHeight', { value: 120, configurable: true });
+    resized(row, 120);
+
+    expect(measured).toHaveBeenLastCalledWith(row.getAttribute('data-draggable-id'), 120);
     fixture.destroy();
   });
 
