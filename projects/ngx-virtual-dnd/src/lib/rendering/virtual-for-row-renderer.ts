@@ -9,6 +9,7 @@ import type { VirtualForContext } from '../directives/virtual-for.directive';
 import type { VirtualScrollStrategy } from '../models/virtual-scroll-strategy';
 import type { ShiftAnimator } from '../utils/shift-animator';
 import { revealDropTargetIn } from '../utils/drop-animator';
+import { longestIncreasingRun, moveViewAfter } from './row-order';
 
 /**
  * Represents an item entry in the render queue for virtual scrolling.
@@ -105,48 +106,54 @@ export class VirtualForRowRenderer<T> {
     }
 
     // Process items and track placeholder position
-    let viewContainerIndex = 0;
     let placeholderDomPosition = -1;
     const renderedKeys = new Set<unknown>();
     const changedViews: EmbeddedViewRef<VirtualForContext<T>>[] = [];
     const renderedRows: { view: EmbeddedViewRef<VirtualForContext<T>>; entry: RenderEntry<T> }[] =
       [];
-
+    const rowEntries: RenderEntry<T>[] = [];
     for (const entry of itemsToRender) {
       if (entry.type === 'placeholder') {
-        placeholderDomPosition = viewContainerIndex;
+        placeholderDomPosition = rowEntries.length;
         continue;
       }
-
       if (renderedKeys.has(entry.key)) {
         this.#warnDuplicateTrackByKey(entry.key);
         continue;
       }
       renderedKeys.add(entry.key);
-
-      const view = this.#getOrCreateView(
-        entry.key,
-        entry.context!,
-        changedViews,
-        this.#getSafeViewContainerIndex(-1, viewContainerIndex),
-      );
-
-      // Ensure view is at correct position in ViewContainerRef
-      const currentIndex = viewContainer.indexOf(view);
-      if (currentIndex !== viewContainerIndex) {
-        const targetIndex = this.#getSafeViewContainerIndex(currentIndex, viewContainerIndex);
-        if (currentIndex >= 0) {
-          if (currentIndex !== targetIndex) {
-            viewContainer.move(view, targetIndex);
-          }
-        } else {
-          viewContainer.insert(view, targetIndex);
-        }
-      }
-
-      renderedRows.push({ view, entry });
-      viewContainerIndex++;
+      rowEntries.push(entry);
     }
+
+    // Only the rows out of order move, around a longest increasing run that stays in place
+    const positions = new Map<unknown, number>();
+    for (let i = 0; i < viewContainer.length; i++) {
+      positions.set(viewContainer.get(i), i);
+    }
+    const inPlace = longestIncreasingRun(
+      rowEntries.map((entry) => {
+        const view = this.#activeViews.get(entry.key);
+        return view ? (positions.get(view) ?? -1) : -1;
+      }),
+    );
+
+    // From the first row down, so each row goes right after the previous one, already in place
+    let previousView: EmbeddedViewRef<VirtualForContext<T>> | null = null;
+    rowEntries.forEach((entry, i) => {
+      const kept = this.#activeViews.has(entry.key);
+      const index = previousView ? viewContainer.indexOf(previousView) + 1 : 0;
+      const view = this.#getOrCreateView(entry.key, entry.context!, changedViews, index);
+      if (!kept) {
+        // A pooled view comes back detached; a new one is created at the index
+        if (viewContainer.indexOf(view) < 0) {
+          viewContainer.insert(view, index);
+        }
+      } else if (!inPlace[i]) {
+        moveViewAfter(viewContainer, view, previousView);
+      }
+      renderedRows.push({ view, entry });
+      previousView = view;
+    });
 
     this.#renderChangedViews(changedViews);
     this.#renderedRows = renderedRows;
@@ -253,21 +260,6 @@ export class VirtualForRowRenderer<T> {
         shiftAnimator.cancel(node);
       }
     }
-  }
-
-  /**
-   * Clamp target indices for move/insert to avoid out-of-range operations when
-   * reconciliation is given invalid duplicate keys or transiently inconsistent view state.
-   */
-  #getSafeViewContainerIndex(currentIndex: number, requestedIndex: number): number {
-    const length = this.#host.viewContainer.length;
-
-    if (currentIndex >= 0) {
-      if (length <= 1) return 0;
-      return Math.min(requestedIndex, length - 1);
-    }
-
-    return Math.min(requestedIndex, length);
   }
 
   /**

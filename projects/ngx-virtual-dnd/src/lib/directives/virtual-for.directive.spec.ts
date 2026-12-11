@@ -420,6 +420,36 @@ describe('VirtualForDirective', () => {
   });
 
   describe('view recycling with trackBy', () => {
+    // As with @for: a moved row loses focus and replays its leave and enter animations
+    it('should move only the rows out of order when an item moves', () => {
+      const items = ['a', 'b', 'c', 'd'].map((key) => ({
+        id: `item-${key}`,
+        key,
+        label: key,
+        parts: [],
+      }));
+      component.items.set(items);
+      fixture.detectChanges();
+      const rows = (fixture.nativeElement as HTMLElement).querySelector('.item')!.parentElement!;
+      const observer = new MutationObserver(() => undefined);
+      observer.observe(rows, { childList: true });
+
+      // The first item goes to the end: the rows after it stay where they are
+      component.items.set([...items.slice(1), items[0]]);
+      fixture.detectChanges();
+
+      const moved = observer
+        .takeRecords()
+        .flatMap((record) => Array.from(record.addedNodes))
+        .filter((node): node is HTMLElement => node instanceof HTMLElement)
+        .map((row) => row.getAttribute('data-id'));
+      observer.disconnect();
+      expect(moved).toEqual(['item-a']);
+      expect(
+        Array.from(rows.querySelectorAll('.item'), (row) => row.getAttribute('data-id')),
+      ).toEqual(['item-b', 'item-c', 'item-d', 'item-a']);
+    });
+
     it('should reuse existing views when items are reordered', () => {
       component.items.set([
         { id: 'item-1', key: 'a', label: 'A', parts: [] },

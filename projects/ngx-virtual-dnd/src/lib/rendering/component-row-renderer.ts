@@ -3,6 +3,7 @@ import type { DraggedItem } from '../models/drag-drop.models';
 import type { VirtualScrollItemContext } from '../components/virtual-scroll-container.component';
 import type { ShiftAnimator } from '../utils/shift-animator';
 import { revealDropTargetIn } from '../utils/drop-animator';
+import { longestIncreasingRun, moveViewAfter } from './row-order';
 
 /** An entry of the rendered list: an item's row, or the placeholder. */
 export interface RenderedEntry<T> {
@@ -53,39 +54,6 @@ function firstInDocumentOrder(nodes: Node[]): Node | null {
     }
   }
   return first;
-}
-
-/**
- * Which values belong to a longest increasing subsequence of `values` (negative values never
- * do). For rows: the views that can stay where they are while the others move around them, as
- * few as possible. A moved row loses focus and restarts its CSS transitions.
- */
-function longestIncreasingRun(values: number[]): boolean[] {
-  // tails[k]: the index of the smallest value that ends an increasing run of length k + 1
-  const tails: number[] = [];
-  const previous = new Array<number>(values.length).fill(-1);
-  for (let i = 0; i < values.length; i++) {
-    const value = values[i];
-    if (value < 0) continue;
-    let low = 0;
-    let high = tails.length;
-    while (low < high) {
-      const middle = (low + high) >> 1;
-      if (values[tails[middle]] < value) {
-        low = middle + 1;
-      } else {
-        high = middle;
-      }
-    }
-    previous[i] = low > 0 ? tails[low - 1] : -1;
-    tails[low] = i;
-  }
-
-  const inRun = new Array<boolean>(values.length).fill(false);
-  for (let i = tails.length > 0 ? tails[tails.length - 1] : -1; i >= 0; i = previous[i]) {
-    inRun[i] = true;
-  }
-  return inRun;
 }
 
 /**
@@ -231,7 +199,7 @@ export class ComponentRowRenderer<T> {
       let row = kept[i];
       if (row) {
         if (!inPlace[i]) {
-          this.#moveAfter(outlet, row.view, previousView);
+          moveViewAfter(outlet, row.view, previousView);
         }
         if (this.#updateContext(row.view.context, entry)) {
           toCheck.push(row.view);
@@ -326,19 +294,6 @@ export class ComponentRowRenderer<T> {
     }
     revealDropTargetIn(nodes);
     this.#rowPool.push(view);
-  }
-
-  /** Move a row's view right after `previous` (first without one), unless it is there already. */
-  #moveAfter(
-    outlet: ViewContainerRef,
-    view: EmbeddedViewRef<VirtualScrollItemContext<T>>,
-    previous: EmbeddedViewRef<VirtualScrollItemContext<T>> | null,
-  ): void {
-    const target = previous ? outlet.indexOf(previous) + 1 : 0;
-    const current = outlet.indexOf(view);
-    if (current === target) return;
-    // move() takes the view out before inserting it, which shifts the views after it
-    outlet.move(view, current < target ? target - 1 : target);
   }
 
   /** Copy an entry into a row's context. Returns whether the context changed. */
