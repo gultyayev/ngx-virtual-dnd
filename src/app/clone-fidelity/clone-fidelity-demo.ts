@@ -14,7 +14,8 @@ import {
 
 /**
  * E2E fixture: rows the drag preview must show as they are, each sized by the page's styles. Each
- * part a test compares is marked with `data-part`.
+ * part a test compares is marked with `data-part`: a row with a canvas and a row
+ * with a select.
  */
 @Component({
   selector: 'app-clone-fidelity-demo',
@@ -26,6 +27,14 @@ import {
         <div class="cf-row" vdndDraggable="canvas">
           <canvas #canvas class="cf-media" width="96" height="54" data-part="canvas"></canvas>
           <span data-part="canvas-label">Canvas</span>
+        </div>
+        <div class="cf-row" vdndDraggable="select">
+          <span data-part="select-label">Status</span>
+          <select data-part="select" aria-label="Status">
+            <option>Open</option>
+            <option>Doing</option>
+            <option>Done</option>
+          </select>
         </div>
       </div>
     </main>

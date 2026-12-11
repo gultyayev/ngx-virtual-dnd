@@ -203,6 +203,24 @@ export class ElementCloneService {
       }
     });
 
+    // A select shows the options chosen in it: cloning copies an input's value and a textarea's,
+    // but not which options are chosen (an app sets that through `value`, not the attributes)
+    const cloneSelects = this.#selectsIn(clone);
+    this.#selectsIn(source).forEach((select, i) => {
+      const cloneSelect = cloneSelects[i];
+      if (!cloneSelect) {
+        return;
+      }
+      if (!select.multiple) {
+        cloneSelect.selectedIndex = select.selectedIndex;
+        return;
+      }
+      const options = select.options;
+      for (let j = 0; j < options.length && j < cloneSelect.options.length; j++) {
+        cloneSelect.options[j].selected = options[j].selected;
+      }
+    });
+
     // Keep live media out of the preview. Use a custom template for media-specific layouts.
     for (const media of Array.from(clone.querySelectorAll<HTMLElement>('video, iframe'))) {
       const poster = media instanceof HTMLVideoElement ? media.poster : '';
@@ -215,6 +233,12 @@ export class ElementCloneService {
       replacement.style.height = media.style.height;
       media.replaceWith(replacement);
     }
+  }
+
+  /** The selects in `root`, `root` first if it is one */
+  #selectsIn(root: HTMLElement): HTMLSelectElement[] {
+    const selects = Array.from(root.querySelectorAll('select'));
+    return root instanceof HTMLSelectElement ? [root, ...selects] : selects;
   }
 
   /**

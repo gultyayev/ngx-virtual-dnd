@@ -281,6 +281,49 @@ describe('ElementCloneService', () => {
       expect(clone.querySelector('rect')!.getAttribute('fill')).toBe('url(#fill)');
     });
 
+    describe('a select', () => {
+      const selectOf = (labels: string[]): HTMLSelectElement => {
+        const select = document.createElement('select');
+        for (const label of labels) {
+          select.add(new Option(label));
+        }
+        return select;
+      };
+
+      it('should show the option chosen in it', () => {
+        const source = attach(document.createElement('div'));
+        const select = source.appendChild(selectOf(['Open', 'Doing', 'Done']));
+        select.selectedIndex = 2;
+
+        const clone = service.cloneElement(source);
+
+        expect(clone.querySelector('select')?.selectedIndex).toBe(2);
+        expect(select.selectedIndex).toBe(2);
+      });
+
+      it('should show the options chosen in a multiple select', () => {
+        const source = attach(document.createElement('div'));
+        const select = source.appendChild(selectOf(['Open', 'Doing', 'Done']));
+        select.multiple = true;
+        select.options[0].selected = true;
+        select.options[2].selected = true;
+
+        const clone = service.cloneElement(source);
+
+        const options = Array.from(clone.querySelector('select')?.options ?? []);
+        expect(options.map((option) => option.selected)).toEqual([true, false, true]);
+      });
+
+      it('should show the option chosen in a root that is a select', () => {
+        const select = attach(selectOf(['Open', 'Doing', 'Done'])) as HTMLSelectElement;
+        select.selectedIndex = 1;
+
+        const clone = service.cloneElement(select) as HTMLSelectElement;
+
+        expect(clone.selectedIndex).toBe(1);
+      });
+    });
+
     it('should keep cloned radio buttons out of the source radio group', () => {
       const source = attach(document.createElement('div'));
       source.innerHTML =

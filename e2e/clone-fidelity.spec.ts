@@ -42,7 +42,7 @@ test.describe('The drag preview of a row', () => {
     await expect(page.locator('[data-draggable-id="canvas"]')).toBeVisible();
   });
 
-  for (const id of ['canvas']) {
+  for (const id of ['canvas','select']) {
     test(`lays out the ${id} row as the row`, async ({ page }) => {
       const row = page.locator(`[data-draggable-id="${id}"]`);
       const inRow = await partsOf(row);
@@ -60,4 +60,13 @@ test.describe('The drag preview of a row', () => {
       }
     });
   }
+
+  test('shows the option chosen in a select', async ({ page }) => {
+    const row = page.locator('[data-draggable-id="select"]');
+    await row.locator('select').selectOption('Done');
+
+    await pickUp(page, row);
+
+    await expect(page.getByTestId('vdnd-drag-preview').locator('select')).toHaveValue('Done');
+  });
 });
