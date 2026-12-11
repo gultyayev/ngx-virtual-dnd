@@ -501,17 +501,15 @@ export class DragIndexCalculatorService {
    * end: the end of its rows (`rowsEnd`) with the `room` it makes below them for the placeholder,
    * or for a list that scrolls its rows itself the uncovered bottom edge of its scroll element
    * when that is lower (the rows end above it). A pointer below it, over a footer inside the
-   * droppable, counts as at the end. Page-scroll content ends with its rows: its droppable spans
-   * them, and the placeholder moves the rows after it on past its box.
+   * droppable, counts as at the end. Page-scroll content ends with its rows and the room: its
+   * rows' box grows by it, and the uncovered rect is the page's, which goes on below the list.
    */
   #listEnd(
     cache: DroppableCache,
     { rowsEnd, room, uncovered }: { rowsEnd: number; room: number; uncovered: DOMRect },
   ): number {
-    if (cache.containerType === 'virtualContent') {
-      return rowsEnd;
-    }
-    return Math.max(uncovered.bottom, rowsEnd + room);
+    const end = rowsEnd + room;
+    return cache.containerType === 'virtualContent' ? end : Math.max(uncovered.bottom, end);
   }
 
   /** The height of the placeholder a list renders for an item dragged in from another list */

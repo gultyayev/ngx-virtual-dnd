@@ -239,6 +239,31 @@ class ContentOffsetPageHostComponent implements VdndScrollContainer {
   scrollTo = jest.fn();
 }
 
+@Component({
+  template: `
+    <vdnd-virtual-content [itemHeight]="50">
+      @if (showList()) {
+        <ng-container *vdndVirtualFor="let item of items; trackBy: trackByFn; droppableId: 'list'">
+          <div class="item" [attr.data-id]="item.key">{{ item.key }}</div>
+        </ng-container>
+      }
+    </vdnd-virtual-content>
+  `,
+  imports: [VirtualContentComponent, VirtualForDirective],
+  providers: [{ provide: VDND_SCROLL_CONTAINER, useExisting: PageListHostComponent }],
+})
+class PageListHostComponent implements VdndScrollContainer {
+  readonly items = Array.from({ length: 30 }, (_, i) => ({ key: `k${i}` }));
+  readonly showList = signal(true);
+  readonly trackByFn = (_index: number, item: { key: string }): string => item.key;
+
+  // The page-level scroll container the content sits in, scrolled to the top
+  scrollTop = signal(0);
+  containerHeight = signal(300);
+  nativeElement = document.createElement('div');
+  scrollTo = jest.fn();
+}
+
 describe('VirtualForDirective', () => {
   let fixture: ComponentFixture<TestHostComponent>;
   let component: TestHostComponent;
@@ -1524,6 +1549,91 @@ class StandaloneScrollableHostComponent {
   readonly scrollerPosition = signal<string | null>(null);
   readonly overscan = signal(3);
 }
+
+describe('VirtualForDirective (in vdnd-virtual-content during a drag)', () => {
+  let fixture: ComponentFixture<PageListHostComponent>;
+  let dragState: DragStateService;
+  let appRef: ApplicationRef;
+  const originalResizeObserver = globalThis.ResizeObserver;
+
+  const render = (): void => {
+    fixture.detectChanges();
+    appRef.tick();
+  };
+
+  const heightOf = (selector: string): string =>
+    (fixture.nativeElement.querySelector(selector) as HTMLElement).style.height;
+
+  const startDrag = (sourceDroppableId: string, placeholderIndex: number, height: number): void => {
+    dragState.startDrag(
+      {
+        draggableId: sourceDroppableId === 'list' ? 'k0' : 'other-item',
+        droppableId: sourceDroppableId,
+        element: document.createElement('div'),
+        height,
+        width: 100,
+      },
+      { x: 0, y: 0 },
+      { x: 0, y: 0 },
+      null,
+      'list',
+      END_OF_LIST,
+      placeholderIndex,
+      sourceDroppableId === 'list' ? 0 : null,
+    );
+    render();
+  };
+
+  beforeEach(() => {
+    globalThis.ResizeObserver = MockResizeObserver as unknown as typeof ResizeObserver;
+    TestBed.configureTestingModule({ imports: [PageListHostComponent] });
+    dragState = TestBed.inject(DragStateService);
+    appRef = TestBed.inject(ApplicationRef);
+    fixture = TestBed.createComponent(PageListHostComponent);
+    render();
+  });
+
+  afterEach(() => {
+    dragState.endDrag();
+    fixture.destroy();
+    globalThis.ResizeObserver = originalResizeObserver;
+  });
+
+  // The placeholder moves the rows after it down past the rows' box, which is in the page's flow:
+  // the box grows with them, so the content below the list moves down instead of being covered
+  it("grows the rows' box by the placeholder of an item dragged in from another list", () => {
+    expect(heightOf('.vdnd-virtual-area')).toBe('1500px');
+
+    startDrag('other', 2, 200);
+
+    expect(heightOf('.vdnd-virtual-area')).toBe('1700px');
+    // The spacer stays as tall as the rows: their number is read from it
+    expect(heightOf('.vdnd-content-spacer')).toBe('1500px');
+  });
+
+  it("keeps the rows' box during a drag within the list", () => {
+    // The placeholder fills the dragged item's slot
+    startDrag('list', 3, 50);
+
+    expect(heightOf('.vdnd-virtual-area')).toBe('1500px');
+  });
+
+  it("shrinks the rows' box back when the drag ends", () => {
+    startDrag('other', 2, 200);
+    dragState.endDrag();
+    render();
+
+    expect(heightOf('.vdnd-virtual-area')).toBe('1500px');
+  });
+
+  it("shrinks the rows' box back when the list goes mid-drag", () => {
+    startDrag('other', 2, 200);
+    fixture.componentInstance.showList.set(false);
+    render();
+
+    expect(heightOf('.vdnd-virtual-area')).toBe(heightOf('.vdnd-content-spacer'));
+  });
+});
 
 describe('VirtualForDirective (standalone in vdndScrollable)', () => {
   let fixture: ComponentFixture<StandaloneScrollableHostComponent>;

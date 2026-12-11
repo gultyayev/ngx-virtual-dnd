@@ -1476,6 +1476,50 @@ describe('DragIndexCalculatorService', () => {
       expect(indexAt(droppable, 200, 180)).toBe(28);
     });
 
+    // Page-scroll content: a vdnd-virtual-content droppable in a 300px vdndScrollable, its rows'
+    // box grown by the room for the card, its end at `listEnd` with more of the page below it
+    function pageListIndex(listEnd: number, pointerY: number): number {
+      const scrollable = document.createElement('div');
+      scrollable.classList.add('vdnd-scrollable');
+      jest.spyOn(scrollable, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 300, 300));
+      const scrollTop = 1700 - listEnd;
+      Object.defineProperty(scrollable, 'scrollTop', { value: scrollTop });
+      Object.defineProperty(scrollable, 'clientHeight', { value: 300 });
+      Object.defineProperty(scrollable, 'scrollHeight', { value: 1900 });
+      const content = document.createElement('vdnd-virtual-content');
+      content.setAttribute('data-droppable-id', 'page');
+      content.setAttribute('data-droppable-group', 'test-group');
+      content.setAttribute('data-item-height', '50');
+      content.setAttribute('data-content-offset', '0');
+      jest
+        .spyOn(content, 'getBoundingClientRect')
+        .mockReturnValue(new DOMRect(0, -scrollTop, 300, 1700));
+      scrollable.appendChild(content);
+      document.body.appendChild(scrollable);
+      service.registerStrategy(
+        'page',
+        new MockStrategy(rowOffsets, (offset) => Math.floor(offset / 50), 30),
+      );
+      try {
+        return indexAt(content, pointerY, 180);
+      } finally {
+        scrollable.remove();
+      }
+    }
+
+    // Its rows' box grows by the room as a list that scrolls itself makes it, so the slots are
+    // those of such a list: the same distance above the end of the list gives the same slot
+    it('gives page-scroll content the slots of a list that scrolls itself', () => {
+      const { droppable, scroller, room } = createCardList();
+      scrollTo(scroller, 1400, room);
+      const distances = [10, 40, 80, 120, 160, 200];
+      const slots = distances.map((d) => indexAt(droppable, 300 - d, 180));
+      for (const listEnd of [300, 100]) {
+        const pageSlots = distances.map((d) => pageListIndex(listEnd, listEnd - d));
+        expect({ listEnd, slots: pageSlots }).toEqual({ listEnd, slots });
+      }
+    });
+
     // A droppable can go on below the rows it scrolls: a footer with an "Add a card" button
     it('keeps the end slot with the pointer below the rows', () => {
       const { droppable, scroller } = createRowList();

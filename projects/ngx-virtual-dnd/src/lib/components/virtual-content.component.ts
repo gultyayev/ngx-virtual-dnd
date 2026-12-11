@@ -14,7 +14,11 @@ import {
   viewChild,
 } from '@angular/core';
 import { isPlatformBrowser } from '@angular/common';
-import { VDND_VIRTUAL_VIEWPORT, VdndVirtualViewport } from '../tokens/virtual-viewport.token';
+import {
+  VDND_IN_FLOW_VIEWPORT,
+  VDND_VIRTUAL_VIEWPORT,
+  VdndInFlowViewport,
+} from '../tokens/virtual-viewport.token';
 import { VDND_SCROLL_CONTAINER, VdndScrollContainer } from '../tokens/scroll-container.token';
 import type { VirtualScrollStrategy } from '../models/virtual-scroll-strategy';
 import { createHeightStrategy } from '../strategies/strategy-binding';
@@ -68,6 +72,7 @@ import { hasViewportChanges, ViewportChangeListeners } from '../utils/viewport-c
   changeDetection: ChangeDetectionStrategy.OnPush,
   providers: [
     { provide: VDND_VIRTUAL_VIEWPORT, useExisting: VirtualContentComponent },
+    { provide: VDND_IN_FLOW_VIEWPORT, useExisting: VirtualContentComponent },
     { provide: VDND_SCROLL_CONTAINER, useExisting: VirtualContentComponent },
   ],
   host: {
@@ -107,8 +112,9 @@ import { hasViewportChanges, ViewportChangeListeners } from '../utils/viewport-c
     <!-- Projected header — in normal document flow, auto-measured via ResizeObserver -->
     <ng-content select="[vdndContentHeader]" />
 
-    <!-- Virtual area — sized to totalHeight, contains absolute-positioned spacer + wrapper -->
-    <div #virtualArea class="vdnd-virtual-area" [style.height.px]="totalHeight()">
+    <!-- Virtual area — as tall as the rows with the placeholder's gap, contains absolute-positioned
+         spacer + wrapper -->
+    <div #virtualArea class="vdnd-virtual-area" [style.height.px]="rowsHeight()">
       <!-- Spacer maintains scroll height for the virtual list portion -->
       <div class="vdnd-content-spacer" [style.height.px]="totalHeight()"></div>
 
@@ -120,7 +126,7 @@ import { hasViewportChanges, ViewportChangeListeners } from '../utils/viewport-c
     </div>
   `,
 })
-export class VirtualContentComponent implements VdndVirtualViewport, VdndScrollContainer {
+export class VirtualContentComponent implements VdndInFlowViewport, VdndScrollContainer {
   readonly #elementRef = inject(ElementRef<HTMLElement>);
   readonly #ngZone = inject(NgZone);
   readonly #isBrowser = isPlatformBrowser(inject(PLATFORM_ID));
@@ -211,6 +217,16 @@ export class VirtualContentComponent implements VdndVirtualViewport, VdndScrollC
     return s.getTotalHeight(s.getItemCount());
   });
 
+  /** The gap the placeholder of an item dragged in from another list opens among the rows */
+  readonly #placeholderGap = signal(0);
+
+  /**
+   * Height of the rows' box: the rows, and the gap the placeholder of an item dragged in from
+   * another list opens among them. It moves the rows after it down, so the box grows by it, and
+   * the content below the list moves down with them.
+   */
+  protected readonly rowsHeight = computed(() => this.totalHeight() + this.#placeholderGap());
+
   /**
    * Effective content offset: when a `vdndContentHeader` directive is projected,
    * returns where the rows start (measured). Otherwise falls back to the
@@ -257,6 +273,11 @@ export class VirtualContentComponent implements VdndVirtualViewport, VdndScrollC
 
   get nativeElement(): HTMLElement {
     return this.#elementRef.nativeElement;
+  }
+
+  /** Called by VirtualForDirective with the gap its placeholder opens (see rowsHeight). */
+  setPlaceholderGap(height: number): void {
+    this.#placeholderGap.set(height);
   }
 
   /**

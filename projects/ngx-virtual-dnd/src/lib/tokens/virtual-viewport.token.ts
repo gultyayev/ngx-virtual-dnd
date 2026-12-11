@@ -72,3 +72,24 @@ export interface VdndOffsetRowsViewport extends VdndVirtualViewport {
 export const VDND_OFFSET_ROWS_VIEWPORT = new InjectionToken<VdndOffsetRowsViewport>(
   'VDND_OFFSET_ROWS_VIEWPORT',
 );
+
+/** A viewport whose rows' box is in the page's flow, as tall as its rows (internal) */
+export interface VdndInFlowViewport extends VdndVirtualViewport {
+  /**
+   * The height of the gap the placeholder of an item dragged in from another list opens among its
+   * rows, 0 without one
+   */
+  setPlaceholderGap(height: number): void;
+}
+
+/**
+ * Internal, not exported from the package. Provided by vdnd-virtual-content next to
+ * VDND_VIRTUAL_VIEWPORT: its rows' box is in the page's flow, as tall as its rows, and the
+ * placeholder of an item dragged in from another list moves the rows after it down past that box.
+ * VirtualForDirective tells it the placeholder's gap, and the box grows by it: so does the
+ * droppable around the rows, and the content below the list moves down with them instead of being
+ * covered by them.
+ */
+export const VDND_IN_FLOW_VIEWPORT = new InjectionToken<VdndInFlowViewport>(
+  'VDND_IN_FLOW_VIEWPORT',
+);

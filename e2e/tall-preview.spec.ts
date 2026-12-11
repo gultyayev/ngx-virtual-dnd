@@ -5,7 +5,7 @@ import { poll } from './fixtures/polling';
 // A card 200px tall, as on a board's detailed list, dragged into lists of 50px rows. Held 180px
 // down, its top is far above the pointer, and the slot goes by the top.
 
-type ListName = 'fixed' | 'footer' | 'dynamic' | 'viewport';
+type ListName = 'fixed' | 'footer' | 'dynamic' | 'viewport' | 'page';
 
 const scrollerOf = (page: Page, list: ListName): Locator =>
   page.locator(`[data-scroller="${list}"]`);
@@ -48,8 +48,23 @@ const recordedSlots = (page: Page): Promise<number[]> =>
   page.evaluate(() => (window as SlotsWindow).vdndSlots ?? []);
 
 /**
+ * The part of a list the pointer moves in: its scroll element, or where a page-scrolled list shows
+ * (more of the page follows it)
+ */
+async function listArea(page: Page, list: ListName) {
+  const scroller = (await scrollerOf(page, list).boundingBox())!;
+  if (list !== 'page') {
+    return scroller;
+  }
+  const droppable = (await page.locator('[data-droppable-id="page"]').boundingBox())!;
+  const top = Math.max(scroller.y, droppable.y);
+  const bottom = Math.min(scroller.y + scroller.height, droppable.y + droppable.height);
+  return { x: droppable.x, y: top, width: droppable.width, height: bottom - top };
+}
+
+/**
  * Open the page with lists of `rows` rows, scroll `list` to its end and pick up the tall card,
- * held 180px down. Returns the box of the list's scroll element.
+ * held 180px down. Returns the part of the list the pointer moves in (see listArea).
  */
 async function pickUpCard(page: Page, list: ListName, rows: number) {
   await page.goto(`/tall-card?rows=${rows}`, { waitUntil: 'domcontentloaded' });
@@ -70,7 +85,7 @@ async function pickUpCard(page: Page, list: ListName, rows: number) {
   await page.mouse.down();
   await page.mouse.move(card.x + 70, card.y + 180, { steps: 2 });
   await expect(page.getByTestId('vdnd-drag-preview')).toBeVisible();
-  return (await scroller.boundingBox())!;
+  return listArea(page, list);
 }
 
 /** Move the pointer to (x, y), and make sure the page has it there */
@@ -88,6 +103,8 @@ test.describe('A card taller than the rows', () => {
     { list: 'fixed', rows: 3 },
     { list: 'dynamic', rows: 3 },
     { list: 'viewport', rows: 3 },
+    { list: 'page', rows: 30 },
+    { list: 'page', rows: 3 },
   ] as const) {
     test(`keeps its slot as it enters a ${list} list of ${rows} rows`, async ({ page }) => {
       const box = await pickUpCard(page, list, rows);
@@ -120,6 +137,80 @@ test.describe('A card taller than the rows', () => {
       await expect(lastDrop(page)).toHaveText(`${list}:30`);
     });
   }
+
+  // Page scroll: the list is as tall as its rows, with more of the page below it
+  test('pushes the content below a page-scrolled list down with its rows', async ({ page }) => {
+    await pickUpCard(page, 'page', 3);
+    const first = (await page.locator('[data-draggable-id="page-0"]').boundingBox())!;
+    await moveTo(page, first.x + 60, first.y + 10);
+    await waitForActiveDroppable(page, 'page');
+    await expect(page.locator('.vdnd-drag-placeholder-visible')).toBeVisible();
+
+    await expect(async () => {
+      const lastRow = (await page.locator('[data-draggable-id="page-2"]').boundingBox())!;
+      const below = (await page.getByTestId('below-page').boundingBox())!;
+      expect(below.y).toBeGreaterThanOrEqual(lastRow.y + lastRow.height - 1);
+    }).toPass();
+    await page.mouse.up();
+  });
+
+  // The list grows by the card where its placeholder is, and the page below it moves down: scroll
+  // the page on to the end of the list (as a wheel would) and point at its last pixels, clear of
+  // the edge that autoscrolls
+  for (const rows of [30, 3]) {
+    test(`reaches the end of a page-scrolled list of ${rows} rows`, async ({ page }) => {
+      const area = await pickUpCard(page, 'page', rows);
+      await moveTo(page, area.x + 60, area.y + area.height - 10);
+      await waitForActiveDroppable(page, 'page');
+      const list = page.locator('[data-droppable-id="page"]');
+
+      await expect(async () => {
+        await scrollerOf(page, 'page').evaluate((el) => (el.scrollTop = el.scrollHeight));
+        const end = (await list.boundingBox())!;
+        await moveTo(page, end.x + 60, end.y + end.height - 30);
+        await moveTo(page, end.x + 60, end.y + end.height - 10);
+        expect(await placeholderIndex(page)).toBe(rows);
+      }).toPass();
+      await page.mouse.up();
+      await expect(lastDrop(page)).toHaveText(`page:${rows}`);
+    });
+  }
+
+  // Dropped, the card's row counts at the rows' estimate until it is measured: the list must not
+  // shrink by the difference for a frame, or the browser clamps the page's scroll position for good
+  test('keeps the page where it is when a card drops at the end of a page-scrolled list', async ({
+    page,
+  }) => {
+    const area = await pickUpCard(page, 'page', 30);
+    await moveTo(page, area.x + 60, area.y + area.height - 10);
+    await waitForActiveDroppable(page, 'page');
+    const list = page.locator('[data-droppable-id="page"]');
+    const scroller = scrollerOf(page, 'page');
+    await expect(async () => {
+      await scroller.evaluate((el) => (el.scrollTop = el.scrollHeight));
+      const end = (await list.boundingBox())!;
+      await moveTo(page, end.x + 60, end.y + end.height - 30);
+      await moveTo(page, end.x + 60, end.y + end.height - 10);
+      expect(await placeholderIndex(page)).toBe(30);
+      const left = await scroller.evaluate(
+        (el) => el.scrollHeight - el.clientHeight - el.scrollTop,
+      );
+      expect(left).toBeLessThanOrEqual(1);
+    }).toPass();
+    await waitForFrames(page, 5);
+    const placeholder = (await page.locator('.vdnd-drag-placeholder-visible').boundingBox())!;
+    const scrollTop = await scroller.evaluate((el) => el.scrollTop);
+
+    await page.mouse.up();
+    await expect(lastDrop(page)).toHaveText('page:30');
+    await waitForFrames(page, 20);
+
+    expect(await scroller.evaluate((el) => el.scrollTop)).toBe(scrollTop);
+    const card = page.locator('[data-draggable-id="card-0"]');
+    await expect
+      .poll(async () => Math.abs((await card.boundingBox())!.y - placeholder.y))
+      .toBeLessThanOrEqual(1);
+  });
 
   test('keeps the end slot in the footer below the rows', async ({ page }) => {
     const box = await pickUpCard(page, 'footer', 30);

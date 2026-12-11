@@ -19,7 +19,11 @@ import {
 } from '@angular/core';
 import { isPlatformBrowser } from '@angular/common';
 import { VDND_SCROLL_CONTAINER } from '../tokens/scroll-container.token';
-import { VDND_OFFSET_ROWS_VIEWPORT, VDND_VIRTUAL_VIEWPORT } from '../tokens/virtual-viewport.token';
+import {
+  VDND_IN_FLOW_VIEWPORT,
+  VDND_OFFSET_ROWS_VIEWPORT,
+  VDND_VIRTUAL_VIEWPORT,
+} from '../tokens/virtual-viewport.token';
 import { DragStateService } from '../services/drag-state.service';
 import { DroppableDirective } from './droppable.directive';
 import type { VirtualScrollStrategy } from '../models/virtual-scroll-strategy';
@@ -120,6 +124,13 @@ export class VirtualForDirective<T> implements OnInit, OnDestroy {
 
   /** A vdnd-virtual-viewport, whose rows start rowsOffset() px down (see #rowsScrollTop) */
   readonly #offsetRowsViewport = inject(VDND_OFFSET_ROWS_VIEWPORT, { optional: true });
+
+  /** The viewport when its rows' box is in the page's flow (see VDND_IN_FLOW_VIEWPORT) */
+  readonly #inFlowViewport = (() => {
+    const viewport = inject(VDND_IN_FLOW_VIEWPORT, { optional: true });
+    // Not that of an outer list, around the viewport this list is in
+    return viewport !== null && viewport === this.#viewport ? viewport : null;
+  })();
 
   /**
    * Optional parent droppable directive.
@@ -278,14 +289,18 @@ export class VirtualForDirective<T> implements OnInit, OnDestroy {
   });
 
   /**
-   * Height of all the rows. The placeholder adds to it, unless it fills the slot of the dragged
-   * item, which the strategy excludes (a drag within this list).
+   * The height the placeholder adds to the rows: its gap, unless it fills the slot of the dragged
+   * item, which the strategy excludes (a drag within this list)
    */
+  readonly #placeholderRoom = computed(() =>
+    this.#excludedDraggedIndex() < 0 ? (this.#gap()?.height ?? 0) : 0,
+  );
+
+  /** Height of all the rows, with the room the placeholder adds */
   readonly #rowsHeight = computed(() => {
     const strategy = this.#strategy();
     strategy.version();
-    const gap = this.#excludedDraggedIndex() < 0 ? this.#gap() : null;
-    return strategy.getTotalHeight(this.vdndVirtualForOf().length) + (gap?.height ?? 0);
+    return strategy.getTotalHeight(this.vdndVirtualForOf().length) + this.#placeholderRoom();
   });
 
   /**
@@ -443,6 +458,39 @@ export class VirtualForDirective<T> implements OnInit, OnDestroy {
     effect(() => {
       this.#updateViews();
     });
+
+    // A rows' box in the page's flow grows by the room the placeholder makes, as the spacer does
+    const inFlowViewport = this.#inFlowViewport;
+    if (inFlowViewport) {
+      effect(() => inFlowViewport.setPlaceholderGap(this.#placeholderRoom()));
+    }
+
+    // A row dropped in from another list counts at the strategy's estimate until it is measured:
+    // the rows would shrink by the difference for a frame, and a scroll container scrolled near
+    // its end (the page) would clamp its scroll position for good. Give the row the height the
+    // item had, when the app inserted it at the drop index under its draggable ID.
+    effect(() => {
+      const ended = this.#dragState.endedDragState();
+      untracked(() => {
+        const droppableId = this.#effectiveDroppableId();
+        const item = ended?.draggedItem;
+        const index = ended?.placeholderIndex;
+        if (
+          !item ||
+          !droppableId ||
+          index === null ||
+          index === undefined ||
+          this.#dragState.wasCancelled() ||
+          ended?.activeDroppableId !== droppableId ||
+          ended.sourceDroppableId === droppableId
+        ) {
+          return;
+        }
+        if (this.#itemKeys()[index] === item.draggableId) {
+          this.#strategy().setMeasuredHeight(item.draggableId, item.height);
+        }
+      });
+    });
   }
 
   ngOnInit(): void {
@@ -482,6 +530,7 @@ export class VirtualForDirective<T> implements OnInit, OnDestroy {
 
   ngOnDestroy(): void {
     this.#viewportChangeCleanup?.();
+    this.#inFlowViewport?.setPlaceholderGap(0);
     this.#rowRenderer.destroy();
 
     // Clean up spacer element (only if we created one)

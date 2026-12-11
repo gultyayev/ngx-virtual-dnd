@@ -121,7 +121,7 @@ const createRows = (list: string, count: number, height: (index: number) => numb
             </div>
           </ng-container>
         </vdnd-virtual-content>
-        <div class="tc-below">Below the list</div>
+        <div class="tc-below" data-testid="below-page">Below the list</div>
       </div>
     </main>
 
