@@ -165,12 +165,68 @@ jobs:
             } >> "$GITHUB_STEP_SUMMARY"
           fi
 
-  # Single, stable required-status context that aggregates the build/unit job and the whole
-  # E2E matrix. Keeping the job id `quality-checks` (no `name:` override) preserves the check
+  # The library's peer range includes Angular 22, but the lockfile installs Angular 21. This job
+  # installs Angular 22 over it and runs the library as published (built with Angular 21 by
+  # build-and-unit) in the demo built with Angular 22: the unit tests, then Chromium E2E.
+  angular-22:
+    name: Angular 22 (unit tests, E2E chromium)
+    needs: build-and-unit
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout PR merge commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version: '24'
+          cache: 'npm'
+
+      - name: Use pinned npm
+        run: npm install -g "$(node -p "require('./package.json').packageManager.split('+')[0]")"
+
+      - name: Install dependencies
+        run: npm ci
+
+      # The latest Angular 22, with the TypeScript its compiler requires. The Angular 21 lint and
+      # packaging tools don't accept them as peers, and this job runs neither.
+      - name: Install Angular 22
+        run: >-
+          npm install --no-save --legacy-peer-deps
+          @angular/common@22 @angular/compiler@22 @angular/core@22 @angular/forms@22
+          @angular/platform-browser@22 @angular/platform-browser-dynamic@22
+          @angular/platform-server@22 @angular/router@22 @angular/compiler-cli@22
+          @angular/build@22 @angular/cli@22 @angular-devkit/build-angular@22
+          @angular-devkit/core@22 '@angular-devkit/architect@>=0.2200.0 <0.2300.0'
+          typescript@~6.0.0
+
+      # The built library, and a demo built with Angular 21 that the next step replaces
+      - name: Download built library and demo
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: dist-build
+          path: dist/
+
+      - name: Build the demo with Angular 22
+        run: npm run build:demo:pages
+
+      - name: Run unit tests
+        run: npm test -- --silent
+
+      - name: Install Playwright browser
+        run: npx playwright install --with-deps chromium
+
+      - name: Run E2E tests
+        run: npx playwright test --reporter=dot,github --project=chromium
+
+  # Single, stable required-status context that aggregates the build/unit job, the whole E2E
+  # matrix and the Angular 22 job. Keeping the job id `quality-checks` (no `name:` override) preserves the check
   # name branch protection already knows, while `if: always()` guarantees the context is
   # always reported — so it never gets stuck in "Expected — Waiting for status to be reported".
   quality-checks:
-    needs: [build-and-unit, e2e]
+    needs: [build-and-unit, e2e, angular-22]
     if: ${{ always() }}
     runs-on: ubuntu-latest
     steps:
@@ -178,7 +234,8 @@ jobs:
         run: |
           echo "build-and-unit: ${{ needs.build-and-unit.result }}"
           echo "e2e:            ${{ needs.e2e.result }}"
-          if [ "${{ needs.build-and-unit.result }}" != "success" ] || [ "${{ needs.e2e.result }}" != "success" ]; then
+          echo "angular-22:     ${{ needs.angular-22.result }}"
+          if [ "${{ needs.build-and-unit.result }}" != "success" ] || [ "${{ needs.e2e.result }}" != "success" ] || [ "${{ needs.angular-22.result }}" != "success" ]; then
             echo "::error::One or more required checks did not succeed."
             exit 1
           fi
