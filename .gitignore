@@ -47,9 +47,6 @@ Thumbs.db
 
 .stylelintcache
 
-*storybook.log
-storybook-static
-
 /reference
 /playwright-report
 /test-results
