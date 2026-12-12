@@ -18,7 +18,7 @@ These rules prevent common mistakes that cause hard-to-debug issues:
 
 6. **TDD for every bug fix — no exceptions:** Write a failing test first, run it to confirm it fails (this proves the bug exists), implement the fix, confirm it passes. Never write the fix first.
 
-7. **Run ESLint on changed files:** Before considering a task done, run `npm run lint` or `npx eslint --flag v10_config_lookup_from_file <changed-files>` to catch formatting and style issues. Lefthook pre-commit checks the same rules; running manually catches issues earlier.
+7. **Run ESLint on changed files:** Before considering a task done, run `npm run lint` or `npx eslint <changed-files>` to catch formatting and style issues. Lefthook pre-commit checks the same rules; running manually catches issues earlier.
 
 8. **Test fails = you broke it:** If a test fails after your changes, fix it before declaring done.
 
