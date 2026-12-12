@@ -188,6 +188,8 @@ function measureSourceIndex(
   if (droppableId) {
     const strategy = deps.dragIndexCalculator.getStrategyForDroppable(droppableId);
     if (strategy) {
+      // At the row's measured top edge: in Chromium, WebKit and Firefox it never comes out above
+      // the row's slot, at fractional device pixel ratios or under fractional transforms either
       return strategy.findIndexAtOffset(relativeY);
     }
   }
