@@ -2,6 +2,46 @@
 
 All notable changes to this project will be documented in this file. See [commit-and-tag-version](https://github.com/absolute-version/commit-and-tag-version) for commit guidelines.
 
+## [3.7.0](https://github.com/gultyayev/ngx-virtual-dnd/compare/v3.6.6...v3.7.0) (2026-12-12)
+
+### Features
+
+- **lib:** make droppable IDs optional and inherit them in virtual lists ([d348e06](https://github.com/gultyayev/ngx-virtual-dnd/commit/d348e06e15c8605fa0221d2dd7ac683bba188754))
+- **lib:** opt into drag previews above native dialogs and popovers ([d4fd0ea](https://github.com/gultyayev/ngx-virtual-dnd/commit/d4fd0eaea394694b7f403f2cf24bfe4933a23327))
+- **lib:** warn of a missing drag preview and rows not itemHeight tall ([ab15945](https://github.com/gultyayev/ngx-virtual-dnd/commit/ab159453de6ead4f0a02f7b0578dc183c84c43cb))
+
+### Bug Fixes
+
+- **lib:** cap a tall preview's probe in vdnd-virtual-viewport ([9994410](https://github.com/gultyayev/ngx-virtual-dnd/commit/99944104fb662777ecfae6d81a2048957a30be06))
+- **lib:** clear the pending class before drag pickup ([7d055f3](https://github.com/gultyayev/ngx-virtual-dnd/commit/7d055f38885eb658ed68b1c6f7c880a61dfe7480))
+- **lib:** clone a row picked up again during its drop animation ([4f5a959](https://github.com/gultyayev/ngx-virtual-dnd/commit/4f5a9590cc9821d6400f66c52d99b4bbae5cc135))
+- **lib:** count a viewport placeholder above the rows in the rendered range ([cfe4a89](https://github.com/gultyayev/ngx-virtual-dnd/commit/cfe4a895a8d7926a95471fd6ea8ba8350dcd3b7f))
+- **lib:** grow page-scrolled content with the placeholder of another list's item ([565f87b](https://github.com/gultyayev/ngx-virtual-dnd/commit/565f87b660bebc342474e4186f645cb3611bdcb3))
+- **lib:** hit-test again when a scroll moves the lists under the pointer ([ca0f1b1](https://github.com/gultyayev/ngx-virtual-dnd/commit/ca0f1b117ea08c28cacff229e840d5525460be32))
+- **lib:** ignore key auto-repeat for keyboard pick-up and drop ([55e6313](https://github.com/gultyayev/ngx-virtual-dnd/commit/55e6313145bdff241c5318a08d3d9dec0dfae491))
+- **lib:** keep a drag's keys and the page's keys apart ([84d044e](https://github.com/gultyayev/ngx-virtual-dnd/commit/84d044e5e7678e9ce37babd383a832a44522c5da))
+- **lib:** keep a list in a vdndScrollable apart from the list around it ([af28b4b](https://github.com/gultyayev/ngx-virtual-dnd/commit/af28b4bfca1e6b15f28864f5886166be4ee65e9d))
+- **lib:** keep a plain list's source index on the dragged item ([8219de2](https://github.com/gultyayev/ngx-virtual-dnd/commit/8219de23fc727afcdebe8c26f1416776c689b59b))
+- **lib:** keep a virtual list's source index on the dragged item ([2fcfe40](https://github.com/gultyayev/ngx-virtual-dnd/commit/2fcfe4065b881cbb84073ecce0fbf7755b3e8d22))
+- **lib:** keep component-scoped styles in the default preview ([9e4d56c](https://github.com/gultyayev/ngx-virtual-dnd/commit/9e4d56c6cd5c712872d4cc982cf3a9211ff981b0))
+- **lib:** keep offscreen rows mounted without losing inline styles ([a9917a4](https://github.com/gultyayev/ngx-virtual-dnd/commit/a9917a4917b0eda725e50b0780609d42d03bffb4))
+- **lib:** keep the registration of a list that shares its ID for a while ([e1473e5](https://github.com/gultyayev/ngx-virtual-dnd/commit/e1473e588a7602e2362cf42f838c51422f8c2d52))
+- **lib:** keep the rows of a list while it is hidden ([1f98843](https://github.com/gultyayev/ngx-virtual-dnd/commit/1f988431ae5c7a03a4ebe16a055a747e92603745))
+- **lib:** keep vdnd-virtual-scroll rows in place below an off-screen placeholder ([401381e](https://github.com/gultyayev/ngx-virtual-dnd/commit/401381ef79eefd548b176ba78566bfae6292bc1b))
+- **lib:** let a tall preview grabbed below its middle reach the end of a list ([3f54ddb](https://github.com/gultyayev/ngx-virtual-dnd/commit/3f54ddb0944d276d7ef44eae0a61a5575e9465db))
+- **lib:** measure a list nested in a page-scroll row as its own ([f93ee03](https://github.com/gultyayev/ngx-virtual-dnd/commit/f93ee03d743c2bda72505d08d91c43d72b804618))
+- **lib:** measure a recycled row as the row of the item it renders ([5c98611](https://github.com/gultyayev/ngx-virtual-dnd/commit/5c98611dc5aafbda8bdc0eef6fb85edf2a9b6a89))
+- **lib:** move only the rows out of order in *vdndVirtualFor ([3fa7c90](https://github.com/gultyayev/ngx-virtual-dnd/commit/3fa7c904c290f08d0615a151a9f5670a821aa859))
+- **lib:** place the viewport placeholder by its slot after a jump ([bb0c67d](https://github.com/gultyayev/ngx-virtual-dnd/commit/bb0c67d5fa6e76c9715d9d3bd0638f99906062e1))
+- **lib:** scroll a board sideways to the target of a keyboard drag ([920b124](https://github.com/gultyayev/ngx-virtual-dnd/commit/920b12439094ac0c1cc513d31baafcc4c8d31845))
+- **lib:** show the option chosen in a select in the drag preview ([e1e6f2a](https://github.com/gultyayev/ngx-virtual-dnd/commit/e1e6f2a05fa20f86f7a6a74b3b9dffffe4a70545))
+- **lib:** skip ambiguous drops and warn about duplicate list IDs ([2f89d9d](https://github.com/gultyayev/ngx-virtual-dnd/commit/2f89d9d95b65a2472ba561cf77233bb5967b51ff))
+- **lib:** skip an animation the browser rejects ([9ebb348](https://github.com/gultyayev/ngx-virtual-dnd/commit/9ebb348e853ea5660829a46b88208ca96fe63ae3))
+- **lib:** start a drag from a row with an empty canvas ([2c7a000](https://github.com/gultyayev/ngx-virtual-dnd/commit/2c7a000950e74d052d7f84320d3755a338625a11))
+- **lib:** switch lists in DOM order during keyboard drags ([fb18760](https://github.com/gultyayev/ngx-virtual-dnd/commit/fb18760bb56c9f01d462cb8cff3378f979f58788))
+- **lib:** track keyboard previews on movement and during placeholder slides ([e2535c7](https://github.com/gultyayev/ngx-virtual-dnd/commit/e2535c7c03e435f300aa03f423842831bed399d4))
+- **lib:** warn when applyMove can't find the dragged item ([aa4046d](https://github.com/gultyayev/ngx-virtual-dnd/commit/aa4046dc5a2cdc867120d8421fed2e5e3c79b7ef))
+
 ## [3.6.6](https://github.com/gultyayev/ngx-virtual-dnd/compare/v3.6.5...v3.6.6) (2026-11-12)
 
 ### Bug Fixes
