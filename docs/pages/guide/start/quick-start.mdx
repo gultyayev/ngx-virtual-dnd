@@ -22,7 +22,7 @@ This page builds a sortable list of 1,000 tasks.
 1. **`vdndGroup="tasks"`** names the group that draggables and drop targets belong to. Items can only move between drop targets in the same group. A group is required even for a single list; without one, dragging is disabled.
 2. **The item template** is declared _inside_ the `vdndGroup` element. Angular templates resolve dependency injection where they are declared, so this is how each draggable finds its group.
 3. **`[vdndDraggable]="task.id"`** makes each row draggable. The ID must equal what `itemIdFn` returns for that item, and it must sit on the template's root element.
-4. **`<vdnd-sortable-list>`** renders the visible rows. `itemHeight` is the row height in pixels and `containerHeight` is the height of the scroll area.
+4. **`<vdnd-sortable-list>`** renders the visible rows. Its list ID is generated automatically. Give it a `droppableId` if you need to address the list by name. `itemHeight` is the row height in pixels and `containerHeight` is the height of the scroll area.
 5. **`(drop)`** fires when an item is dropped. The library never changes your data. `reorderItems()` applies the move to the `tasks` signal.
 6. **`<vdnd-drag-preview />`** renders the element that follows the pointer. Place it once, anywhere in the template.
 

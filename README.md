@@ -47,6 +47,12 @@ interface Task {
     DraggableDirective,
     DragPreviewComponent,
   ],
+  styles: `
+    .row {
+      box-sizing: border-box;
+      height: 48px; /* Matches itemHeight */
+    }
+  `,
   template: `
     <div vdndGroup="tasks">
       <ng-template #taskTpl let-task>
@@ -54,7 +60,6 @@ interface Task {
       </ng-template>
 
       <vdnd-sortable-list
-        droppableId="backlog"
         [items]="tasks()"
         [itemHeight]="48"
         [containerHeight]="400"

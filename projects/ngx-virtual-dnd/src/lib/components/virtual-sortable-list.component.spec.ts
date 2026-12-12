@@ -1,6 +1,8 @@
 import { ChangeDetectionStrategy, Component } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { VirtualSortableListComponent } from './virtual-sortable-list.component';
+import { DroppableDirective } from '../directives/droppable.directive';
+import { DragIndexCalculatorService } from '../services/drag-index-calculator.service';
 import { DraggableDirective } from '../directives/draggable.directive';
 import { DragStateService } from '../services/drag-state.service';
 import {
@@ -15,6 +17,30 @@ interface Item {
 }
 
 const ITEMS: Item[] = [{ id: 'a' }, { id: 'b' }, { id: 'c' }, { id: 'd' }];
+
+@Component({
+  imports: [VirtualSortableListComponent, DraggableDirective, DroppableDirective],
+  template: `
+    <vdnd-sortable-list
+      group="g"
+      [items]="items"
+      [itemHeight]="50"
+      [containerHeight]="200"
+      [itemIdFn]="getId"
+      [itemTemplate]="tpl"
+      (drop)="drops.push($event)"
+    />
+    <ng-template #tpl let-item>
+      <div [vdndDraggable]="item.id" vdndDraggableGroup="g">{{ item.id }}</div>
+    </ng-template>
+    <div vdndDroppable vdndDroppableGroup="g" (drop)="drops.push($event)"></div>
+  `,
+})
+class AnonymousLists {
+  items = ITEMS;
+  drops: DropEvent[] = [];
+  getId = (item: Item): string => item.id;
+}
 
 // Does not listen to placeholderMove: a placeholder move must not re-render it
 @Component({
@@ -202,6 +228,43 @@ describe('VirtualSortableListComponent', () => {
   });
 
   afterEach(() => dragState.endDrag());
+
+  it('shares a stable generated list ID with its scroller and routes drops to another unnamed list', () => {
+    const fixture = TestBed.createComponent(AnonymousLists);
+    fixture.detectChanges();
+    const root: HTMLElement = fixture.nativeElement;
+    const ids = () =>
+      Array.from(root.querySelectorAll('[data-droppable-id]'), (el) =>
+        el.getAttribute('data-droppable-id'),
+      );
+    const [source, target] = ids();
+    expect(source).toBeTruthy();
+    expect(target).toBeTruthy();
+    expect(source).not.toBe(target);
+    if (!source || !target) return;
+    const calculator = TestBed.inject(DragIndexCalculatorService);
+    expect(calculator.getStrategyForDroppable(source)?.getItemHeight(0)).toBe(50);
+    root
+      .querySelector('[data-draggable-id="a"]')!
+      .dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true }));
+    fixture.detectChanges();
+    expect(dragState.sourceDroppableId()).toBe(source);
+    dragState.updateDragPosition({
+      cursorPosition: { x: 0, y: 0 },
+      activeDroppableId: target,
+      placeholderId: END_OF_LIST,
+      placeholderIndex: 0,
+    });
+    dragState.endDrag();
+    fixture.detectChanges();
+    expect(ids()).toEqual([source, target]);
+    expect(fixture.componentInstance.drops).toMatchObject([
+      {
+        source: { droppableId: source, draggableId: 'a' },
+        destination: { droppableId: target, index: 0 },
+      },
+    ]);
+  });
 
   it('does not re-render a host that does not listen to placeholderMove', () => {
     const fixture = TestBed.createComponent(SilentHostComponent);

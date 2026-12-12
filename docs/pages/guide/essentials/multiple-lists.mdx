@@ -17,7 +17,7 @@ Three details make this work:
 
 - Both `<vdnd-sortable-list>` elements are inside the same `vdndGroup`, and so is the shared item template.
 - **Both lists bind `(drop)`.** The event fires on the destination list only, so a list without a handler silently rejects items.
-- `moveItem()` receives every list, keyed by `droppableId`. It handles moves within a list as well as between lists. If a droppable ID is missing from the map, the drop is ignored and a warning is logged in dev mode.
+- Give each list a unique `droppableId` when using `moveItem()`. The helper receives every list, keyed by `droppableId`. It handles moves within a list as well as between lists. If a droppable ID is missing from the map, the drop is ignored and a warning is logged in dev mode.
 
 ## A board with any number of columns
 

@@ -96,7 +96,6 @@ class SortableListOutputsDirective {
         [itemIdFn]="itemIdFn()"
         [trackByFn]="trackByFn()"
         [itemTemplate]="itemTemplate()"
-        [droppableId]="droppableId()"
         [autoStickyDraggedItem]="true"
         [containerHeight]="containerHeight()"
         [overscan]="overscan()"
@@ -116,10 +115,8 @@ class SortableListOutputsDirective {
   `,
 })
 export class VirtualSortableListComponent<T> {
-  // ========== Required Inputs ==========
-
-  /** Unique identifier for this droppable list */
-  droppableId = input.required<string>();
+  /** Optional unique list name for drag events and moveItem. */
+  droppableId = input('');
 
   /**
    * Drag-and-drop group name.

@@ -51,7 +51,7 @@ import { listItems } from '../utils/list-draggables';
 @Directive({
   selector: '[vdndDroppable]',
   host: {
-    '[attr.data-droppable-id]': 'vdndDroppable()',
+    '[attr.data-droppable-id]': 'resolvedId()',
     '[attr.data-droppable-group]': 'effectiveGroup()',
     '[attr.data-droppable-disabled]': 'disabled() || null',
     '[attr.data-constrain-to-container]': 'constrainToContainer() || null',
@@ -69,8 +69,12 @@ export class DroppableDirective implements OnDestroy {
   readonly #ngZone = inject(NgZone);
   readonly #parentGroup = inject(VDND_GROUP_TOKEN, { optional: true });
 
-  /** Unique identifier for this droppable */
-  vdndDroppable = input.required<string>();
+  /** Optional list name for drop events and helpers that address lists by ID. */
+  vdndDroppable = input('');
+
+  readonly #generatedId = this.#registry.createId();
+  /** The identity shared by this list, its scroller and its drag events. */
+  readonly resolvedId = computed(() => this.vdndDroppable() || this.#generatedId);
 
   /**
    * Drag-and-drop group name.
@@ -85,7 +89,7 @@ export class DroppableDirective implements OnDestroy {
   readonly effectiveGroup = createEffectiveGroupSignal({
     explicitGroup: this.vdndDroppableGroup,
     parentGroup: this.#parentGroup,
-    elementId: this.vdndDroppable,
+    elementId: this.resolvedId,
     elementType: 'droppable',
   });
 
@@ -117,7 +121,7 @@ export class DroppableDirective implements OnDestroy {
   /** Whether this droppable is currently being targeted */
   readonly isActive = computed(() => {
     const activeId = this.#dragState.activeDroppableId();
-    return activeId === this.vdndDroppable() && !this.disabled();
+    return activeId === this.resolvedId() && !this.disabled();
   });
 
   /**
@@ -146,7 +150,7 @@ export class DroppableDirective implements OnDestroy {
       placeholderIndex: this.#dragState.placeholderIndex(),
       // Without a known source index there is no hidden-source adjustment to undo
       sourceDroppableId: sourceIndex === null ? null : this.#dragState.sourceDroppableId(),
-      activeDroppableId: this.vdndDroppable(),
+      activeDroppableId: this.resolvedId(),
     });
   });
 
@@ -163,7 +167,7 @@ export class DroppableDirective implements OnDestroy {
     createAutoScrollRegistration({
       autoScrollService: this.#autoScroll,
       getElement: () => this.#elementRef.nativeElement,
-      getId: () => this.vdndDroppable(),
+      getId: () => this.resolvedId(),
       enabled: () => this.autoScrollEnabled(),
       config: () => this.autoScrollConfig(),
       // Register whenever a group is resolved; do NOT gate on scrollability. DOM size is
@@ -192,7 +196,7 @@ export class DroppableDirective implements OnDestroy {
       onCleanup(
         this.#registry.register(
           this.#elementRef.nativeElement,
-          this.vdndDroppable(),
+          this.resolvedId(),
           group,
           (endedState) => this.#handleDrop(endedState),
         ),
@@ -239,7 +243,7 @@ export class DroppableDirective implements OnDestroy {
     this.#placeholderTrackedDrag = draggedItem;
     const sourceDroppableId = this.#dragState.sourceDroppableId();
     const sourceIndex = this.#dragState.sourceIndex();
-    if (isFirstPlacement && sourceDroppableId === this.vdndDroppable() && sourceIndex !== null) {
+    if (isFirstPlacement && sourceDroppableId === this.resolvedId() && sourceIndex !== null) {
       if (currentIndex === sourceIndex) {
         return;
       }
@@ -249,7 +253,7 @@ export class DroppableDirective implements OnDestroy {
     this.placeholderMove.emit({
       draggableId: draggedItem.draggableId,
       sourceDroppableId: sourceDroppableId ?? '',
-      droppableId: this.vdndDroppable(),
+      droppableId: this.resolvedId(),
       previousIndex,
       currentIndex,
       data: draggedItem.data,
@@ -263,7 +267,7 @@ export class DroppableDirective implements OnDestroy {
    */
   #handleDrop(state: DragState): boolean {
     // A target disabled at release is not a valid drop (dragEnd reports no destination).
-    if (this.disabled() || !state.draggedItem || state.activeDroppableId !== this.vdndDroppable()) {
+    if (this.disabled() || !state.draggedItem || state.activeDroppableId !== this.resolvedId()) {
       return false;
     }
 
@@ -287,7 +291,7 @@ export class DroppableDirective implements OnDestroy {
       sourceIndex,
       placeholderIndex,
       sourceDroppableId,
-      activeDroppableId: this.vdndDroppable(),
+      activeDroppableId: this.resolvedId(),
     });
 
     const event: DropEvent = {
@@ -298,7 +302,7 @@ export class DroppableDirective implements OnDestroy {
         data: state.draggedItem.data,
       },
       destination: {
-        droppableId: this.vdndDroppable(),
+        droppableId: this.resolvedId(),
         placeholderId,
         index: destinationIndex,
         data: this.vdndDroppableData(),

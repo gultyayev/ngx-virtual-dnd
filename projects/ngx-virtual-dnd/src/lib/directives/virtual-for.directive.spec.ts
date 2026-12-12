@@ -7,6 +7,8 @@ import {
 } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
+import { DroppableDirective } from './droppable.directive';
+import { DragIndexCalculatorService } from '../services/drag-index-calculator.service';
 import { VirtualForDirective } from './virtual-for.directive';
 import { DraggableDirective } from './draggable.directive';
 import { ScrollableDirective } from './scrollable.directive';
@@ -36,6 +38,31 @@ class MockResizeObserver {
   unobserve = jest.fn();
   disconnect = jest.fn();
 }
+
+@Component({
+  imports: [VirtualViewportComponent, VirtualForDirective, DroppableDirective],
+  template: `
+    <vdnd-virtual-viewport vdndDroppable vdndDroppableGroup="g" [itemHeight]="60">
+      <div *vdndVirtualFor="let item of items; trackBy: key">{{ item }}</div>
+    </vdnd-virtual-viewport>
+  `,
+})
+class AnonymousViewport {
+  readonly items = ['one', 'two'];
+  readonly key = (_index: number, item: string): string => item;
+}
+
+it('registers a virtual-for strategy under its viewport’s generated ID', () => {
+  const fixture = TestBed.createComponent(AnonymousViewport);
+  fixture.detectChanges();
+  const root: HTMLElement = fixture.nativeElement;
+  const id = root.querySelector('[data-droppable-id]')?.getAttribute('data-droppable-id');
+  expect(id).toBeTruthy();
+  const calculator = TestBed.inject(DragIndexCalculatorService);
+  expect(calculator.getStrategyForDroppable(id!)?.getItemHeight(0)).toBe(60);
+  fixture.destroy();
+  expect(calculator.getStrategyForDroppable(id!)).toBeUndefined();
+});
 
 @Component({
   template: `

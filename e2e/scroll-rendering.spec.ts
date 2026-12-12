@@ -11,16 +11,21 @@ import { blankPxPerFrame, ViewChange } from './fixtures/scroll-coverage';
 interface List {
   name: string;
   path: string;
-  droppableId: string;
+  droppableId?: string;
   /** Where its rows cover the whole viewport: past any header above them */
   start: number;
+}
+
+function listLocator(page: Page, list: List) {
+  return page.locator(
+    list.droppableId ? `[data-droppable-id="${list.droppableId}"]` : '[data-droppable-id]',
+  );
 }
 
 /** The docs' Quick start: 48px rows, overscan 3 (144px), a fixed containerHeight */
 const SORTABLE_LIST: List = {
   name: 'vdnd-sortable-list',
   path: '/examples/quick-start',
-  droppableId: 'backlog',
   start: 0,
 };
 /** 50px rows, overscan 3 (150px), sized by CSS */
@@ -63,10 +68,11 @@ async function blankPx(
 ): Promise<{ blank: number[]; errors: string[] }> {
   const errors = collectPageErrors(page);
   await page.goto(list.path);
-  await expect(
-    page.locator(`[data-droppable-id="${list.droppableId}"] [data-draggable-id]`).first(),
-  ).toBeVisible();
-  const blank = await blankPxPerFrame(page, list.droppableId, list.start, change);
+  const droppable = listLocator(page, list);
+  await expect(droppable.locator('[data-draggable-id]').first()).toBeVisible();
+  const id = await droppable.getAttribute('data-droppable-id');
+  if (!id) throw new Error('Missing list ID');
+  const blank = await blankPxPerFrame(page, id, list.start, change);
   return { blank, errors: errors.unexpected() };
 }
 
@@ -109,7 +115,7 @@ test.describe('Showing and resizing', () => {
   for (const list of [SORTABLE_LIST, VIEWPORT, SCROLLABLE, DYNAMIC_LIST]) {
     test(`${list.name} keeps its rows while hidden`, async ({ page }) => {
       await page.goto(list.path, { waitUntil: 'domcontentloaded' });
-      const droppable = page.locator(`[data-droppable-id="${list.droppableId}"]`);
+      const droppable = listLocator(page, list);
       await expect(droppable.locator('[data-draggable-id]').first()).toBeVisible();
 
       const lost = await droppable.evaluate(async (droppable) => {

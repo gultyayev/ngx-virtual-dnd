@@ -34,6 +34,13 @@ export class DroppableRegistryService {
 
   readonly #byId = new Map<string, DroppableRegistration[]>();
 
+  #nextId = 0;
+
+  /** One identity per mounted list, scoped to this application's registry. */
+  createId(): string {
+    return `vdnd-auto-${++this.#nextId}`;
+  }
+
   readonly #listeners = new Set<(group: string) => void>();
 
   /**

@@ -26,6 +26,7 @@ import {
   ViewContainerRef,
 } from '@angular/core';
 import { isPlatformBrowser } from '@angular/common';
+import { DroppableDirective } from '../directives/droppable.directive';
 import { DragStateService } from '../services/drag-state.service';
 import { AutoScrollConfig, AutoScrollService } from '../services/auto-scroll.service';
 import { KeyboardDragService } from '../services/keyboard-drag.service';
@@ -329,9 +330,13 @@ export class VirtualScrollContainerComponent<T>
 
   /**
    * ID of the droppable this virtual scroll belongs to.
-   * Required for placeholder positioning.
+   * Defaults to the enclosing vdndDroppable.
    */
   droppableId = input<string>();
+  readonly #droppable = inject(DroppableDirective, { optional: true });
+  readonly #effectiveDroppableId = computed(
+    () => this.droppableId() || this.#droppable?.resolvedId(),
+  );
 
   /**
    * Reuse the views of rows that scroll out to render the rows that scroll in, instead of
@@ -538,7 +543,7 @@ export class VirtualScrollContainerComponent<T>
     const draggedId = this.draggedItemId();
     if (!draggedId) return -1;
 
-    const droppableId = this.droppableId();
+    const droppableId = this.#effectiveDroppableId();
     const sourceDroppableId = this.#dragState.sourceDroppableId();
     if (droppableId && sourceDroppableId && droppableId !== sourceDroppableId) return -1;
 
@@ -561,7 +566,7 @@ export class VirtualScrollContainerComponent<T>
   /** Whether the placeholder should be shown in this container */
   protected readonly shouldShowPlaceholder = computed(() => {
     if (!this.#dragState.isDragging()) return false;
-    return this.#dragState.activeDroppableId() === this.droppableId();
+    return this.#dragState.activeDroppableId() === this.#effectiveDroppableId();
   });
 
   /** The placeholder index when placeholder should be shown */
@@ -711,8 +716,7 @@ export class VirtualScrollContainerComponent<T>
       itemCount: () => this.items().length,
       itemKeys: this.#itemIds,
       keySnapshot: this.#keySnapshot,
-      // Read when the effect runs: a subclass can override the input with a field of its own
-      droppableId: () => this.droppableId(),
+      droppableId: this.#effectiveDroppableId,
       excludedIndex: this.#draggedItemIndex,
       placeholderHeight: this.placeholderHeight,
     });
@@ -722,7 +726,7 @@ export class VirtualScrollContainerComponent<T>
     // move never lands outside the rendered range; this effect re-runs it when item
     // measurements or the viewport height change during the drag.
     effect((onCleanup) => {
-      const droppableId = this.droppableId();
+      const droppableId = this.#effectiveDroppableId();
       if (!droppableId) return;
       const reveal = (): void => untracked(() => this.#revealPlaceholder());
       this.#keyboardDrag.registerRevealer(droppableId, reveal);
@@ -844,7 +848,7 @@ export class VirtualScrollContainerComponent<T>
     // Only apply when this droppable is active during keyboard drag
     if (!this.#dragState.isKeyboardDrag()) return;
     const activeDroppable = this.#dragState.activeDroppableId();
-    if (activeDroppable !== this.droppableId()) return;
+    if (activeDroppable !== this.#effectiveDroppableId()) return;
 
     // The placeholder renders before the item at placeholderIndex. Below the source in the
     // same list that is keyboardTargetIndex + 1: the dragged item's slot is excluded.
@@ -1105,7 +1109,7 @@ export class VirtualScrollContainerComponent<T>
    * was out of view too) leaves the list where the user left it.
    */
   #revealDroppedItem(): void {
-    const droppableId = this.droppableId();
+    const droppableId = this.#effectiveDroppableId();
     const ended = this.#dragState.endedDragState();
     const placeholderIndex = ended?.placeholderIndex ?? -1;
     if (

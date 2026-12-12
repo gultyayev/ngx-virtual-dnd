@@ -26,7 +26,7 @@ High-level component combining droppable, virtual scroll, and placeholder. Defau
 
 | Input | Type | Default | Required | Description |
 |-------|------|---------|----------|-------------|
-| `droppableId` | `string` | - | Yes | Unique ID for this droppable container |
+| `droppableId` | `string` | generated | No | Unique ID for this list |
 | `items` | `T[]` | - | Yes | Array of items to render |
 | `itemHeight` | `number` | - | Yes | Item height in pixels (exact for fixed, estimate for dynamic) |
 | `itemIdFn` | `(item: T) => string` | - | Yes | Returns each item's ID. Must equal the `vdndDraggable` value rendered for that item |
@@ -68,7 +68,7 @@ Low-level virtual scroll container. Use with `DroppableDirective` for custom lay
 | `itemHeight` | `number` | - | Yes | Item height in pixels |
 | `itemIdFn` | `(item: T) => string` | - | Yes | Returns each item's ID. Must equal the `vdndDraggable` value rendered for that item |
 | `itemTemplate` | `TemplateRef<VirtualScrollItemContext<T>>` | - | Yes | Template for rendering each item |
-| `droppableId` | `string` | `undefined` | No | ID of the enclosing `vdndDroppable`. Needed for the placeholder to appear in this list |
+| `droppableId` | `string` | inherited | No | Defaults to the enclosing `vdndDroppable` ID |
 | `scrollContainerId` | `string` | `undefined` | No | ID for auto-scroll registration |
 | `autoScrollEnabled` | `boolean` | `true` | No | Enable edge auto-scrolling |
 | `autoScrollConfig` | `Partial<AutoScrollConfig>` | `{}` | No | Auto-scroll configuration |
@@ -237,7 +237,7 @@ Marks an element as a drop target.
 
 | Input | Type | Default | Required | Description |
 |-------|------|---------|----------|-------------|
-| `vdndDroppable` | `string` | - | Yes | Droppable ID, unique on the page |
+| `vdndDroppable` | `string` | generated | No | Bare attribute or a unique list ID |
 | `vdndDroppableGroup` | `string` | `undefined` | No* | Group name. *Required unless inherited from a `vdndGroup` ancestor |
 | `vdndDroppableData` | `unknown` | `undefined` | No | Custom data (available in `DropDestination.data`) |
 | `disabled` | `boolean` | `false` | No | Disable dropping. Excluded from pointer hit-testing and keyboard cross-list navigation; releasing over it fires no `drop` and yields `dragEnd` with `destinationIndex: null` |

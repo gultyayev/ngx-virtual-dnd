@@ -33,15 +33,15 @@ Makes an element draggable with mouse, touch and keyboard. See [Drag behavior](/
 
 Marks an element as a drop target.
 
-| Input                  | Type                        | Default      | Description                                                                                      |
-| ---------------------- | --------------------------- | ------------ | ------------------------------------------------------------------------------------------------ |
-| `vdndDroppable`        | `string`                    | **required** | Unique ID on the page                                                                            |
-| `vdndDroppableGroup`   | `string`                    | —            | Group name. Required unless inherited from a `vdndGroup` ancestor                                |
-| `vdndDroppableData`    | `unknown`                   | —            | Arbitrary data, delivered as `DropEvent.destination.data`                                        |
-| `disabled`             | `boolean`                   | `false`      | Skip this target for pointer and keyboard; releasing over it emits no `drop`                     |
-| `autoScrollEnabled`    | `boolean`                   | `true`       | Scroll when dragging near the edges                                                              |
-| `autoScrollConfig`     | `Partial<AutoScrollConfig>` | `{}`         | Auto-scroll tuning                                                                               |
-| `constrainToContainer` | `boolean`                   | `false`      | Keep the preview and drop position inside the nearest `vdndScrollable` ancestor, or this element |
+| Input                  | Type                        | Default   | Description                                                                                      |
+| ---------------------- | --------------------------- | --------- | ------------------------------------------------------------------------------------------------ |
+| `vdndDroppable`        | `string`                    | generated | Use a bare attribute or supply an ID unique across mounted lists                                 |
+| `vdndDroppableGroup`   | `string`                    | —         | Group name. Required unless inherited from a `vdndGroup` ancestor                                |
+| `vdndDroppableData`    | `unknown`                   | —         | Arbitrary data, delivered as `DropEvent.destination.data`                                        |
+| `disabled`             | `boolean`                   | `false`   | Skip this target for pointer and keyboard; releasing over it emits no `drop`                     |
+| `autoScrollEnabled`    | `boolean`                   | `true`    | Scroll when dragging near the edges                                                              |
+| `autoScrollConfig`     | `Partial<AutoScrollConfig>` | `{}`      | Auto-scroll tuning                                                                               |
+| `constrainToContainer` | `boolean`                   | `false`   | Keep the preview and drop position inside the nearest `vdndScrollable` ancestor, or this element |
 
 | Output            | Type                   | Description                                                                    |
 | ----------------- | ---------------------- | ------------------------------------------------------------------------------ |
@@ -113,7 +113,12 @@ It always recycles rows: the view of a row that scrolls out renders a row that s
 Used directly in a `vdndScrollable` element (no viewport component), it positions each row absolutely at its offset and opens a gap for the drag placeholder by moving the rows after it down. The rows scroll with the element only if it is their containing block, so when neither the element nor an element between it and the rows is positioned, the directive sets `position: relative` on it.
 
 ```angular-html
-<div vdndScrollable vdndDroppable="tasks" (drop)="onDrop($event)" style="overflow: auto; height: 400px">
+<div
+  vdndScrollable
+  vdndDroppable="tasks"
+  (drop)="onDrop($event)"
+  style="overflow: auto; height: 400px"
+>
   <ng-container *vdndVirtualFor="let task of tasks(); itemHeight: 48; trackBy: trackById">
     <div [vdndDraggable]="task.id">{{ task.title }}</div>
   </ng-container>

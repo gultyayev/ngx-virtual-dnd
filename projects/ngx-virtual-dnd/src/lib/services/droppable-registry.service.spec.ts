@@ -203,6 +203,18 @@ describe('DroppableRegistryService', () => {
       expect(registry.getById('a')).toBeNull();
     });
 
+    it('allows a render to replace a list without a spurious warning', () => {
+      const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+      const unregister = registry.register(makeElement(), 'tasks', 'g');
+      const replacement = makeElement();
+      registry.register(replacement, 'tasks', 'g');
+      unregister();
+      TestBed.tick();
+      expect(registry.getById('tasks')).toBe(replacement);
+      expect(warn).not.toHaveBeenCalled();
+      warn.mockRestore();
+    });
+
     it('does not resolve an ambiguous ID', () => {
       // A re-rendered list can briefly have two elements with the same id.
       const first = makeElement();

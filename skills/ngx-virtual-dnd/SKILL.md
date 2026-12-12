@@ -36,7 +36,7 @@ These mistakes produce no build error, only a list that does not drag or drops w
 
 3. **The `vdndDraggable` ID must equal the item's list ID** — `itemIdFn(item)` for `vdnd-sortable-list` / `vdnd-virtual-scroll`, or the `trackBy` key for `*vdndVirtualFor`. The list uses it to keep the dragged item rendered while it is scrolled out of view, to exclude it from layout math, and to find elements for height measurement. IDs are strings; convert numeric IDs (e.g. `String(item.id)`) the same way in both places.
 
-4. **Draggable IDs must be unique across all lists, and droppable IDs unique on the page.** Drag state is a single app-wide service: every draggable whose ID matches the dragged ID is treated as being dragged and hidden. This includes hidden lists on stacked pages. Duplicate droppable IDs are unsupported. Development builds warn about collisions and the library skips ambiguous drops.
+4. Omit `droppableId` on sortable lists or use a bare `vdndDroppable` to generate an ID for the lifetime of the list. Reserve the `vdnd-auto-` prefix for the library. Give lists explicit names for `moveItem()`. **Draggable IDs must be unique across all lists, and droppable IDs unique on the page.** Drag state is a single app-wide service: every draggable whose ID matches the dragged ID is treated as being dragged and hidden. This includes hidden lists on stacked pages. Duplicate droppable IDs are unsupported. Development builds warn about collisions and the library skips ambiguous drops.
 
 5. **Render `<vdnd-drag-preview />` once** (anywhere — it moves itself to a body-level overlay). Without it, drag works but nothing follows the pointer (dev mode warns at the first drag).
 
@@ -204,7 +204,6 @@ All of them support dynamic heights, auto-scroll, keyboard dragging and cross-li
 
       <div vdndDroppable="list-1" (drop)="onDrop($event)">
         <vdnd-virtual-scroll
-          droppableId="list-1"
           [items]="items()"
           [itemHeight]="50"
           [containerHeight]="400"
@@ -227,7 +226,7 @@ export class ListComponent {
 }
 ```
 
-Pass the same ID to `vdndDroppable` and to `droppableId` on `vdnd-virtual-scroll` — the scroller needs it to show the placeholder. `vdnd-virtual-scroll` also exposes `scrollTo(px)`, `scrollToIndex(i)`, `scrollBy(delta)`, `getScrollTop()` and `getScrollHeight()` (get it with `viewChild(VirtualScrollContainerComponent)`).
+The scroller inherits the enclosing `vdndDroppable` ID. `vdnd-virtual-scroll` also exposes `scrollTo(px)`, `scrollToIndex(i)`, `scrollBy(delta)`, `getScrollTop()` and `getScrollHeight()` (get it with `viewChild(VirtualScrollContainerComponent)`).
 
 ### Page-level scroll
 

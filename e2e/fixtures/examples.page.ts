@@ -28,6 +28,12 @@ export class ExamplesPage {
     await expect(this.page.locator('[data-draggable-id]').first()).toBeVisible();
   }
 
+  async singleListId(): Promise<string> {
+    const id = await this.page.locator('[data-droppable-id]').getAttribute('data-droppable-id');
+    if (!id) throw new Error('Expected the list to have an ID');
+    return id;
+  }
+
   droppable(droppableId: string): Locator {
     return this.page.locator(`[data-droppable-id="${droppableId}"]`);
   }

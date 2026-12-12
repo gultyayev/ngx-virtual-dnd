@@ -31,7 +31,6 @@ interface Task {
 
       <vdnd-sortable-list
         class="list"
-        droppableId="backlog"
         [items]="tasks()"
         [itemHeight]="48"
         [containerHeight]="336"

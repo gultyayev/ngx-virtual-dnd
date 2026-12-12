@@ -14,6 +14,10 @@ Every setup, from one list to a full board, is made of the same four parts.
 | **Group**     | A name linking draggables and droppables. Items move only between droppables of the same group. | `vdndGroup="name"` on an ancestor element                        |
 | **Preview**   | The element that follows the pointer during a drag.                                             | `<vdnd-drag-preview />`, placed once                             |
 
+A **droppable ID** identifies the whole list. Omit `droppableId` on a sortable list or write a bare `vdndDroppable` for a generated ID. It stays the same while that list is mounted. Supply a unique name when you need stable event IDs across remounts or use `moveItem()` with a map of lists. The prefix `vdnd-auto-` is reserved for generated IDs.
+
+An **item ID** identifies one row. Keep supplying it through `itemIdFn` and `vdndDraggable`, even when the list has no explicit name.
+
 ## Life of a drag
 
 1. The user presses on a draggable and moves past the drag threshold (5 px by default), or presses <kbd>Space</kbd> on a focused draggable.

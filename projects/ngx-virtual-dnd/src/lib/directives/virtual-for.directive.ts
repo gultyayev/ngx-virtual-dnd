@@ -215,7 +215,7 @@ export class VirtualForDirective<T> implements OnInit, OnDestroy {
    * Effective droppable ID — uses explicit input or inherits from parent DroppableDirective.
    */
   readonly #effectiveDroppableId = computed(() => {
-    return this.vdndVirtualForDroppableId() ?? this.#droppable?.vdndDroppable() ?? undefined;
+    return this.vdndVirtualForDroppableId() || this.#droppable?.resolvedId();
   });
 
   // ========== Strategy ==========

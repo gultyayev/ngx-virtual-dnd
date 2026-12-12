@@ -57,14 +57,13 @@ Only the rows on screen are in the DOM. Drops arrive as events, and a helper app
 
 <CodeTabs>
 
-```angular-html title="template.html" {13}
+```angular-html title="template.html" {12}
 <div vdndGroup="tasks">
   <ng-template #taskTpl let-task>
     <div class="row" [vdndDraggable]="task.id">{{ task.title }}</div>
   </ng-template>
 
   <vdnd-sortable-list
-    droppableId="backlog"
     [items]="tasks()"
     [itemHeight]="48"
     [containerHeight]="336"

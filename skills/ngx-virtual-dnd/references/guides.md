@@ -201,6 +201,7 @@ export class TasksComponent {
 ```
 
 - `.sr-only` is the usual visually-hidden utility (`position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%);`).
+- Use explicit list IDs when mapping events to names. Generated IDs last only until the list unmounts.
 - With multiple lists, name the list in the step message: `event.droppableId` is the list the placeholder is in.
 
 ## Shadow DOM

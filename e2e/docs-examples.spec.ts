@@ -15,18 +15,19 @@ test.describe('Docs live examples', () => {
 
   test('quick start virtualizes 1,000 items and reorders by drag', async () => {
     await examples.goto('quick-start');
+    const listId = await examples.singleListId();
 
-    const before = await examples.renderedIds('backlog');
+    const before = await examples.renderedIds(listId);
     expect(before[0]).toBe('task-1');
     // Only the visible rows plus overscan are in the DOM.
     expect(before.length).toBeLessThan(30);
 
-    const list = await examples.droppable('backlog').boundingBox();
+    const list = await examples.droppable(listId).boundingBox();
     if (!list) throw new Error('No bounding box for the list');
     // Release over the third row slot: task-1 moves below task-2 and task-3.
-    await examples.dragTo('task-1', list.x + list.width / 2, list.y + 48 * 2.5, 'backlog');
+    await examples.dragTo('task-1', list.x + list.width / 2, list.y + 48 * 2.5, listId);
 
-    await poll(async () => (await examples.renderedIds('backlog')).slice(0, 3)).toEqual([
+    await poll(async () => (await examples.renderedIds(listId)).slice(0, 3)).toEqual([
       'task-2',
       'task-3',
       'task-1',
@@ -37,6 +38,7 @@ test.describe('Docs live examples', () => {
     page,
   }) => {
     await examples.goto('quick-start');
+    const listId = await examples.singleListId();
 
     await examples.draggable('task-1').focus();
     await page.keyboard.press('Space');
@@ -44,7 +46,7 @@ test.describe('Docs live examples', () => {
     await page.keyboard.press('ArrowDown');
     await page.keyboard.press('Space');
 
-    await poll(async () => (await examples.renderedIds('backlog')).slice(0, 2)).toEqual([
+    await poll(async () => (await examples.renderedIds(listId)).slice(0, 2)).toEqual([
       'task-2',
       'task-1',
     ]);
