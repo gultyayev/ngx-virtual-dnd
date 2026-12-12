@@ -1362,9 +1362,8 @@ html .rp-doc :not(:where(.rp-not-doc, .rp-not-doc *)):where(p, li, td) > a.rp-li
   text-decoration-color: currentColor;
 }
 
-/* A link that leaves the site ends with Night's external icon (Rspress draws a ↗ glyph). The
-   icon is an inline box (padding only, the mask on its right), not an inline-block: an
-   inline-block would be a break opportunity, and the icon could wrap onto a line of its own. */
+/* Keep the icon inline so it cannot wrap onto its own line. The mask must cover the whole
+   box or WebKit paints bars above and below the arrow. */
 html
   .rp-doc
   :not(:where(.rp-not-doc, .rp-not-doc *)):where(a.rp-link):not(
@@ -1378,8 +1377,8 @@ html
   font-size: inherit;
   font-weight: inherit;
   transform: none;
-  -webkit-mask: var(--vdnd-icon-external) right 55% / 0.8em 0.8em no-repeat;
-  mask: var(--vdnd-icon-external) right 55% / 0.8em 0.8em no-repeat;
+  -webkit-mask: var(--vdnd-icon-external) center / 100% 100% no-repeat;
+  mask: var(--vdnd-icon-external) center / 100% 100% no-repeat;
 }
 
 html
