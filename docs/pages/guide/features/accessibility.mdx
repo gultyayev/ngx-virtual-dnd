@@ -20,7 +20,7 @@ Every draggable can be moved with the keyboard, with nothing to enable. The exce
 
 Right advances to the next list in DOM order. In right-to-left layouts, Left advances. CSS that changes the visual order leaves keyboard order unchanged.
 
-Each arrow key scrolls the list, and the scroll containers around it (a board also sideways), to show where the item will land, and moves the preview there. So the keyboard reaches every item in a virtual list, not just the rendered ones. If the user scrolls that place out of view, the preview hides until it shows again.
+Each arrow key scrolls the list, and the scroll containers around it (a board also sideways), to show where the item will land, and moves the preview there. So the keyboard reaches every item in a virtual list, not just the rendered ones. If the user scrolls that place out of view, the preview hides until it shows again. A layout shift that moves the list without scrolling, resizing it or changing the slot can leave the preview in its previous position until the next movement.
 
 A held <kbd>Space</kbd> or <kbd>Enter</kbd> acts once: holding the key that picked an item up doesn't drop it, only a new press does. A held arrow key keeps moving the target.
 

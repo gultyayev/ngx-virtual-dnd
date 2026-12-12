@@ -23,6 +23,7 @@ If your layout depends on either, keep overlapping droppables in different group
 ## Drag preview
 
 - **The default preview duplicates IDs.** The clone keeps the `id` attributes of the item and everything in it, so styles that select the item through an ID keep applying to the preview. During a drag the item is hidden (`display: none`), not removed, so the document has two elements with each of those IDs. `getElementById()` and `querySelector('#…')` find whichever comes first in the document, usually the item. A `<label for>`, an `aria-labelledby`, or an SVG reference such as `url(#gradient)` or `<use href="#icon">` in the preview can resolve to the hidden item, and browsers may not paint an SVG gradient or symbol that is inside a hidden element. The preview is `inert` and `aria-hidden="true"`, so nothing in it takes focus or reaches screen readers. If duplicate IDs matter in your app, use a [custom preview template](/guide/features/preview-and-placeholder#custom-preview).
+- **Preview styles and size.** The preview renders under `<body>`, so selectors that rely on the row's ancestors no longer match. Scaling the row or an ancestor can shift or crop the [default clone](/guide/features/preview-and-placeholder#default-preview). A [custom template](/guide/features/preview-and-placeholder#custom-preview) controls the contents of the preview, but the box still uses the row's measured size. Style the contents through their own classes and apply any scaling there.
 
 ## Shadow DOM
 

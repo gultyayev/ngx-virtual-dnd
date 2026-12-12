@@ -16,13 +16,17 @@ During a drag the original element is hidden. Two elements take its place:
 
 The clone is a picture of the item: nothing in it takes clicks, focus or input, and its controls look as they do in the item. It keeps the item's `id` attributes and Angular's style scoping attributes, so your component's styles for the item, and rules that style it through an ID, style the clone too. The document has each of those IDs twice during a drag; see [Known limitations](/guide/more/limitations#drag-preview).
 
-Rules that reach the item through its ancestors (`.board .card`, or `:host .card` in the list's component) don't match the clone, which renders under `<body>`, and rules that depend on the item's place among its siblings (`:first-child`, `:nth-child()`, counters) see the clone as an only child. The clone still copies part of each element's computed style: sizes, spacing, background, borders that match on all four sides, radius, shadow, colors, font, display, flex direction, alignment and gap, overflow, opacity and transform. Anything else such rules set, such as grid tracks, flex wrapping, positioning or `white-space`, is lost, so set it through the item's own classes.
+Rules that reach the item through its ancestors (`.board .card`, or `:host .card` in the list's component) don't match the clone, which renders under `<body>`, and rules that depend on the item's place among its siblings (`:first-child`, `:nth-child()`, counters) see the clone as an only child. The clone still copies part of each element's computed style: sizes, spacing, background, borders that match on all four sides, radius, shadow, colors, font, display, flex direction, alignment and gap, overflow, opacity and transform. Anything else such rules set, such as grid tracks, flex wrapping, positioning or `white-space`, is lost: style the item's elements through their own classes, or use a [custom preview](#custom-preview).
+
+The clone replaces a video with its poster if available. Other videos and iframes leave an empty box. Use a [custom preview](#custom-preview) for media layouts.
+
+The default clone lays out at the item's own size. If a transform scales the row or an ancestor, the clone can appear shifted or cropped.
 
 The clone is made in the frame the item lifts, and copying the styles takes longer the more elements the row has. For rows with many elements on low-end devices, a [custom preview](#custom-preview) is cheaper: with a template, drags skip the clone.
 
 ## Custom preview
 
-Pass a template to render your own preview instead of a clone:
+A custom template controls the contents of the preview. The outer box still uses the row's width and height as measured on screen at pickup. For a zoom effect, keep the row's dimensions stable and scale an element inside the template.
 
 <LiveDemo example="custom-preview" title="List with a custom drag preview" height={434} />
 

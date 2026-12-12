@@ -42,7 +42,7 @@ These mistakes produce no build error, only a list that does not drag or drops w
 
 6. **Give every virtual list a height.** Use `[containerHeight]` (px), or a CSS height on the scrolling element (`vdnd-virtual-scroll`, `vdnd-virtual-viewport`, or the `vdndScrollable` element). Virtual content is absolutely positioned, so a list without a height collapses to 0 px and renders nothing. When sizing `vdnd-sortable-list` with CSS, the height must reach its inner `vdnd-virtual-scroll` (global stylesheet or `::ng-deep`).
 
-7. **Put `[vdndDraggable]` on the root element of the item template.** The draggable element is what gets hidden during drag; a wrapper around it would stay in the list and leave a gap. `*vdndVirtualFor` also measures and positions the template's root nodes.
+7. **Put `[vdndDraggable]` on the root element of the item template, and keep that element for the row's life.** The draggable element is what gets hidden during drag; a wrapper around it would stay in the list and leave a gap. Virtual lists also measure (and `*vdndVirtualFor` positions) the element they rendered: put an `@if` inside the root element, not around it, or the element it swaps in isn't measured or positioned until the list renders again.
 
 8. **Bind `(drop)` on every list that can receive items.** It fires only on the destination droppable, so in a multi-list setup each list needs the handler.
 
@@ -415,7 +415,8 @@ By default the preview is a styled clone of the dragged element. Supply a templa
 - It is moved into a body-level `div.vdnd-overlay-container` (this escapes ancestor `transform`s that would break `position: fixed`). Your component's styles still apply to elements in the preview template, but selectors that depend on ancestors (e.g. `.board .card`) no longer match — style the preview by its own classes.
 - The overlay uses `z-index: 1000`. To show it above native modal dialogs and popovers, add `provideVdndPreviewTopLayer(true)` to the app or source component's providers. The nearest provider to the draggable wins, including a local `false`. Browsers without the Popover API keep the page overlay.
 - The default clone uses a video poster when available and empty boxes for other videos and iframes. Use a custom template for media layouts.
-- The default clone keeps the item's `id` attributes and Angular's style scoping attributes, so ID-based rules and the item's component styles still apply (selectors through its ancestors, such as `.board .card` or `:host .card` in the list's component, don't: the clone renders under `<body>`). During a drag the document has each of those IDs twice; a custom template avoids that. Style row elements through their own classes, or use a `previewTemplate`. The clone also lays out at the row's own size, so a row scaled by a transform (its own or an ancestor's) previews shifted or cropped; give such rows a `previewTemplate`.
+- The default clone keeps the item's `id` attributes and Angular's style scoping attributes, so ID-based rules and the item's component styles still apply (selectors through its ancestors, such as `.board .card` or `:host .card` in the list's component, don't: the clone renders under `<body>`). During a drag the document has each of those IDs twice; a custom template avoids that. Style row elements through their own classes, or use a `previewTemplate`.
+- Scaling the row or an ancestor can shift or crop the default clone. A `previewTemplate` controls the contents of the preview. Its outer box still uses the row's measured size at pickup. Keep the row's dimensions stable and scale an element inside the template.
 
 The drop-position placeholder rendered inside lists is an empty element with the dragged item's height and the classes `vdnd-drag-placeholder vdnd-drag-placeholder-visible`. Style it globally:
 
@@ -555,8 +556,10 @@ On release, `(dragEnd)` fires first, then `(drop)` on the destination, both befo
 | Cannot drop into another list | Lists are in different groups, or that list has no `(drop)` handler (rule 8) |
 | Drop fires but the arrays don't change | `moveItem` keys don't match the `droppableId`s |
 | A gap stays where the item was | `vdndDraggable` is nested inside a wrapper element (rule 7) |
+| A row shows out of place or at the wrong height after an `@if` in its template switches | The `@if` swaps the template's root element (rule 7) — put it inside the root element |
+| A keyboard drag stops responding after reaching another list | The lists are tracked by object and the app replaces the target list's object mid-drag (rule 10) — track them by ID |
 | A custom control inside an item starts a drag instead of working | Add class `no-drag` to the control (it covers everything inside it), or use `dragHandle` |
-| Preview loses styling | Styles relied on ancestor selectors; the preview lives under `<body>` — target its own classes |
+| Preview loses styling | Styles relied on ancestor selectors; the preview lives under `<body>` — target its own classes, or use `previewTemplate` |
 | A row fades out after a drop (and disappears, before Angular 21.2.1) | It has `animate.leave`: Angular plays it for rows that move — turn it off for the drag ([guides](references/guides.md#rows-with-animateleave-or-animateenter)) |
 | A sticky row fades out or disappears while the list scrolls | It has `animate.leave`: a `stickyItemIds` row moves when it scrolls past the rendered rows — keep `animate.leave` off sticky rows |
 
