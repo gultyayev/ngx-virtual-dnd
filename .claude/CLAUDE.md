@@ -212,15 +212,18 @@ Lazy-load when: specialized (one subsystem), debugging/troubleshooting, or histo
 
 ## Testing
 
-- **Unit tests:** Jest with zoneless environment
+- **Unit tests:** Vitest in headless Chromium through Angular CLI, zoneless by default. Server rendering, teardown and hydration run separately in Node (`vitest.ssr.config.ts`).
 - **E2E tests:** Playwright - **ALWAYS run after code changes**
 - Use Page Object Model pattern for E2E tests
 
 ### Commands
 
 ```bash
-# Unit tests (minimal output)
-npm test -- --silent
+# Unit tests (install the browser first with npx playwright install chromium)
+npm test                  # Builds the library, then runs all three suites
+npm run test:lib          # Angular library source in Chromium
+npm run test:demo         # Demo in Chromium, needs the built library
+npm run test:ssr          # Node, needs the built library
 
 # Type-check specs, E2E tests and perf tooling (no build covers them; CI runs it).
 # Needs the built library: the demo's specs import ngx-virtual-dnd from dist.
@@ -237,14 +240,14 @@ npm run docs:dev    # :3000 (run `npm start` too for live examples)
 npm run docs:build  # type-check + build; fails on dead links
 
 # Verbose (only when debugging)
-npm test -- --verbose
+npx ng test ngx-virtual-dnd --watch --no-headless
 npx playwright test --reporter=list
 ```
 
 ### Testing Decision Tree
 
-- Testing DOM behavior/user interaction → E2E (Playwright)
-- Testing pure logic/services → Unit tests (Jest)
+- Testing full user interactions across browsers → E2E (Playwright)
+- Testing logic, services and isolated component behavior → Vitest
 - Debugging visual layout → Chrome MCP (last resort)
 
 ### Unit Test Guidelines
@@ -252,7 +255,9 @@ npx playwright test --reporter=list
 - Every assertion must test actual behavior — never use `expect(true).toBe(true)` or equivalent no-op patterns
 - Test behavior, not implementation details
 - Include negative tests (verify things DON'T happen when they shouldn't)
-- Don't assert `element.style.*` for styles applied via CSS rules — jsdom doesn't compute them. Verify the CSS class is present instead (e.g., `expect(el.classList.contains('vdnd-drag-preview')).toBe(true)`). Only use `element.style.*` for dynamically bound inline styles.
+- Use TestBed and real Angular render hooks. Use `TestBed.tick()` to synchronize pending work or await `fixture.whenStable()`.
+- Use real browser layout for scrolling and visibility. Mount scroll containers with overflow and enough content. Compare computed styles or transform coordinates when CSS serialization can vary.
+- Keep the Node suite independent of the browser TestBed. When adding a server-only spec, include it in `vitest.ssr.config.ts` and exclude it from both the library browser target in `angular.json` and its compilation in `projects/ngx-virtual-dnd/tsconfig.browser.json`.
 
 ### E2E Patterns
 

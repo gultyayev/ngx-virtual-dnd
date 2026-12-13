@@ -1,3 +1,4 @@
+import type { Mock } from 'vitest';
 import { ApplicationRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { OverlayContainerService } from './overlay-container.service';
@@ -45,13 +46,13 @@ describe('OverlayContainerService', () => {
   });
 
   describe('warnIfNoPreview', () => {
-    let warn: jest.SpyInstance;
+    let warn: Mock;
 
     /** The render after the drag starts, which mounts a preview rendered only during drags */
     const render = (): void => TestBed.inject(ApplicationRef).tick();
 
     beforeEach(() => {
-      warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+      warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     });
 
     afterEach(() => {

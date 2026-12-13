@@ -5,7 +5,7 @@ import { VirtualContentComponent } from './virtual-content.component';
 import { ContentHeaderDirective } from '../directives/content-header.directive';
 import { VDND_SCROLL_CONTAINER, VdndScrollContainer } from '../tokens/scroll-container.token';
 
-// Mock ResizeObserver for JSDOM — captures callback so tests can simulate resize events
+// Controlled ResizeObserver — captures callback so tests can simulate resize events
 let lastResizeCallback: ResizeObserverCallback | null = null;
 let lastObserver: MockResizeObserver | null = null;
 
@@ -16,9 +16,9 @@ class MockResizeObserver {
     lastObserver = this;
   }
 
-  observe = jest.fn();
-  unobserve = jest.fn();
-  disconnect = jest.fn();
+  observe = vi.fn();
+  unobserve = vi.fn();
+  disconnect = vi.fn();
 }
 
 @Component({
@@ -89,7 +89,7 @@ class TestHostWithManualOffsetComponent implements VdndScrollContainer {
   scrollTop = signal(0);
   containerHeight = signal(500);
   nativeElement = document.createElement('div');
-  scrollTo = jest.fn();
+  scrollTo = vi.fn();
 }
 
 describe('VirtualContentComponent', () => {
@@ -235,7 +235,7 @@ describe('VirtualContentComponent', () => {
 
     /**
      * Lays out the parent scroll container (500px tall, its border box at `containerTop`) and the
-     * rows' box (jsdom has no layout). `scale` is a transform on the container, which scales its
+     * rows' box. `scale` is a transform on the container, which scales its
      * box on screen but not its layout size.
      */
     function layout(

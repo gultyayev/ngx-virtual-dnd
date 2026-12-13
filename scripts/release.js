@@ -12,8 +12,8 @@
  * Steps:
  * 1. Verify clean git working directory (master-only for stable releases)
  * 2. Run linting
- * 3. Run unit tests
- * 4. Build the library (needed for e2e tests)
+ * 3. Build the library
+ * 4. Run unit tests
  * 5. Run e2e tests
  * 6. Run commit-and-tag-version (bumps version, updates changelog, commits, tags)
  * 7. Rebuild the library (with new version)
@@ -107,12 +107,8 @@ function main() {
   console.log('\n=== Running linting ===');
   run('npm run lint');
 
-  // Step 3: Run unit tests
-  console.log('\n=== Running unit tests ===');
-  run('npm test');
-
-  // Step 4: Build the library (needed for e2e tests)
-  console.log('\n=== Building library (for e2e tests) ===');
+  // Step 3: Build the library for the demo, SSR and E2E tests
+  console.log('\n=== Building library for tests ===');
   run('npm run build:lib');
 
   // Verify build output exists
@@ -121,6 +117,10 @@ function main() {
     console.error(`Error: Build output not found at ${distPath}`);
     process.exit(1);
   }
+
+  // Step 4: Run unit tests
+  console.log('\n=== Running unit tests ===');
+  run('npm run test:built');
 
   // Step 5: Run e2e tests
   console.log('\n=== Running e2e tests ===');

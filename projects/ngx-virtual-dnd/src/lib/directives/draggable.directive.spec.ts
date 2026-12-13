@@ -1,3 +1,4 @@
+import type { Mock } from 'vitest';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -6,7 +7,6 @@ import {
   ErrorHandler,
   inject,
   input,
-  NgZone,
   OnInit,
   signal,
   ViewEncapsulation,
@@ -497,6 +497,57 @@ describe('preview layer configuration', () => {
   });
 });
 
+describe('errors from overridden draggable handlers', () => {
+  let errors: unknown[];
+
+  beforeEach(() => {
+    errors = [];
+    const handler: ErrorHandler = { handleError: (error: unknown) => errors.push(error) };
+    TestBed.configureTestingModule({ providers: [{ provide: ErrorHandler, useValue: handler }] });
+  });
+
+  it('reports a press handler failure to the application ErrorHandler', () => {
+    const fixture = TestBed.createComponent(PressOverridingHostComponent);
+    fixture.detectChanges();
+    const item = fixture.debugElement.query(By.css('[data-draggable-id="press-overriding-item"]'));
+    const failure = new Error('press handler failed');
+    item.injector.get(PressOverridingDraggableDirective).failure = failure;
+    const touch = new Touch({
+      identifier: 0,
+      target: item.nativeElement,
+      clientX: 100,
+      clientY: 100,
+    });
+
+    item.nativeElement.dispatchEvent(
+      new TouchEvent('touchstart', {
+        touches: [touch],
+        changedTouches: [touch],
+        bubbles: true,
+        cancelable: true,
+      }),
+    );
+
+    expect(errors).toHaveLength(1);
+    expect(errors[0]).toBe(failure);
+  });
+
+  it('reports a key handler failure to the application ErrorHandler', () => {
+    const fixture = TestBed.createComponent(KeyOverridingHostComponent);
+    fixture.detectChanges();
+    const item = fixture.debugElement.query(By.css('[data-draggable-id="overriding-item"]'));
+    const failure = new Error('key handler failed');
+    item.injector.get(KeyOverridingDraggableDirective).failure = failure;
+
+    item.nativeElement.dispatchEvent(
+      new KeyboardEvent('keydown', { key: ' ', code: 'Space', cancelable: true }),
+    );
+
+    expect(errors).toHaveLength(1);
+    expect(errors[0]).toBe(failure);
+  });
+});
+
 describe('DraggableDirective', () => {
   let fixture: ComponentFixture<TestHostComponent>;
   let component: TestHostComponent;
@@ -558,8 +609,8 @@ describe('DraggableDirective', () => {
   it('should hit-test the release against the lists as they are at release', () => {
     const positionCalculator = TestBed.inject(PositionCalculatorService);
     attemptPointerDrag(draggableNative);
-    const invalidate = jest.spyOn(positionCalculator, 'invalidateDroppableRects');
-    const hitTest = jest.spyOn(positionCalculator, 'findDroppableAtPoint');
+    const invalidate = vi.spyOn(positionCalculator, 'invalidateDroppableRects');
+    const hitTest = vi.spyOn(positionCalculator, 'findDroppableAtPoint');
 
     document.dispatchEvent(new MouseEvent('mouseup', { clientX: 100, clientY: 120 }));
 
@@ -980,7 +1031,12 @@ describe('DraggableDirective', () => {
     // main thread has run the listener. With a drag delay the press never cancels the scroll, so
     // the listener must be passive; without one it must stay able to cancel it.
     const touchStart = (): TouchEvent => {
-      const touch = { clientX: 100, clientY: 100 } as Touch;
+      const touch = new Touch({
+        identifier: 0,
+        target: draggableNative,
+        clientX: 100,
+        clientY: 100,
+      });
       return new TouchEvent('touchstart', {
         touches: [touch],
         changedTouches: [touch],
@@ -1000,8 +1056,8 @@ describe('DraggableDirective', () => {
       added: Registration[];
       removed: Omit<Registration, 'passive'>[];
     } {
-      const add = jest.spyOn(HTMLElement.prototype, 'addEventListener');
-      const remove = jest.spyOn(HTMLElement.prototype, 'removeEventListener');
+      const add = vi.spyOn(HTMLElement.prototype, 'addEventListener');
+      const remove = vi.spyOn(HTMLElement.prototype, 'removeEventListener');
       try {
         run();
         return {
@@ -1113,14 +1169,19 @@ describe('DraggableDirective', () => {
     it('should start a touch drag once the delay has passed', () => {
       component.dragDelay.set(100);
       fixture.detectChanges();
-      jest.useFakeTimers();
+      vi.useFakeTimers();
       try {
         draggableNative.dispatchEvent(touchStart());
-        jest.advanceTimersByTime(100);
+        vi.advanceTimersByTime(100);
         fixture.detectChanges();
         expect(draggableNative.classList.contains('vdnd-drag-pending')).toBe(true);
 
-        const touch = { clientX: 100, clientY: 120 } as Touch;
+        const touch = new Touch({
+          identifier: 0,
+          target: draggableNative,
+          clientX: 100,
+          clientY: 120,
+        });
         const move = new TouchEvent('touchmove', {
           touches: [touch],
           changedTouches: [touch],
@@ -1132,7 +1193,7 @@ describe('DraggableDirective', () => {
         expect(dragStateService.isDragging()).toBe(true);
         expect(move.defaultPrevented).toBe(true);
       } finally {
-        jest.useRealTimers();
+        vi.useRealTimers();
       }
     });
 
@@ -1141,7 +1202,12 @@ describe('DraggableDirective', () => {
       fixture.detectChanges();
 
       draggableNative.dispatchEvent(touchStart());
-      const touch = { clientX: 100, clientY: 120 } as Touch;
+      const touch = new Touch({
+        identifier: 0,
+        target: draggableNative,
+        clientX: 100,
+        clientY: 120,
+      });
       document.dispatchEvent(
         new TouchEvent('touchmove', {
           touches: [touch],
@@ -1171,26 +1237,6 @@ describe('DraggableDirective', () => {
       expect(press.defaultPrevented).toBe(false);
     });
 
-    it('should report an error thrown by an overridden press handler to the ErrorHandler', () => {
-      const handleError = jest
-        .spyOn(TestBed.inject(ErrorHandler), 'handleError')
-        .mockImplementation(() => {
-          // Recorded below
-        });
-      const overriding = TestBed.createComponent(PressOverridingHostComponent);
-      overriding.detectChanges();
-      const debugItem = overriding.debugElement.query(
-        By.directive(PressOverridingDraggableDirective),
-      );
-      const failure = new Error('press handler failed');
-      debugItem.injector.get(PressOverridingDraggableDirective).failure = failure;
-
-      debugItem.nativeElement.dispatchEvent(touchStart());
-
-      expect(handleError).toHaveBeenCalledWith(failure);
-      overriding.destroy();
-    });
-
     it('should remove its listener when destroyed', () => {
       const { added } = recordTouchStartListeners(() => {
         component.dragDelay.set(300);
@@ -1210,23 +1256,23 @@ describe('DraggableDirective', () => {
   // the preview would keep the pending look for the whole drag.
   describe('pending look', () => {
     let pendingWhenCloned: boolean | undefined;
-    let cloneElement: jest.SpyInstance;
+    let cloneElement: Mock;
 
     beforeEach(() => {
       component.dragDelay.set(100);
       fixture.detectChanges();
       pendingWhenCloned = undefined;
-      cloneElement = jest
+      cloneElement = vi
         .spyOn(TestBed.inject(ElementCloneService), 'cloneElement')
         .mockImplementation((element) => {
           pendingWhenCloned = element.classList.contains('vdnd-drag-pending');
           return document.createElement('div');
         });
-      jest.useFakeTimers();
+      vi.useFakeTimers();
     });
 
     afterEach(() => {
-      jest.useRealTimers();
+      vi.useRealTimers();
       cloneElement.mockRestore();
     });
 
@@ -1241,7 +1287,7 @@ describe('DraggableDirective', () => {
           cancelable: true,
         }),
       );
-      jest.advanceTimersByTime(100);
+      vi.advanceTimersByTime(100);
       fixture.detectChanges();
       expect(draggableNative.classList.contains('vdnd-drag-pending')).toBe(true);
     }
@@ -1560,7 +1606,7 @@ describe('DraggableDirective', () => {
     it('should clear the pending state of a press that loses the race to another drag', () => {
       component.dragDelay.set(100);
       fixture.detectChanges();
-      jest.useFakeTimers();
+      vi.useFakeTimers();
       try {
         draggableNative.dispatchEvent(
           new MouseEvent('mousedown', {
@@ -1571,7 +1617,7 @@ describe('DraggableDirective', () => {
             cancelable: true,
           }),
         );
-        jest.advanceTimersByTime(100);
+        vi.advanceTimersByTime(100);
         fixture.detectChanges();
         expect(draggableNative.classList.contains('vdnd-drag-pending')).toBe(true);
 
@@ -1582,7 +1628,7 @@ describe('DraggableDirective', () => {
         expect(draggableNative.classList.contains('vdnd-drag-pending')).toBe(false);
         expect(component.dragStartEvents).toEqual([]);
       } finally {
-        jest.useRealTimers();
+        vi.useRealTimers();
       }
     });
 
@@ -1692,7 +1738,7 @@ describe('DraggableDirective', () => {
 
   describe('source index calculation', () => {
     function mockRect(element: HTMLElement, top: number, height: number): void {
-      jest.spyOn(element, 'getBoundingClientRect').mockReturnValue({
+      vi.spyOn(element, 'getBoundingClientRect').mockReturnValue({
         x: 0,
         y: top,
         top,
@@ -1738,7 +1784,7 @@ describe('DraggableDirective', () => {
       mockRect(draggableNative, 140, 50);
       mockRect(source, 0, 400);
       mockRect(foreign, 500, 400);
-      jest.spyOn(positionCalculator, 'findDroppableAtPoint').mockReturnValue(foreign);
+      vi.spyOn(positionCalculator, 'findDroppableAtPoint').mockReturnValue(foreign);
 
       startPointerDrag({ x: 500, y: 550 });
 
@@ -1752,7 +1798,7 @@ describe('DraggableDirective', () => {
       ) as HTMLElement;
       mockRect(draggableNative, 140, 50);
       mockRect(source, 0, 400);
-      jest.spyOn(positionCalculator, 'findDroppableAtPoint').mockReturnValue(source);
+      vi.spyOn(positionCalculator, 'findDroppableAtPoint').mockReturnValue(source);
 
       startPointerDrag({ x: 100, y: 155 });
 
@@ -1771,9 +1817,9 @@ describe('DraggableDirective', () => {
       // Rows with gaps: the third row starts 140px down, which reads as index 3 by position
       mockRect(row, 140, 50);
       mockRect(viewport, 0, 400);
-      jest
-        .spyOn(TestBed.inject(PositionCalculatorService), 'findDroppableAtPoint')
-        .mockReturnValue(viewport);
+      vi.spyOn(TestBed.inject(PositionCalculatorService), 'findDroppableAtPoint').mockReturnValue(
+        viewport,
+      );
 
       startPointerDrag({ x: 100, y: 155 }, row);
 
@@ -1800,9 +1846,9 @@ describe('DraggableDirective', () => {
       it('should count the items of the list, not of a nested list, on pointer pickup', () => {
         mockRect(third, 140, 50);
         mockRect(list, 0, 400);
-        jest
-          .spyOn(TestBed.inject(PositionCalculatorService), 'findDroppableAtPoint')
-          .mockReturnValue(list);
+        vi.spyOn(TestBed.inject(PositionCalculatorService), 'findDroppableAtPoint').mockReturnValue(
+          list,
+        );
 
         startPointerDrag({ x: 100, y: 155 }, third);
 
@@ -1867,9 +1913,9 @@ describe('DraggableDirective', () => {
       };
 
       it('should drop the item from where it is now', () => {
-        jest
-          .spyOn(TestBed.inject(PositionCalculatorService), 'findDroppableAtPoint')
-          .mockReturnValue(list);
+        vi.spyOn(TestBed.inject(PositionCalculatorService), 'findDroppableAtPoint').mockReturnValue(
+          list,
+        );
         rowOf('b').dispatchEvent(
           new MouseEvent('mousedown', { button: 0, bubbles: true, cancelable: true }),
         );
@@ -1954,9 +2000,10 @@ describe('DraggableDirective', () => {
         };
 
         it('should cancel a pointer drag', () => {
-          jest
-            .spyOn(TestBed.inject(PositionCalculatorService), 'findDroppableAtPoint')
-            .mockReturnValue(list);
+          vi.spyOn(
+            TestBed.inject(PositionCalculatorService),
+            'findDroppableAtPoint',
+          ).mockReturnValue(list);
           rowOf('b').dispatchEvent(
             new MouseEvent('mousedown', { button: 0, bubbles: true, cancelable: true }),
           );
@@ -2068,8 +2115,8 @@ describe('DraggableDirective', () => {
         const autoScroll = TestBed.inject(AutoScrollService);
         const positionCalculator = TestBed.inject(PositionCalculatorService);
         await dragWithPointer(two);
-        const stopMonitoring = jest.spyOn(autoScroll, 'stopMonitoring');
-        const endDragSession = jest.spyOn(positionCalculator, 'endDragSession');
+        const stopMonitoring = vi.spyOn(autoScroll, 'stopMonitoring');
+        const endDragSession = vi.spyOn(positionCalculator, 'endDragSession');
 
         dragStateService[end]();
 
@@ -2435,7 +2482,7 @@ describe('DraggableDirective', () => {
     });
 
     it('should listen for keydown on the item once', () => {
-      const addEventListener = jest.spyOn(HTMLElement.prototype, 'addEventListener');
+      const addEventListener = vi.spyOn(HTMLElement.prototype, 'addEventListener');
       // An item without keydown listeners of its own
       const other = TestBed.createComponent(BoundIdHostComponent);
       other.detectChanges();
@@ -2470,27 +2517,6 @@ describe('DraggableDirective', () => {
       item.dispatchEvent(enter);
 
       expect(enter.defaultPrevented).toBe(true);
-      overriding.destroy();
-    });
-
-    it('should report an error thrown by a key handler to the ErrorHandler', () => {
-      const errorHandler = TestBed.inject(ErrorHandler);
-      const handleError = jest.spyOn(errorHandler, 'handleError').mockImplementation(() => {
-        // Recorded below
-      });
-      const overriding = TestBed.createComponent(KeyOverridingHostComponent);
-      overriding.detectChanges();
-      const debugItem = overriding.debugElement.query(
-        By.directive(KeyOverridingDraggableDirective),
-      );
-      const failure = new Error('handler failed');
-      debugItem.injector.get(KeyOverridingDraggableDirective).failure = failure;
-
-      debugItem.nativeElement.dispatchEvent(
-        new KeyboardEvent('keydown', { key: ' ', code: 'Space', cancelable: true }),
-      );
-
-      expect(handleError).toHaveBeenCalledWith(failure);
       overriding.destroy();
     });
 
@@ -2715,28 +2741,28 @@ describe('DraggableDirective', () => {
     it('should not show the other item as ready to drag', () => {
       component.dragDelay.set(100);
       fixture.detectChanges();
-      jest.useFakeTimers();
+      vi.useFakeTimers();
       try {
         press();
         component.draggableId.set('other-item');
         fixture.detectChanges();
 
-        jest.advanceTimersByTime(100);
+        vi.advanceTimersByTime(100);
         fixture.detectChanges();
 
         expect(draggableNative.classList.contains('vdnd-drag-pending')).toBe(false);
       } finally {
-        jest.useRealTimers();
+        vi.useRealTimers();
       }
     });
 
     it('should stop showing the item as ready to drag when it changes to another one', () => {
       component.dragDelay.set(100);
       fixture.detectChanges();
-      jest.useFakeTimers();
+      vi.useFakeTimers();
       try {
         press();
-        jest.advanceTimersByTime(100);
+        vi.advanceTimersByTime(100);
         fixture.detectChanges();
         expect(draggableNative.classList.contains('vdnd-drag-pending')).toBe(true);
 
@@ -2745,7 +2771,7 @@ describe('DraggableDirective', () => {
 
         expect(draggableNative.classList.contains('vdnd-drag-pending')).toBe(false);
       } finally {
-        jest.useRealTimers();
+        vi.useRealTimers();
       }
     });
 
@@ -3009,65 +3035,6 @@ describe('DraggableDirective', () => {
     });
   });
 
-  describe('outputs inside the Angular zone', () => {
-    // The pointer and keyboard listeners run outside Angular's zone. With zone.js, a template
-    // listener marks its view dirty but schedules no render, so the outputs must be emitted
-    // inside the zone for the consumer's handler to render.
-    let emittedInZone: string[];
-
-    beforeEach(() => {
-      const zone = TestBed.inject(NgZone);
-      const run = zone.run.bind(zone);
-      let insideRun = false;
-      jest.spyOn(zone, 'run').mockImplementation(<T>(fn: () => T): T => {
-        const wasInside = insideRun;
-        insideRun = true;
-        try {
-          return run(fn);
-        } finally {
-          insideRun = wasInside;
-        }
-      });
-      emittedInZone = [];
-      const draggable = fixture.debugElement
-        .query(By.directive(DraggableDirective))
-        .injector.get(DraggableDirective);
-      draggable.dragStart.subscribe(() => emittedInZone.push(`dragStart:${insideRun}`));
-      draggable.dragEnd.subscribe(() => emittedInZone.push(`dragEnd:${insideRun}`));
-    });
-
-    it('emits dragStart and dragEnd of a pointer drag inside the zone', () => {
-      attemptPointerDrag(draggableNative);
-      document.dispatchEvent(new MouseEvent('mouseup', { clientX: 100, clientY: 120 }));
-
-      expect(emittedInZone).toEqual(['dragStart:true', 'dragEnd:true']);
-    });
-
-    it('emits dragStart and dragEnd of a keyboard drop inside the zone', () => {
-      draggableNative.dispatchEvent(
-        new KeyboardEvent('keydown', { key: ' ', code: 'Space', bubbles: true, cancelable: true }),
-      );
-      fixture.detectChanges();
-      document.dispatchEvent(
-        new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }),
-      );
-
-      expect(emittedInZone).toEqual(['dragStart:true', 'dragEnd:true']);
-    });
-
-    it('emits dragEnd of a cancelled keyboard drag inside the zone', () => {
-      draggableNative.dispatchEvent(
-        new KeyboardEvent('keydown', { key: ' ', code: 'Space', bubbles: true, cancelable: true }),
-      );
-      fixture.detectChanges();
-      document.dispatchEvent(
-        new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }),
-      );
-
-      expect(emittedInZone.at(-1)).toBe('dragEnd:true');
-    });
-  });
-
   describe('cleanup', () => {
     it('should cancel an active drag when destroyed mid-drag', () => {
       attemptPointerDrag(draggableNative);
@@ -3161,7 +3128,7 @@ describe('DraggableDirective', () => {
       // The list is taller than the scrollable viewport that shows it
       scrollable.getBoundingClientRect = () => rect(300, 300);
       list.getBoundingClientRect = () => rect(300, 2000);
-      const cursorOverride = jest.spyOn(TestBed.inject(AutoScrollService), 'setCursorOverride');
+      const cursorOverride = vi.spyOn(TestBed.inject(AutoScrollService), 'setCursorOverride');
 
       attemptPointerDrag(item);
       expect(dragStateService.isDragging()).toBe(true);
@@ -3209,8 +3176,8 @@ describe('DraggableDirective', () => {
 
     /** Drag the item to `y`, release there, and return the clamped positions */
     function dragTo(y: number): { cursor: unknown; autoScrollCursor: unknown } {
-      const cursorOverride = jest.spyOn(TestBed.inject(AutoScrollService), 'setCursorOverride');
-      const updateDragPosition = jest.spyOn(dragStateService, 'updateDragPosition');
+      const cursorOverride = vi.spyOn(TestBed.inject(AutoScrollService), 'setCursorOverride');
+      const updateDragPosition = vi.spyOn(dragStateService, 'updateDragPosition');
       attemptPointerDrag(item);
       expect(dragStateService.isDragging()).toBe(true);
       document.dispatchEvent(new MouseEvent('mousemove', { clientX: 150, clientY: y }));
@@ -3257,7 +3224,7 @@ describe('DraggableDirective', () => {
     });
 
     it('should keep constraining a drag whose first move lands on the covered space', () => {
-      const updateDragPosition = jest.spyOn(dragStateService, 'updateDragPosition');
+      const updateDragPosition = vi.spyOn(dragStateService, 'updateDragPosition');
       item.dispatchEvent(
         new MouseEvent('mousedown', { clientX: 100, clientY: 100, button: 0, bubbles: true }),
       );
@@ -3282,7 +3249,7 @@ describe('DraggableDirective', () => {
         rect(0, 300, 2000);
       const nestedItem = host.querySelector<HTMLElement>('[data-draggable-id]')!;
       nestedItem.getBoundingClientRect = () => rect(80, 200, 130);
-      const updateDragPosition = jest.spyOn(dragStateService, 'updateDragPosition');
+      const updateDragPosition = vi.spyOn(dragStateService, 'updateDragPosition');
 
       attemptPointerDrag(nestedItem);
       document.dispatchEvent(new MouseEvent('mousemove', { clientX: 150, clientY: -500 }));
@@ -3316,7 +3283,7 @@ describe('DraggableDirective', () => {
       });
 
       it('should clamp the resting pointer again', async () => {
-        const updateDragPosition = jest.spyOn(dragStateService, 'updateDragPosition');
+        const updateDragPosition = vi.spyOn(dragStateService, 'updateDragPosition');
         attemptPointerDrag(item);
         document.dispatchEvent(new MouseEvent('mousemove', { clientX: 150, clientY: -500 }));
         await nextFrame();

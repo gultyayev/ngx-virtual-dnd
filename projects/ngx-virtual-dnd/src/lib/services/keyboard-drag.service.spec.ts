@@ -1,3 +1,4 @@
+import type { Mock } from 'vitest';
 import { Component, computed, inject, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { PlaceholderComponent } from '../components/placeholder.component';
@@ -129,7 +130,7 @@ describe('KeyboardDragService', () => {
   const createMockElement = (): HTMLElement => {
     const el = document.createElement('div');
     // Mock getBoundingClientRect for startKeyboardDrag
-    jest.spyOn(el, 'getBoundingClientRect').mockReturnValue({
+    vi.spyOn(el, 'getBoundingClientRect').mockReturnValue({
       left: 100,
       top: 200,
       right: 300,
@@ -634,7 +635,7 @@ describe('KeyboardDragService', () => {
 
   describe('placeholder revealers', () => {
     it('should reveal the active droppable on every keyboard move', () => {
-      const reveal = jest.fn();
+      const reveal = vi.fn();
       service.registerRevealer('list-1', reveal);
       service.startKeyboardDrag(createMockItem(), 2, 10, 'list-1');
 
@@ -645,8 +646,8 @@ describe('KeyboardDragService', () => {
     });
 
     it('should reveal only the droppable the drag moves into', () => {
-      const revealSource = jest.fn();
-      const revealTarget = jest.fn();
+      const revealSource = vi.fn();
+      const revealTarget = vi.fn();
       service.registerRevealer('list-1', revealSource);
       service.registerRevealer('list-2', revealTarget);
       service.startKeyboardDrag(createMockItem(), 2, 10, 'list-1');
@@ -658,7 +659,7 @@ describe('KeyboardDragService', () => {
     });
 
     it('should not reveal during a pointer drag', () => {
-      const reveal = jest.fn();
+      const reveal = vi.fn();
       service.registerRevealer('list-1', reveal);
       startPointerDrag();
 
@@ -668,7 +669,7 @@ describe('KeyboardDragService', () => {
     });
 
     it('should stop revealing after unregistering', () => {
-      const reveal = jest.fn();
+      const reveal = vi.fn();
       service.registerRevealer('list-1', reveal);
       service.unregisterRevealer('list-1', reveal);
       service.startKeyboardDrag(createMockItem(), 2, 10, 'list-1');
@@ -679,8 +680,8 @@ describe('KeyboardDragService', () => {
     });
 
     it('should keep a newer revealer when an older one unregisters', () => {
-      const older = jest.fn();
-      const newer = jest.fn();
+      const older = vi.fn();
+      const newer = vi.fn();
       service.registerRevealer('list-1', older);
       service.registerRevealer('list-1', newer);
       service.unregisterRevealer('list-1', older);
@@ -848,7 +849,7 @@ describe('KeyboardDragService', () => {
     });
 
     it('should leave a list with its own reveal to it', () => {
-      const reveal = jest.fn();
+      const reveal = vi.fn();
       service.registerRevealer('list', reveal);
       start(0);
 
@@ -864,14 +865,13 @@ describe('KeyboardDragService', () => {
       ({ ownReveal }) => {
         // Shows 150px of the 200px wide list
         const board = document.createElement('div');
-        board.style.overflowX = 'auto';
+        board.style.cssText = 'width:150px; height:300px; overflow-x:auto';
+        list.style.cssText = 'margin-left:400px; width:200px; height:300px';
         board.getBoundingClientRect = () => new DOMRect(0, 0, 150, 300);
-        Object.defineProperty(board, 'scrollWidth', { value: 1000 });
-        Object.defineProperty(board, 'clientWidth', { value: 150 });
         list.replaceWith(board);
         board.append(list);
         list.getBoundingClientRect = () => new DOMRect(400 - board.scrollLeft, 0, 200, 300);
-        const reveal = jest.fn();
+        const reveal = vi.fn();
         if (ownReveal) {
           service.registerRevealer('list', reveal);
         }
@@ -932,7 +932,7 @@ describe('KeyboardDragService', () => {
     beforeEach(() => {
       layout = { top: 100, rowsTop: 0, marginLeft: 0, marginTop: 0 };
       fixture = TestBed.createComponent(SlotLists);
-      jest.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (
+      vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (
         this: Element,
       ) {
         return measure(this);
@@ -943,14 +943,27 @@ describe('KeyboardDragService', () => {
     afterEach(() => {
       dragState.cancelDrag();
       fixture.destroy();
-      jest.restoreAllMocks();
+      vi.restoreAllMocks();
     });
+
+    // The browser reports the list's initial size after layout. The slot follower
+    // measures that change in the frame that follows the observer delivery.
+    const initialMeasurement = async (): Promise<void> => {
+      await new Promise<void>((resolve) => {
+        const observer = new ResizeObserver(() => {
+          observer.disconnect();
+          resolve();
+        });
+        observer.observe(listElement('list'));
+      });
+      await nextFrame();
+    };
 
     it('does not remeasure a stationary slot on idle frames or unrelated renders', async () => {
       pickUp('b');
       fixture.detectChanges();
-      await nextFrame();
-      const measure = jest.spyOn(TestBed.inject(DragIndexCalculatorService), 'getShownSlot');
+      await initialMeasurement();
+      const measure = vi.spyOn(TestBed.inject(DragIndexCalculatorService), 'getShownSlot');
       fixture.detectChanges();
       fixture.detectChanges();
       await nextFrame();
@@ -999,7 +1012,7 @@ describe('KeyboardDragService', () => {
       pickUp('b');
       fixture.detectChanges();
 
-      const frame = jest.spyOn(window, 'requestAnimationFrame').mockReturnValue(0);
+      const frame = vi.spyOn(window, 'requestAnimationFrame').mockReturnValue(0);
       listElement('list').dispatchEvent(new Event('scroll'));
       const [[paint]] = frame.mock.calls;
       service.moveToDroppable('other', 0, 0);
@@ -1035,9 +1048,10 @@ describe('KeyboardDragService', () => {
 
     it('should follow a scroll in the next frame, with no position while out of view', async () => {
       const list = listElement('list');
-      list.style.overflowY = 'auto';
-      Object.defineProperty(list, 'scrollHeight', { value: 1000 });
-      Object.defineProperty(list, 'clientHeight', { value: 200 });
+      list.style.cssText = 'height:200px; overflow:auto';
+      const spacer = document.createElement('div');
+      spacer.style.height = '1000px';
+      list.append(spacer);
       pickUp('b');
       fixture.detectChanges();
 
@@ -1060,8 +1074,8 @@ describe('KeyboardDragService', () => {
     it('coalesces viewport changes and drops pending work on external cancellation', async () => {
       pickUp('b');
       fixture.detectChanges();
-      await nextFrame();
-      const measure = jest.spyOn(TestBed.inject(DragIndexCalculatorService), 'getShownSlot');
+      await initialMeasurement();
+      const measure = vi.spyOn(TestBed.inject(DragIndexCalculatorService), 'getShownSlot');
       const scroll = (): void => {
         listElement('list').dispatchEvent(new Event('scroll'));
       };
@@ -1084,7 +1098,7 @@ describe('KeyboardDragService', () => {
       fixture.detectChanges();
       press('Escape');
       fixture.detectChanges();
-      const requestFrame = jest.spyOn(window, 'requestAnimationFrame');
+      const requestFrame = vi.spyOn(window, 'requestAnimationFrame');
 
       await new Promise((resolve) => setTimeout(resolve, 50));
 
@@ -1134,7 +1148,7 @@ describe('KeyboardDragService', () => {
 
   it('only reads rendered IDs on pickup and navigation in a large fixed list', () => {
     const fixture = TestBed.createComponent(VirtualLiveLists);
-    const idOf = jest.spyOn(fixture.componentInstance, 'idOf');
+    const idOf = vi.spyOn(fixture.componentInstance, 'idOf');
     fixture.componentInstance.ids.set(Array.from({ length: 100_000 }, (_, i) => String(i)));
     fixture.detectChanges();
     const item = fixture.nativeElement.querySelector('[data-draggable-id="1"]');
@@ -1160,7 +1174,7 @@ describe('KeyboardDragService', () => {
     const pickUp = (id: string, items: string): void => {
       fixture = TestBed.createComponent<LiveLists>(host);
       // Rows are 50px tall, from the top of the page
-      jest.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (
+      vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (
         this: Element,
       ) {
         const index = fixture.componentInstance
@@ -1188,7 +1202,7 @@ describe('KeyboardDragService', () => {
     afterEach(() => {
       dragState.cancelDrag();
       fixture.destroy();
-      jest.restoreAllMocks();
+      vi.restoreAllMocks();
     });
 
     it.each([
@@ -1293,7 +1307,7 @@ describe('KeyboardDragService', () => {
   // for a key (vdnd-virtual-scroll reveals its placeholder itself)
   describe('when the items of a plain list move the slot', () => {
     let fixture: ComponentFixture<PlainLiveLists>;
-    let revealSlot: jest.SpyInstance;
+    let revealSlot: Mock;
 
     const press = (key: string, target: EventTarget = document): void => {
       target.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
@@ -1308,7 +1322,7 @@ describe('KeyboardDragService', () => {
     beforeEach(() => {
       fixture = TestBed.createComponent(PlainLiveLists);
       // Rows are 50px tall, from the top of the page
-      jest.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (
+      vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (
         this: Element,
       ) {
         const index = fixture.componentInstance
@@ -1321,13 +1335,13 @@ describe('KeyboardDragService', () => {
       press('ArrowDown');
       // The key's own reveals are done
       fixture.detectChanges();
-      revealSlot = jest.spyOn(TestBed.inject(DragIndexCalculatorService), 'revealSlot');
+      revealSlot = vi.spyOn(TestBed.inject(DragIndexCalculatorService), 'revealSlot');
     });
 
     afterEach(() => {
       dragState.cancelDrag();
       fixture.destroy();
-      jest.restoreAllMocks();
+      vi.restoreAllMocks();
     });
 
     it('should scroll the slot into view', () => {

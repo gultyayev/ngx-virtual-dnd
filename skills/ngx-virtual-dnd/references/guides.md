@@ -215,7 +215,7 @@ Lists, items and `<vdnd-drag-preview />` work inside an open shadow root (e.g. a
 
 ## Testing
 
-- **Unit-test the drop handler** with a plain event object. jsdom (Jest, Vitest) has no layout, so drags can't be simulated there:
+- **Unit-test the drop handler** with a plain event object. This works even in jsdom, which has no layout engine.
 
   ```typescript
   component.onDrop({
@@ -226,18 +226,18 @@ Lists, items and `<vdnd-drag-preview />` work inside an open shadow root (e.g. a
   expect(component.done()[0].id).toBe('task-1');
   ```
 
-- **Test drags in a real browser** (Playwright, Cypress). The library sets `data-draggable-id` and `data-droppable-id` to the IDs: use them to find items and lists. A virtual list renders only the rows in view, so scroll a row into view before looking for it.
-- **Keyboard drags** need no coordinates, so they are the simplest to script:
+- **Test drags in a real browser** with Vitest Browser Mode, Playwright, or Cypress. The library sets `data-draggable-id` and `data-droppable-id` to the IDs: use them to find items and lists. A virtual list renders only the rows in view, so scroll a row into view before looking for it.
+- **Keyboard drags** need no coordinates. This Playwright example moves the first task down one slot.
 
   ```typescript
   await page.locator('[data-draggable-id="task-1"]').focus();
   await page.keyboard.press('Space');
-  await expect(page.locator('.vdnd-drag-preview')).toBeVisible();
+  await expect(page.getByTestId('vdnd-drag-preview')).toBeVisible();
   await page.keyboard.press('ArrowDown');
   await page.keyboard.press('Space');
   ```
 
-- **Pointer drags:** press on the item, move past the drag threshold (5 px by default), wait for `.vdnd-drag-preview`, then move to the target in several steps and release. A single jump straight to the target can be released before the library has processed the new position.
+- **Pointer drags:** press on the item, move past the drag threshold (5 px by default), wait for the preview to appear, then move to the target in several steps and release. A single jump straight to the target can be released before the library has processed the new position.
 
 ## Migrating from Angular CDK drag-drop
 

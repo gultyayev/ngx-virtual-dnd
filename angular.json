@@ -85,6 +85,14 @@
           "options": {
             "lintFilePatterns": ["src/**/*.ts", "src/**/*.html"]
           }
+        },
+        "test": {
+          "builder": "@angular/build:unit-test",
+          "options": {
+            "tsConfig": "tsconfig.spec.json",
+            "browsers": ["chromium"],
+            "headless": true
+          }
         }
       }
     },
@@ -109,7 +117,15 @@
         "test": {
           "builder": "@angular/build:unit-test",
           "options": {
-            "tsConfig": "projects/ngx-virtual-dnd/tsconfig.spec.json"
+            "tsConfig": "projects/ngx-virtual-dnd/tsconfig.browser.json",
+            "browsers": ["chromium"],
+            "headless": true,
+            "browserViewport": "1280x800",
+            "exclude": [
+              "**/server-render-application.spec.ts",
+              "**/server-teardown.spec.ts",
+              "**/hydration.spec.ts"
+            ]
           }
         },
         "lint": {

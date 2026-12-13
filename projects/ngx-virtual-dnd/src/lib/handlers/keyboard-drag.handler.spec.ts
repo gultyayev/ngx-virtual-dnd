@@ -1,5 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { afterNextRender, EnvironmentInjector } from '@angular/core';
+import { EnvironmentInjector, NgZone } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import {
   KeyboardDragCallbacks,
@@ -10,25 +10,13 @@ import { PositionCalculatorService } from '../services/position-calculator.servi
 import { DragIndexCalculatorService } from '../services/drag-index-calculator.service';
 import { DroppableRegistryService } from '../services/droppable-registry.service';
 
-jest.mock('@angular/core', () => {
-  const actual = jest.requireActual('@angular/core');
-  return {
-    ...actual,
-    afterNextRender: jest.fn(),
-  };
-});
-
 describe('KeyboardDragHandler', () => {
-  const afterNextRenderMock = jest.mocked(afterNextRender);
-
   let handler: KeyboardDragHandler;
   let mockDragState: any;
   let mockKeyboardDrag: any;
   let mockPositionCalculator: any;
   let mockDragIndexCalculator: any;
   let mockElementClone: any;
-  let mockNgZone: any;
-  let mockEnvInjector: any;
   let mockCallbacks: KeyboardDragCallbacks;
   let mockContext: {
     element: HTMLElement;
@@ -42,7 +30,7 @@ describe('KeyboardDragHandler', () => {
 
   const createElement = (): HTMLElement => {
     const el = document.createElement('div');
-    el.getBoundingClientRect = jest.fn().mockReturnValue({
+    el.getBoundingClientRect = vi.fn().mockReturnValue({
       left: 100,
       top: 200,
       width: 200,
@@ -53,60 +41,53 @@ describe('KeyboardDragHandler', () => {
 
   beforeEach(() => {
     mockDragState = {
-      sourceIndex: jest.fn().mockReturnValue(0),
-      placeholderIndex: jest.fn().mockReturnValue(2),
-      sourceDroppableId: jest.fn().mockReturnValue('list-1'),
-      activeDroppableId: jest.fn().mockReturnValue('list-1'),
-      draggedItem: jest.fn().mockReturnValue({ height: 50 }),
-      setActiveDroppable: jest.fn(),
+      sourceIndex: vi.fn().mockReturnValue(0),
+      placeholderIndex: vi.fn().mockReturnValue(2),
+      sourceDroppableId: vi.fn().mockReturnValue('list-1'),
+      activeDroppableId: vi.fn().mockReturnValue('list-1'),
+      draggedItem: vi.fn().mockReturnValue({ height: 50 }),
+      setActiveDroppable: vi.fn(),
     };
 
     mockKeyboardDrag = {
-      isActive: jest.fn().mockReturnValue(false),
-      startKeyboardDrag: jest.fn(),
-      completeKeyboardDrag: jest.fn(),
-      endKeyboardDrag: jest.fn(),
-      clampTargetIndex: jest.fn(),
-      cancelKeyboardDrag: jest.fn(),
-      moveUp: jest.fn(),
-      moveDown: jest.fn(),
-      moveToDroppable: jest.fn(),
-      targetIndex: jest.fn().mockReturnValue(0),
+      isActive: vi.fn().mockReturnValue(false),
+      startKeyboardDrag: vi.fn(),
+      completeKeyboardDrag: vi.fn(),
+      endKeyboardDrag: vi.fn(),
+      clampTargetIndex: vi.fn(),
+      cancelKeyboardDrag: vi.fn(),
+      moveUp: vi.fn(),
+      moveDown: vi.fn(),
+      moveToDroppable: vi.fn(),
+      targetIndex: vi.fn().mockReturnValue(0),
     };
 
     mockPositionCalculator = {
-      getDroppableParent: jest.fn().mockReturnValue(createElement()),
-      getDroppableId: jest.fn().mockReturnValue('list-1'),
-      findAdjacentDroppable: jest.fn(),
-      canDropIntoById: jest.fn().mockReturnValue(true),
-      getDroppableById: jest.fn((id: string) => droppablesById.get(id) ?? null),
+      getDroppableParent: vi.fn().mockReturnValue(createElement()),
+      getDroppableId: vi.fn().mockReturnValue('list-1'),
+      findAdjacentDroppable: vi.fn(),
+      canDropIntoById: vi.fn().mockReturnValue(true),
+      getDroppableById: vi.fn((id: string) => droppablesById.get(id) ?? null),
     };
     droppablesById.clear();
 
     mockDragIndexCalculator = {
-      getTotalItemCount: jest.fn().mockReturnValue(5),
-      clearCache: jest.fn(),
-      getScrollGeometry: jest.fn().mockReturnValue({ rect: { top: 200 }, scrollTop: 0 }),
+      getTotalItemCount: vi.fn().mockReturnValue(5),
+      clearCache: vi.fn(),
+      getScrollGeometry: vi.fn().mockReturnValue({ rect: { top: 200 }, scrollTop: 0 }),
       // The item is the list's first row
-      getStrategyForDroppable: jest.fn().mockReturnValue({ findIndexAtOffset: () => 0 }),
-      warnIfNotItemHeight: jest.fn(),
+      getStrategyForDroppable: vi.fn().mockReturnValue({ findIndexAtOffset: () => 0 }),
+      warnIfNotItemHeight: vi.fn(),
     };
 
     mockElementClone = {
-      cloneElement: jest.fn().mockReturnValue(createElement()),
+      cloneElement: vi.fn().mockReturnValue(createElement()),
     };
-
-    mockNgZone = {
-      runOutsideAngular: jest.fn((fn: () => void) => fn()),
-      run: jest.fn((fn: () => void) => fn()),
-    };
-
-    mockEnvInjector = {};
 
     mockCallbacks = {
-      onDragStart: jest.fn(),
-      onDragEnd: jest.fn(),
-      getParentDroppableId: jest.fn().mockReturnValue('list-1'),
+      onDragStart: vi.fn(),
+      onDragEnd: vi.fn(),
+      getParentDroppableId: vi.fn().mockReturnValue('list-1'),
     };
 
     mockContext = {
@@ -116,8 +97,6 @@ describe('KeyboardDragHandler', () => {
       data: { name: 'Test' },
     };
 
-    afterNextRenderMock.mockClear();
-
     handler = new KeyboardDragHandler({
       dragState: mockDragState,
       keyboardDrag: mockKeyboardDrag,
@@ -125,11 +104,11 @@ describe('KeyboardDragHandler', () => {
       dragIndexCalculator: mockDragIndexCalculator,
       elementClone: mockElementClone,
       overlayContainer: {
-        hasTemplatePreview: jest.fn().mockReturnValue(false),
-        warnIfNoPreview: jest.fn(),
+        hasTemplatePreview: vi.fn().mockReturnValue(false),
+        warnIfNoPreview: vi.fn(),
       },
-      ngZone: mockNgZone,
-      envInjector: mockEnvInjector,
+      ngZone: TestBed.inject(NgZone),
+      envInjector: TestBed.inject(EnvironmentInjector),
       callbacks: mockCallbacks,
       getContext: () => mockContext,
     } as unknown as KeyboardDragDeps);
@@ -196,7 +175,7 @@ describe('KeyboardDragHandler', () => {
     });
 
     it('should skip cloning when a template-based preview is active', () => {
-      const cloneSpy = jest.fn().mockReturnValue(createElement());
+      const cloneSpy = vi.fn().mockReturnValue(createElement());
       const templateHandler = new KeyboardDragHandler({
         dragState: mockDragState,
         keyboardDrag: mockKeyboardDrag,
@@ -204,11 +183,11 @@ describe('KeyboardDragHandler', () => {
         dragIndexCalculator: mockDragIndexCalculator,
         elementClone: { cloneElement: cloneSpy },
         overlayContainer: {
-          hasTemplatePreview: jest.fn().mockReturnValue(true),
-          warnIfNoPreview: jest.fn(),
+          hasTemplatePreview: vi.fn().mockReturnValue(true),
+          warnIfNoPreview: vi.fn(),
         },
-        ngZone: mockNgZone,
-        envInjector: mockEnvInjector,
+        ngZone: TestBed.inject(NgZone),
+        envInjector: TestBed.inject(EnvironmentInjector),
         callbacks: mockCallbacks,
         getContext: () => mockContext,
       } as unknown as KeyboardDragDeps);
@@ -270,7 +249,7 @@ describe('KeyboardDragHandler', () => {
 
     const createKeyEvent = (key: string): KeyboardEvent => {
       const event = new KeyboardEvent('keydown', { key });
-      jest.spyOn(event, 'preventDefault');
+      vi.spyOn(event, 'preventDefault');
       return event;
     };
 
@@ -282,7 +261,7 @@ describe('KeyboardDragHandler', () => {
 
     it('should handle Space key (complete)', () => {
       const event = createKeyEvent(' ');
-      jest.spyOn(event, 'stopPropagation');
+      vi.spyOn(event, 'stopPropagation');
       const result = handler.handleKey(event);
 
       expect(result).toBe(true);
@@ -340,8 +319,8 @@ describe('KeyboardDragHandler', () => {
     // A held key repeats its keydown: holding the Space that picked the item up must not drop it
     it.each([' ', 'Enter'])('should consume a repeated %p without dropping', (key) => {
       const event = new KeyboardEvent('keydown', { key, repeat: true });
-      jest.spyOn(event, 'preventDefault');
-      jest.spyOn(event, 'stopPropagation');
+      vi.spyOn(event, 'preventDefault');
+      vi.spyOn(event, 'stopPropagation');
 
       expect(handler.handleKey(event)).toBe(true);
       expect(event.preventDefault).toHaveBeenCalled();
@@ -439,7 +418,7 @@ describe('KeyboardDragHandler', () => {
     it('should settle the target once, before dragEnd, and end the drag without clamping again', () => {
       const calls: string[] = [];
       mockKeyboardDrag.clampTargetIndex.mockImplementation(() => calls.push('clamp'));
-      jest.mocked(mockCallbacks.onDragEnd).mockImplementation(() => calls.push('dragEnd'));
+      vi.mocked(mockCallbacks.onDragEnd).mockImplementation(() => calls.push('dragEnd'));
       mockKeyboardDrag.endKeyboardDrag.mockImplementation(() => calls.push('end'));
 
       handler.complete();
@@ -468,11 +447,11 @@ describe('KeyboardDragHandler', () => {
     it('ends the drag over no list when its target can no longer take the drop', () => {
       const calls: string[] = [];
       mockDragState.activeDroppableId.mockReturnValue('list-2');
-      mockDragState.setActiveDroppable = jest.fn((id: string | null) => {
+      mockDragState.setActiveDroppable = vi.fn((id: string | null) => {
         calls.push(`active:${id}`);
         mockDragState.activeDroppableId.mockReturnValue(id);
       });
-      jest.mocked(mockCallbacks.onDragEnd).mockImplementation(() => calls.push('dragEnd'));
+      vi.mocked(mockCallbacks.onDragEnd).mockImplementation(() => calls.push('dragEnd'));
       mockKeyboardDrag.endKeyboardDrag.mockImplementation(() => calls.push('end'));
       // list-2 was hidden after the drag navigated into it
       mockPositionCalculator.canDropIntoById.mockImplementation((id: string) => id !== 'list-2');
@@ -487,7 +466,7 @@ describe('KeyboardDragHandler', () => {
         expect.objectContaining({ cancelled: false, destinationIndex: null }),
       );
       // Focus goes back to the source list
-      (afterNextRenderMock.mock.calls.at(-1)?.[0] as () => void)();
+      TestBed.tick();
       expect(mockPositionCalculator.getDroppableById).toHaveBeenLastCalledWith('list-1');
     });
 
@@ -555,13 +534,12 @@ describe('KeyboardDragHandler', () => {
       mockContext.draggableId = 'item-"quoted"\\[one]';
       const element = document.createElement('button');
       element.setAttribute('data-draggable-id', mockContext.draggableId);
-      const focusSpy = jest.spyOn(element, 'focus');
+      const focusSpy = vi.spyOn(element, 'focus');
       document.body.appendChild(element);
 
       handler.complete();
 
-      const callback = afterNextRenderMock.mock.calls.at(-1)?.[0] as () => void;
-      expect(() => callback()).not.toThrow();
+      TestBed.tick();
       expect(focusSpy).toHaveBeenCalled();
 
       element.remove();
@@ -577,14 +555,13 @@ describe('KeyboardDragHandler', () => {
       droppablesById.set(destinationId, destination);
       const firstDraggable = document.createElement('button');
       firstDraggable.setAttribute('data-draggable-id', 'first');
-      const focusSpy = jest.spyOn(firstDraggable, 'focus');
+      const focusSpy = vi.spyOn(firstDraggable, 'focus');
       destination.appendChild(firstDraggable);
       document.body.appendChild(destination);
 
       handler.complete();
 
-      const callback = afterNextRenderMock.mock.calls.at(-1)?.[0] as () => void;
-      expect(() => callback()).not.toThrow();
+      TestBed.tick();
       expect(focusSpy).toHaveBeenCalled();
 
       destination.remove();
@@ -604,12 +581,11 @@ describe('KeyboardDragHandler', () => {
       const dropped = document.createElement('button');
       dropped.setAttribute('data-draggable-id', 'shadow-item');
       list.append(first, dropped);
-      const firstFocus = jest.spyOn(first, 'focus');
-      const droppedFocus = jest.spyOn(dropped, 'focus');
+      const firstFocus = vi.spyOn(first, 'focus');
+      const droppedFocus = vi.spyOn(dropped, 'focus');
 
       handler.complete();
-      const callback = afterNextRenderMock.mock.calls.at(-1)?.[0] as () => void;
-      callback();
+      TestBed.tick();
 
       expect(droppedFocus).toHaveBeenCalled();
       expect(firstFocus).not.toHaveBeenCalled();
@@ -636,12 +612,11 @@ describe('KeyboardDragHandler', () => {
       };
       const sourceFirst = createList('list-1');
       const destinationFirst = createList('list-2');
-      const sourceFocus = jest.spyOn(sourceFirst, 'focus');
-      const destinationFocus = jest.spyOn(destinationFirst, 'focus');
+      const sourceFocus = vi.spyOn(sourceFirst, 'focus');
+      const destinationFocus = vi.spyOn(destinationFirst, 'focus');
 
       handler.complete();
-      const callback = afterNextRenderMock.mock.calls.at(-1)?.[0] as () => void;
-      callback();
+      TestBed.tick();
 
       expect(destinationFocus).toHaveBeenCalled();
       expect(sourceFocus).not.toHaveBeenCalled();
@@ -690,12 +665,11 @@ describe('KeyboardDragHandler', () => {
       };
       const sourceFirst = createList('list-1');
       const hoveredFirst = createList('list-2');
-      const sourceFocus = jest.spyOn(sourceFirst, 'focus');
-      const hoveredFocus = jest.spyOn(hoveredFirst, 'focus');
+      const sourceFocus = vi.spyOn(sourceFirst, 'focus');
+      const hoveredFocus = vi.spyOn(hoveredFirst, 'focus');
 
       handler.cancel();
-      const callback = afterNextRenderMock.mock.calls.at(-1)?.[0] as () => void;
-      callback();
+      TestBed.tick();
 
       // A cancelled item goes back to its source list, not the list it was hovering
       expect(sourceFocus).toHaveBeenCalled();
@@ -780,8 +754,8 @@ describe('KeyboardDragHandler', () => {
     });
 
     it('should stop listening when its drag ended without it', () => {
-      const addListener = jest.spyOn(document, 'addEventListener');
-      const removeListener = jest.spyOn(document, 'removeEventListener');
+      const addListener = vi.spyOn(document, 'addEventListener');
+      const removeListener = vi.spyOn(document, 'removeEventListener');
       try {
         handler.activate();
         const added = addListener.mock.calls.find(([type]) => type === 'keydown') ?? [];
@@ -815,7 +789,7 @@ describe('KeyboardDragHandler', () => {
 
     /** Press a key on an element of the page. Returns whether the key was left to it. */
     const press = (target: Element, key: string): boolean => {
-      const onKeydown = jest.fn();
+      const onKeydown = vi.fn();
       target.addEventListener('keydown', onKeydown);
       const event = new KeyboardEvent('keydown', {
         key,
@@ -895,7 +869,7 @@ describe('KeyboardDragHandler', () => {
     it('should keep the Escape that cancels the drag from a dialog around the list', () => {
       expect(press(document.body, 'Escape')).toBe(false);
 
-      const onKeydown = jest.fn();
+      const onKeydown = vi.fn();
       handler.activate();
       document.body.addEventListener('keydown', onKeydown);
       press(page, 'Escape');
@@ -942,9 +916,6 @@ describe('KeyboardDragHandler', () => {
     }
 
     beforeEach(() => {
-      TestBed.configureTestingModule({
-        providers: [PositionCalculatorService, DragIndexCalculatorService],
-      });
       realPositionCalc = TestBed.inject(PositionCalculatorService);
       realIndexCalc = TestBed.inject(DragIndexCalculatorService);
 
@@ -960,10 +931,10 @@ describe('KeyboardDragHandler', () => {
         dragIndexCalculator: realIndexCalc,
         elementClone: mockElementClone,
         overlayContainer: {
-          hasTemplatePreview: jest.fn().mockReturnValue(false),
-          warnIfNoPreview: jest.fn(),
+          hasTemplatePreview: vi.fn().mockReturnValue(false),
+          warnIfNoPreview: vi.fn(),
         },
-        ngZone: mockNgZone,
+        ngZone: TestBed.inject(NgZone),
         envInjector: TestBed.inject(EnvironmentInjector),
         callbacks: mockCallbacks,
         getContext: () => ({ ...mockContext, groupName: 'test-group' }),

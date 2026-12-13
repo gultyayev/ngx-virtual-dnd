@@ -1,3 +1,4 @@
+import type { Mock } from 'vitest';
 import {
   createDraggedItem,
   createDragStartEvent,
@@ -17,8 +18,8 @@ describe('drag source', () => {
   let isVirtual: boolean;
   let hasTemplatePreview: boolean;
   let clone: HTMLElement;
-  let warnIfNoPreview: jest.Mock;
-  let warnIfNotItemHeight: jest.Mock;
+  let warnIfNoPreview: Mock;
+  let warnIfNotItemHeight: Mock;
   let deps: DragSourceDeps;
 
   beforeEach(() => {
@@ -35,8 +36,8 @@ describe('drag source', () => {
     isVirtual = false;
     hasTemplatePreview = false;
     clone = document.createElement('div');
-    warnIfNoPreview = jest.fn();
-    warnIfNotItemHeight = jest.fn();
+    warnIfNoPreview = vi.fn();
+    warnIfNotItemHeight = vi.fn();
 
     deps = {
       positionCalculator: {
@@ -66,7 +67,7 @@ describe('drag source', () => {
     });
 
     it("asks the list's strategy at the item's row offset", () => {
-      const findIndexAtOffset = jest.fn().mockReturnValue(11);
+      const findIndexAtOffset = vi.fn().mockReturnValue(11);
       strategy = { findIndexAtOffset } as unknown as VirtualScrollStrategy;
 
       const source = measureDragSource(deps, rows[1], 'group');
@@ -149,7 +150,7 @@ describe('drag source', () => {
 
     it('clones nothing when a template preview renders the drag', () => {
       hasTemplatePreview = true;
-      const cloneElement = jest.spyOn(deps.elementClone, 'cloneElement');
+      const cloneElement = vi.spyOn(deps.elementClone, 'cloneElement');
 
       const item = createDraggedItem(deps, context(), measureDragSource(deps, rows[0], 'group'));
 

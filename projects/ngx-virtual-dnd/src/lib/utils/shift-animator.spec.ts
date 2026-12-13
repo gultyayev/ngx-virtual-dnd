@@ -1,3 +1,4 @@
+import type { Mock } from 'vitest';
 import { ApplicationRef, Injector } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { ShiftAnimationEntry, ShiftAnimator, shiftOffsetY } from './shift-animator';
@@ -7,7 +8,7 @@ interface FakeAnimation {
   keyframes: Keyframe[];
   options: KeyframeAnimationOptions;
   progress: number | null;
-  cancel: jest.Mock;
+  cancel: Mock;
   effect: { getComputedTiming: () => { progress: number | null } };
   onfinish: (() => void) | null;
 }
@@ -86,7 +87,7 @@ describe('ShiftAnimator', () => {
         keyframes,
         options,
         progress: 0,
-        cancel: jest.fn(),
+        cancel: vi.fn(),
         effect: { getComputedTiming: () => ({ progress: animation.progress }) },
         onfinish: null,
       };
@@ -101,6 +102,7 @@ describe('ShiftAnimator', () => {
   });
 
   afterEach(() => {
+    vi.restoreAllMocks();
     Element.prototype.animate = originalAnimate;
     document.body.replaceChildren();
   });
@@ -139,8 +141,8 @@ describe('ShiftAnimator', () => {
 
   // An easing the browser doesn't support (a consumer's shiftEasing) makes animate() throw
   it('leaves the rows in place, warning once, when the browser rejects the animation', () => {
-    const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
-    const error = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     Element.prototype.animate = () => {
       throw new TypeError("'bounce' is not a valid value for easing");
     };
@@ -267,6 +269,11 @@ describe('ShiftAnimator', () => {
 
     render(animator, true, 2, () => {
       // Programmatic scroll by 40px in the same tick moves everything up visually
+      scrollElement.style.cssText = 'height:100px; overflow:auto';
+      const spacer = document.createElement('div');
+      spacer.style.height = '200px';
+      scrollElement.append(spacer);
+      document.body.append(scrollElement);
       scrollElement.scrollTop = 40;
       scrollElement.getBoundingClientRect = () => ({ top: 0, left: 0 }) as DOMRect;
       tops.set(b, 100 - 40);
@@ -375,7 +382,7 @@ describe('ShiftAnimator', () => {
 
   it('respects prefers-reduced-motion', () => {
     const originalMatchMedia = window.matchMedia;
-    window.matchMedia = jest.fn().mockReturnValue({ matches: true });
+    window.matchMedia = vi.fn().mockReturnValue({ matches: true });
     try {
       const b = createElement(50);
       entries = [['b', b]];

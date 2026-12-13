@@ -2,14 +2,7 @@ import eslintConfigAngular from '@epam/eslint-config-angular';
 
 export default [
   {
-    ignores: [
-      '*.config.ts',
-      'setup-jest.ts',
-      'dist',
-      'node_modules',
-      '.angular',
-      '.claude/worktrees',
-    ],
+    ignores: ['*.config.ts', 'dist', 'node_modules', '.angular', '.claude/worktrees'],
   },
   ...eslintConfigAngular,
   {

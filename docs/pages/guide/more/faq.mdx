@@ -55,7 +55,7 @@ it('moves a task to "done"', () => {
 });
 ```
 
-**Test the drag itself in a real browser**, with Playwright or Cypress. Hit-testing works from element positions, and jsdom (used by Jest) has no layout, so drags cannot be simulated there.
+**Test the drag itself in a real browser** with Vitest Browser Mode, Playwright, or Cypress. Hit-testing needs element positions, which jsdom cannot measure. The example below uses Playwright.
 
 - The library sets `data-draggable-id` and `data-droppable-id` to their IDs. Use them to find items and lists.
 - A virtual list renders only the rows in view. Scroll a row into view before you look for it.
@@ -64,9 +64,9 @@ it('moves a task to "done"', () => {
 ```ts
 await page.locator('[data-draggable-id="task-1"]').focus();
 await page.keyboard.press('Space');
-await expect(page.locator('.vdnd-drag-preview')).toBeVisible();
+await expect(page.getByTestId('vdnd-drag-preview')).toBeVisible();
 await page.keyboard.press('ArrowDown');
 await page.keyboard.press('Space');
 ```
 
-- For a pointer drag, press on the item, move past the drag threshold (5 px by default), wait for `.vdnd-drag-preview` to appear, then move to the target in several steps and release. A single jump straight to the target can be released before the library has processed the new position.
+- For a pointer drag, press on the item, move past the drag threshold (5 px by default), wait for the preview to appear, then move to the target in several steps and release. A single jump straight to the target can be released before the library has processed the new position.

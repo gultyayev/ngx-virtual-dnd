@@ -1,9 +1,11 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
+import { NgZone } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import type { Mock } from 'vitest';
 import { PointerDragHandler, PointerDragCallbacks, PointerDragDeps } from './pointer-drag.handler';
 
 describe('PointerDragHandler', () => {
   let handler: PointerDragHandler;
-  let mockNgZone: any;
   let mockCallbacks: PointerDragCallbacks;
   let mockContext: any;
   let isDragging: boolean;
@@ -11,7 +13,7 @@ describe('PointerDragHandler', () => {
 
   const createElement = (): HTMLElement => {
     const el = document.createElement('div');
-    el.getBoundingClientRect = jest.fn().mockReturnValue({
+    el.getBoundingClientRect = vi.fn().mockReturnValue({
       left: 100,
       top: 200,
       width: 200,
@@ -20,7 +22,7 @@ describe('PointerDragHandler', () => {
     return el;
   };
 
-  /** Create a MouseEvent with a real target element (JSDOM requires this). */
+  /** Create a MouseEvent with a real target element. */
   const createMouseEvent = (
     type: string,
     x: number,
@@ -51,7 +53,7 @@ describe('PointerDragHandler', () => {
     y: number,
     target?: HTMLElement,
   ): TouchEvent => {
-    const touch = { clientX: x, clientY: y } as Touch;
+    const touch = new Touch({ identifier: 0, target: mockContext.element, clientX: x, clientY: y });
     const event = new TouchEvent(type, {
       touches: type === 'touchend' ? [] : [touch],
       changedTouches: [touch],
@@ -69,14 +71,14 @@ describe('PointerDragHandler', () => {
     createTouchEvent('touchstart', x, y, mockContext.element);
 
   /** The event types a spied `addEventListener` was asked to listen for */
-  const listenedTypes = (addSpy: jest.SpyInstance): string[] =>
+  const listenedTypes = (addSpy: Mock): string[] =>
     addSpy.mock.calls.map(([type]) => type as string);
 
   /**
    * Whether the listeners a spied `addEventListener` added for `type` are removed: the handler
    * adds each with the signal of an AbortController, which it aborts to remove them.
    */
-  const isRemoved = (addSpy: jest.SpyInstance, type: string): boolean => {
+  const isRemoved = (addSpy: Mock, type: string): boolean => {
     const calls = addSpy.mock.calls.filter(([added]) => added === type);
     return (
       calls.length > 0 &&
@@ -88,21 +90,17 @@ describe('PointerDragHandler', () => {
     isDragging = false;
     otherDragActive = false;
 
-    mockNgZone = {
-      runOutsideAngular: jest.fn((fn: () => void) => fn()),
-    };
-
     mockCallbacks = {
-      onDragStart: jest.fn(() => {
+      onDragStart: vi.fn(() => {
         isDragging = true;
       }),
-      onDragMove: jest.fn(),
-      onDragEnd: jest.fn(() => {
+      onDragMove: vi.fn(),
+      onDragEnd: vi.fn(() => {
         isDragging = false;
       }),
-      onPendingChange: jest.fn(),
-      isDragging: jest.fn(() => isDragging),
-      isOtherDragActive: jest.fn(() => otherDragActive),
+      onPendingChange: vi.fn(),
+      isDragging: vi.fn(() => isDragging),
+      isOtherDragActive: vi.fn(() => otherDragActive),
     };
 
     // A draggable element in the page (a pooled row's element is not)
@@ -116,7 +114,7 @@ describe('PointerDragHandler', () => {
     };
 
     handler = new PointerDragHandler({
-      ngZone: mockNgZone,
+      ngZone: TestBed.inject(NgZone),
       callbacks: mockCallbacks,
       getContext: () => mockContext,
     } as PointerDragDeps);
@@ -125,12 +123,12 @@ describe('PointerDragHandler', () => {
   afterEach(() => {
     handler.destroy();
     mockContext.element.remove();
-    jest.restoreAllMocks();
+    vi.restoreAllMocks();
   });
 
   describe('onPointerDown', () => {
     it('should ignore if disabled', () => {
-      const addSpy = jest.spyOn(document, 'addEventListener');
+      const addSpy = vi.spyOn(document, 'addEventListener');
       mockContext.disabled = true;
 
       handler.onPointerDown(createMouseDown(150, 220), false);
@@ -139,7 +137,7 @@ describe('PointerDragHandler', () => {
     });
 
     it('should ignore if no group name', () => {
-      const addSpy = jest.spyOn(document, 'addEventListener');
+      const addSpy = vi.spyOn(document, 'addEventListener');
       mockContext.groupName = null;
 
       handler.onPointerDown(createMouseDown(150, 220), false);
@@ -148,7 +146,7 @@ describe('PointerDragHandler', () => {
     });
 
     it('should ignore non-left mouse clicks', () => {
-      const addSpy = jest.spyOn(document, 'addEventListener');
+      const addSpy = vi.spyOn(document, 'addEventListener');
 
       handler.onPointerDown(createMouseDown(150, 220, 2), false);
 
@@ -156,7 +154,7 @@ describe('PointerDragHandler', () => {
     });
 
     it('should add document listeners for mouse events', () => {
-      const addSpy = jest.spyOn(document, 'addEventListener');
+      const addSpy = vi.spyOn(document, 'addEventListener');
 
       handler.onPointerDown(createMouseDown(150, 220), false);
 
@@ -166,7 +164,7 @@ describe('PointerDragHandler', () => {
     });
 
     it('should add document listeners for touch events', () => {
-      const addSpy = jest.spyOn(document, 'addEventListener');
+      const addSpy = vi.spyOn(document, 'addEventListener');
 
       handler.onPointerDown(createTouchStart(150, 220), true);
 
@@ -181,7 +179,7 @@ describe('PointerDragHandler', () => {
 
     it('should prevent default for mouse events', () => {
       const event = createMouseDown(150, 220);
-      const preventSpy = jest.spyOn(event, 'preventDefault');
+      const preventSpy = vi.spyOn(event, 'preventDefault');
 
       handler.onPointerDown(event, false);
 
@@ -191,7 +189,7 @@ describe('PointerDragHandler', () => {
     it('should NOT prevent default for touch events with delay', () => {
       mockContext.dragDelay = 200;
       const event = createTouchStart(150, 220);
-      const preventSpy = jest.spyOn(event, 'preventDefault');
+      const preventSpy = vi.spyOn(event, 'preventDefault');
 
       handler.onPointerDown(event, true);
 
@@ -200,7 +198,7 @@ describe('PointerDragHandler', () => {
 
     it('should prevent default for touch events without delay', () => {
       const event = createTouchStart(150, 220);
-      const preventSpy = jest.spyOn(event, 'preventDefault');
+      const preventSpy = vi.spyOn(event, 'preventDefault');
 
       handler.onPointerDown(event, true);
 
@@ -215,7 +213,7 @@ describe('PointerDragHandler', () => {
 
     it('should report a touch press as touch when its drag starts', () => {
       let touchAtStart: boolean | null = null;
-      (mockCallbacks.onDragStart as jest.Mock).mockImplementation(() => {
+      (mockCallbacks.onDragStart as Mock).mockImplementation(() => {
         touchAtStart = handler.isTouchPress();
         isDragging = true;
       });
@@ -229,7 +227,7 @@ describe('PointerDragHandler', () => {
 
     it('should not report a mouse press as touch when its drag starts', () => {
       let touchAtStart: boolean | null = null;
-      (mockCallbacks.onDragStart as jest.Mock).mockImplementation(() => {
+      (mockCallbacks.onDragStart as Mock).mockImplementation(() => {
         touchAtStart = handler.isTouchPress();
         isDragging = true;
       });
@@ -251,7 +249,7 @@ describe('PointerDragHandler', () => {
     });
 
     it('should ignore clicks on interactive elements', () => {
-      const addSpy = jest.spyOn(document, 'addEventListener');
+      const addSpy = vi.spyOn(document, 'addEventListener');
       const button = document.createElement('button');
       mockContext.element.appendChild(button);
 
@@ -270,7 +268,7 @@ describe('PointerDragHandler', () => {
     });
 
     it('should ignore clicks on no-drag class elements', () => {
-      const addSpy = jest.spyOn(document, 'addEventListener');
+      const addSpy = vi.spyOn(document, 'addEventListener');
       const noDragEl = document.createElement('div');
       noDragEl.classList.add('no-drag');
       mockContext.element.appendChild(noDragEl);
@@ -290,7 +288,7 @@ describe('PointerDragHandler', () => {
     });
 
     it('should ignore presses on elements inside a no-drag element', () => {
-      const addSpy = jest.spyOn(document, 'addEventListener');
+      const addSpy = vi.spyOn(document, 'addEventListener');
       const noDragEl = document.createElement('div');
       noDragEl.classList.add('no-drag');
       const label = document.createElement('span');
@@ -303,7 +301,7 @@ describe('PointerDragHandler', () => {
     });
 
     it('should ignore touches on an SVG icon inside a no-drag element', () => {
-      const addSpy = jest.spyOn(document, 'addEventListener');
+      const addSpy = vi.spyOn(document, 'addEventListener');
       const noDragEl = document.createElement('div');
       noDragEl.classList.add('no-drag');
       const icon = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
@@ -320,7 +318,7 @@ describe('PointerDragHandler', () => {
     });
 
     it('should ignore presses anywhere inside a draggable that carries no-drag itself', () => {
-      const addSpy = jest.spyOn(document, 'addEventListener');
+      const addSpy = vi.spyOn(document, 'addEventListener');
       mockContext.element.classList.add('no-drag');
       const content = document.createElement('span');
       mockContext.element.appendChild(content);
@@ -331,7 +329,7 @@ describe('PointerDragHandler', () => {
     });
 
     it('should start tracking when the no-drag element is an ancestor of the draggable', () => {
-      const addSpy = jest.spyOn(document, 'addEventListener');
+      const addSpy = vi.spyOn(document, 'addEventListener');
       const outer = document.createElement('div');
       outer.classList.add('no-drag');
       outer.appendChild(mockContext.element);
@@ -344,7 +342,7 @@ describe('PointerDragHandler', () => {
     });
 
     it('should ignore pointer down outside the drag handle', () => {
-      const addSpy = jest.spyOn(document, 'addEventListener');
+      const addSpy = vi.spyOn(document, 'addEventListener');
       mockContext.dragHandle = '.handle';
       const contentEl = document.createElement('span');
       contentEl.className = 'content';
@@ -392,7 +390,7 @@ describe('PointerDragHandler', () => {
 
   describe('another drag in progress', () => {
     it('should ignore a press while another drag is active', () => {
-      const addSpy = jest.spyOn(document, 'addEventListener');
+      const addSpy = vi.spyOn(document, 'addEventListener');
       otherDragActive = true;
 
       handler.onPointerDown(createMouseDown(150, 220), false);
@@ -433,23 +431,23 @@ describe('PointerDragHandler', () => {
     });
 
     it('should drop a pending press instead of marking it ready when another drag started', () => {
-      jest.useFakeTimers();
+      vi.useFakeTimers();
       try {
         mockContext.dragDelay = 200;
         handler.onPointerDown(createTouchStart(150, 220), true);
         otherDragActive = true;
 
-        jest.advanceTimersByTime(200);
+        vi.advanceTimersByTime(200);
 
         expect(mockCallbacks.onPendingChange).not.toHaveBeenCalledWith(true);
         expect(handler.getStartPosition()).toBeNull();
       } finally {
-        jest.useRealTimers();
+        vi.useRealTimers();
       }
     });
 
     it('should drop a pending press when another drag starts before the threshold is crossed', () => {
-      const addSpy = jest.spyOn(document, 'addEventListener');
+      const addSpy = vi.spyOn(document, 'addEventListener');
       handler.onPointerDown(createTouchStart(150, 220), true);
       otherDragActive = true;
 
@@ -467,12 +465,12 @@ describe('PointerDragHandler', () => {
 
   describe('drag delay', () => {
     beforeEach(() => {
-      jest.useFakeTimers();
+      vi.useFakeTimers();
       mockContext.dragDelay = 200;
     });
 
     afterEach(() => {
-      jest.useRealTimers();
+      vi.useRealTimers();
     });
 
     it('should cancel drag if moved before delay fires', () => {
@@ -482,7 +480,7 @@ describe('PointerDragHandler', () => {
       document.dispatchEvent(createMouseEvent('mousemove', 160, 220));
 
       // The attempt is abandoned: neither the delay nor later moves revive it
-      jest.advanceTimersByTime(200);
+      vi.advanceTimersByTime(200);
       document.dispatchEvent(createMouseEvent('mousemove', 170, 220));
 
       expect(mockCallbacks.onDragStart).not.toHaveBeenCalled();
@@ -493,11 +491,11 @@ describe('PointerDragHandler', () => {
       // A second press (e.g. another finger) before the first delay fires, then release:
       // no timer of the abandoned gesture may fire afterwards.
       handler.onPointerDown(createTouchStart(150, 220), true);
-      jest.advanceTimersByTime(100);
+      vi.advanceTimersByTime(100);
       handler.onPointerDown(createTouchStart(150, 220), true);
       document.dispatchEvent(createTouchEvent('touchend', 150, 220));
 
-      jest.advanceTimersByTime(200);
+      vi.advanceTimersByTime(200);
 
       expect(mockCallbacks.onPendingChange).not.toHaveBeenCalledWith(true);
     });
@@ -505,7 +503,7 @@ describe('PointerDragHandler', () => {
     it('should emit pending change when delay fires', () => {
       handler.onPointerDown(createMouseDown(150, 220), false);
 
-      jest.advanceTimersByTime(200);
+      vi.advanceTimersByTime(200);
 
       expect(mockCallbacks.onPendingChange).toHaveBeenCalledWith(true);
     });
@@ -513,7 +511,7 @@ describe('PointerDragHandler', () => {
     it('should start drag after delay fires and movement exceeds threshold', () => {
       handler.onPointerDown(createMouseDown(150, 220), false);
 
-      jest.advanceTimersByTime(200);
+      vi.advanceTimersByTime(200);
 
       // Move past threshold after delay
       document.dispatchEvent(createMouseEvent('mousemove', 160, 220));
@@ -524,11 +522,11 @@ describe('PointerDragHandler', () => {
 
   describe('a draggable disabled during a press', () => {
     afterEach(() => {
-      jest.useRealTimers();
+      vi.useRealTimers();
     });
 
     it('should drop the press instead of starting a drag when the threshold is crossed', () => {
-      const addSpy = jest.spyOn(document, 'addEventListener');
+      const addSpy = vi.spyOn(document, 'addEventListener');
       handler.onPointerDown(createMouseDown(150, 220), false);
       mockContext.disabled = true;
 
@@ -541,22 +539,22 @@ describe('PointerDragHandler', () => {
     });
 
     it('should drop a delayed press instead of marking it ready', () => {
-      jest.useFakeTimers();
+      vi.useFakeTimers();
       mockContext.dragDelay = 200;
       handler.onPointerDown(createTouchStart(150, 220), true);
       mockContext.disabled = true;
 
-      jest.advanceTimersByTime(200);
+      vi.advanceTimersByTime(200);
 
       expect(mockCallbacks.onPendingChange).not.toHaveBeenCalledWith(true);
       expect(handler.getStartPosition()).toBeNull();
     });
 
     it('should drop a press that is ready to drag instead of starting the drag', () => {
-      jest.useFakeTimers();
+      vi.useFakeTimers();
       mockContext.dragDelay = 200;
       handler.onPointerDown(createMouseDown(150, 220), false);
-      jest.advanceTimersByTime(200);
+      vi.advanceTimersByTime(200);
       expect(mockCallbacks.onPendingChange).toHaveBeenLastCalledWith(true);
       mockContext.disabled = true;
 
@@ -597,9 +595,9 @@ describe('PointerDragHandler', () => {
 
     it('should not read the draggable context on moves once the drag has started', () => {
       // Only the threshold (and whether the press still applies) matter, and only before the drag
-      const getContext = jest.fn(() => mockContext);
+      const getContext = vi.fn(() => mockContext);
       handler = new PointerDragHandler({
-        ngZone: mockNgZone,
+        ngZone: TestBed.inject(NgZone),
         callbacks: mockCallbacks,
         getContext,
       } as PointerDragDeps);
@@ -658,7 +656,9 @@ describe('PointerDragHandler', () => {
 
       const cancel = new TouchEvent('touchcancel', {
         touches: [],
-        changedTouches: [{ clientX: 150, clientY: 240 } as Touch],
+        changedTouches: [
+          new Touch({ identifier: 0, target: mockContext.element, clientX: 150, clientY: 240 }),
+        ],
         bubbles: true,
       });
       document.dispatchEvent(cancel);
@@ -672,7 +672,9 @@ describe('PointerDragHandler', () => {
       document.dispatchEvent(
         new TouchEvent('touchcancel', {
           touches: [],
-          changedTouches: [{ clientX: 150, clientY: 220 } as Touch],
+          changedTouches: [
+            new Touch({ identifier: 0, target: mockContext.element, clientX: 150, clientY: 220 }),
+          ],
           bubbles: true,
         }),
       );
@@ -740,7 +742,7 @@ describe('PointerDragHandler', () => {
     // and the next move arrives with no button down. Events a script dispatches are not trusted
     // (and leave `buttons` at 0 unless told), so the browser's own move is handed to the listener.
     let moveListener: (event: MouseEvent) => void;
-    let addSpy: jest.SpyInstance;
+    let addSpy: Mock;
 
     const trustedMove = (x: number, y: number, buttons: number): MouseEvent =>
       ({
@@ -749,11 +751,11 @@ describe('PointerDragHandler', () => {
         clientX: x,
         clientY: y,
         buttons,
-        preventDefault: jest.fn(),
+        preventDefault: vi.fn(),
       }) as unknown as MouseEvent;
 
     beforeEach(() => {
-      addSpy = jest.spyOn(document, 'addEventListener');
+      addSpy = vi.spyOn(document, 'addEventListener');
       handler.onPointerDown(createMouseDown(150, 220), false);
       moveListener = addSpy.mock.calls.find(([type]) => type === 'mousemove')![1] as (
         event: MouseEvent,
@@ -809,53 +811,30 @@ describe('PointerDragHandler', () => {
   });
 
   describe('a drag end that throws', () => {
-    // e.g. a consumer's (dragEnd)/(drop) handler under an ErrorHandler that rethrows
-    beforeEach(() => {
-      (mockCallbacks.onDragEnd as jest.Mock).mockImplementation(() => {
+    it.each([
+      ['pointer up', document, createMouseEvent('mouseup', 160, 220)],
+      ['Escape', document, new KeyboardEvent('keydown', { key: 'Escape' })],
+      ['focus loss', window, new Event('blur')],
+    ] as const)('still stops tracking after %s', (_, target, event) => {
+      const failure = new Error('handler failed');
+      vi.mocked(mockCallbacks.onDragEnd).mockImplementation(() => {
         isDragging = false;
-        throw new Error('handler failed');
+        throw failure;
       });
-      // The listener's exception is reported as an uncaught error; this suite expects it
-      window.addEventListener('error', swallowError);
-      jest.spyOn(console, 'error').mockImplementation(() => undefined);
-    });
+      const add = vi.spyOn(target, 'addEventListener');
+      handler.onPointerDown(createMouseDown(150, 220), false);
+      document.dispatchEvent(createMouseEvent('mousemove', 160, 220));
 
-    afterEach(() => window.removeEventListener('error', swallowError));
+      // dispatchEvent reports listener exceptions to the page. Invoke this listener
+      // directly so the test can assert the consumer's error and the cleanup together.
+      const listener = add.mock.calls.find(([type]) => type === event.type)?.[1];
+      if (typeof listener !== 'function') throw new Error(`Missing ${event.type} listener`);
+      expect(() => listener.call(target, event)).toThrow(failure);
 
-    const swallowError = (event: ErrorEvent): void => event.preventDefault();
-
-    const expectListenersRemoved = (): void => {
-      (mockCallbacks.onDragMove as jest.Mock).mockClear();
+      vi.mocked(mockCallbacks.onDragMove).mockClear();
       document.dispatchEvent(createMouseEvent('mousemove', 200, 260));
       expect(mockCallbacks.onDragMove).not.toHaveBeenCalled();
       expect(handler.getStartPosition()).toBeNull();
-    };
-
-    it('still stops tracking after pointer up', () => {
-      handler.onPointerDown(createMouseDown(150, 220), false);
-      document.dispatchEvent(createMouseEvent('mousemove', 160, 220));
-
-      document.dispatchEvent(createMouseEvent('mouseup', 160, 220));
-
-      expectListenersRemoved();
-    });
-
-    it('still stops tracking after Escape', () => {
-      handler.onPointerDown(createMouseDown(150, 220), false);
-      document.dispatchEvent(createMouseEvent('mousemove', 160, 220));
-
-      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
-
-      expectListenersRemoved();
-    });
-
-    it('still stops tracking after focus loss', () => {
-      handler.onPointerDown(createMouseDown(150, 220), false);
-      document.dispatchEvent(createMouseEvent('mousemove', 160, 220));
-
-      window.dispatchEvent(new Event('blur'));
-
-      expectListenersRemoved();
     });
   });
 
@@ -869,10 +848,13 @@ describe('PointerDragHandler', () => {
     /** A touch event listing `touches` (all fingers down) and `changed` (the ones it is about). */
     const multiTouch = (type: string, touches: TouchPoint[], changed: TouchPoint[]): TouchEvent => {
       const toTouch = ({ id, x, y }: TouchPoint) =>
-        ({ identifier: id, clientX: x, clientY: y, target: mockContext.element }) as Touch;
-      const event = new TouchEvent(type, { bubbles: true, cancelable: true });
-      Object.defineProperty(event, 'touches', { value: touches.map(toTouch) });
-      Object.defineProperty(event, 'changedTouches', { value: changed.map(toTouch) });
+        new Touch({ identifier: id, clientX: x, clientY: y, target: mockContext.element });
+      const event = new TouchEvent(type, {
+        bubbles: true,
+        cancelable: true,
+        touches: touches.map(toTouch),
+        changedTouches: changed.map(toTouch),
+      });
       Object.defineProperty(event, 'target', { value: mockContext.element });
       return event;
     };
@@ -952,7 +934,7 @@ describe('PointerDragHandler', () => {
     it('should follow the finger on the draggable when several touches start at once', () => {
       const elsewhere = document.createElement('div');
       const toTouch = ({ id, x, y }: TouchPoint, target: Element) =>
-        ({ identifier: id, clientX: x, clientY: y, target }) as unknown as Touch;
+        new Touch({ identifier: id, clientX: x, clientY: y, target });
       const start = new TouchEvent('touchstart', { bubbles: true, cancelable: true });
       const started = [toTouch(otherFinger, elsewhere), toTouch(dragFinger, mockContext.element)];
       Object.defineProperty(start, 'touches', { value: started });
@@ -985,7 +967,11 @@ describe('PointerDragHandler', () => {
       Object.defineProperty(start, 'changedTouches', { value: [touch] });
       Object.defineProperty(start, 'target', { value: mockContext.element });
       handler.onPointerDown(start, true);
-      document.dispatchEvent(createTouchEvent('touchmove', 150, 260));
+      const move = new TouchEvent('touchmove', { cancelable: true });
+      const moved = { ...touch, clientY: 260 };
+      Object.defineProperty(move, 'touches', { value: [moved] });
+      Object.defineProperty(move, 'changedTouches', { value: [moved] });
+      document.dispatchEvent(move);
 
       const end = new TouchEvent('touchend', { bubbles: true, cancelable: true });
       Object.defineProperty(end, 'touches', { value: [touch] });
@@ -1071,7 +1057,7 @@ describe('PointerDragHandler', () => {
 
     /** Press Escape on the page's body. Returns whether it was left to the page. */
     const pressEscapeOnPage = (): { listened: boolean; prevented: boolean } => {
-      const onKeydown = jest.fn();
+      const onKeydown = vi.fn();
       document.body.addEventListener('keydown', onKeydown);
       const event = new KeyboardEvent('keydown', {
         key: 'Escape',
@@ -1106,7 +1092,7 @@ describe('PointerDragHandler', () => {
     };
 
     afterEach(() => {
-      // Restore jsdom's own getter
+      // Restore the native getter
       delete (document as unknown as Record<string, unknown>)['visibilityState'];
     });
 
@@ -1152,8 +1138,8 @@ describe('PointerDragHandler', () => {
     });
 
     it('should stop listening for focus loss once the drag has ended', () => {
-      const windowAddSpy = jest.spyOn(window, 'addEventListener');
-      const documentAddSpy = jest.spyOn(document, 'addEventListener');
+      const windowAddSpy = vi.spyOn(window, 'addEventListener');
+      const documentAddSpy = vi.spyOn(document, 'addEventListener');
       handler.onPointerDown(createMouseDown(150, 220), false);
       document.dispatchEvent(createMouseEvent('mousemove', 160, 220));
       document.dispatchEvent(createMouseEvent('mouseup', 160, 220));
@@ -1170,7 +1156,7 @@ describe('PointerDragHandler', () => {
 
   describe('cleanup', () => {
     it('should remove all document listeners', () => {
-      const addSpy = jest.spyOn(document, 'addEventListener');
+      const addSpy = vi.spyOn(document, 'addEventListener');
 
       handler.onPointerDown(createMouseDown(150, 220), false);
       handler.cleanup();
@@ -1194,7 +1180,7 @@ describe('PointerDragHandler', () => {
     });
 
     it('should remove no listeners when no press added them', () => {
-      const abortSpy = jest.spyOn(AbortController.prototype, 'abort');
+      const abortSpy = vi.spyOn(AbortController.prototype, 'abort');
 
       handler.cleanup();
       handler.destroy();
@@ -1205,7 +1191,7 @@ describe('PointerDragHandler', () => {
     it('should remove the listeners of a press once', () => {
       handler.onPointerDown(createMouseDown(150, 220), false);
       handler.cleanup();
-      const abortSpy = jest.spyOn(AbortController.prototype, 'abort');
+      const abortSpy = vi.spyOn(AbortController.prototype, 'abort');
 
       handler.destroy();
 
@@ -1215,7 +1201,7 @@ describe('PointerDragHandler', () => {
     it('should stop reading keys once removed', () => {
       handler.onPointerDown(createMouseDown(150, 220), false);
       handler.cleanup();
-      (mockCallbacks.isDragging as jest.Mock).mockClear();
+      (mockCallbacks.isDragging as Mock).mockClear();
 
       // The Escape listener asks whether a drag runs before anything else
       document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
@@ -1236,7 +1222,7 @@ describe('PointerDragHandler', () => {
     });
 
     it('should remove the listeners of a repeated press', () => {
-      const addSpy = jest.spyOn(document, 'addEventListener');
+      const addSpy = vi.spyOn(document, 'addEventListener');
       handler.onPointerDown(createMouseDown(150, 220), false);
       handler.onPointerDown(createMouseDown(150, 220), false);
 
@@ -1247,7 +1233,7 @@ describe('PointerDragHandler', () => {
     });
 
     it('should stop listening for the mouse when a touch press follows a mouse press', () => {
-      const addSpy = jest.spyOn(document, 'addEventListener');
+      const addSpy = vi.spyOn(document, 'addEventListener');
       handler.onPointerDown(createMouseDown(150, 220), false);
 
       // A stray mouse move must not cancel the touch drag (see 'a release the page never saw')
@@ -1265,7 +1251,7 @@ describe('PointerDragHandler', () => {
     });
 
     it('should drop the press instead of starting a drag', () => {
-      const addSpy = jest.spyOn(document, 'addEventListener');
+      const addSpy = vi.spyOn(document, 'addEventListener');
       handler.onPointerDown(createMouseDown(150, 220), false);
       mockContext.draggableId = 'item-2';
 
@@ -1277,18 +1263,18 @@ describe('PointerDragHandler', () => {
     });
 
     it('should drop the press instead of marking it ready', () => {
-      jest.useFakeTimers();
+      vi.useFakeTimers();
       try {
         mockContext.dragDelay = 200;
         handler.onPointerDown(createMouseDown(150, 220), false);
         mockContext.draggableId = 'item-2';
 
-        jest.advanceTimersByTime(200);
+        vi.advanceTimersByTime(200);
 
         expect(mockCallbacks.onPendingChange).not.toHaveBeenCalledWith(true);
         expect(handler.getStartPosition()).toBeNull();
       } finally {
-        jest.useRealTimers();
+        vi.useRealTimers();
       }
     });
 
@@ -1304,18 +1290,18 @@ describe('PointerDragHandler', () => {
     });
 
     it('should not mark a press on an element that left the page ready', () => {
-      jest.useFakeTimers();
+      vi.useFakeTimers();
       try {
         mockContext.dragDelay = 200;
         handler.onPointerDown(createMouseDown(150, 220), false);
         mockContext.element.remove();
 
-        jest.advanceTimersByTime(200);
+        vi.advanceTimersByTime(200);
 
         expect(mockCallbacks.onPendingChange).not.toHaveBeenCalledWith(true);
         expect(handler.getStartPosition()).toBeNull();
       } finally {
-        jest.useRealTimers();
+        vi.useRealTimers();
       }
     });
 
@@ -1332,7 +1318,7 @@ describe('PointerDragHandler', () => {
 
   describe('destroy', () => {
     it('should call cleanup', () => {
-      const addSpy = jest.spyOn(document, 'addEventListener');
+      const addSpy = vi.spyOn(document, 'addEventListener');
 
       handler.onPointerDown(createMouseDown(150, 220), false);
       handler.destroy();

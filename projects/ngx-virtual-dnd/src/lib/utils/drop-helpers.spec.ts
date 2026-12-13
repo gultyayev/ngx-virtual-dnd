@@ -1,3 +1,4 @@
+import type { Mock } from 'vitest';
 import { effect, Injector, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { DropEvent, END_OF_LIST } from '../models/drag-drop.models';
@@ -39,10 +40,10 @@ function applyFromEffect(apply: () => void): number {
 }
 
 describe('drop helpers', () => {
-  let warnSpy: jest.SpyInstance;
+  let warnSpy: Mock;
 
   beforeEach(() => {
-    warnSpy = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+    warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
   });
 
   afterEach(() => {

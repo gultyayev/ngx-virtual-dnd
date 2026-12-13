@@ -1,3 +1,4 @@
+import type { Mock } from 'vitest';
 import { Component, PLATFORM_ID, Type } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
@@ -119,15 +120,14 @@ class VirtualScrollHostComponent {
  * browser-only APIs such as ResizeObserver do not exist. Rendering must not throw there.
  */
 describe('Server rendering', () => {
-  let consoleError: jest.SpyInstance;
+  let consoleError: Mock;
 
   beforeEach(() => {
-    // jsdom has no ResizeObserver either, as on the server
-    expect(typeof ResizeObserver).toBe('undefined');
-    consoleError = jest.spyOn(console, 'error');
+    vi.stubGlobal('ResizeObserver', undefined);
+    consoleError = vi.spyOn(console, 'error');
     // Layout reads have nothing to read on the server (Angular itself schedules with
     // requestAnimationFrame here, so that one can't be banned the same way)
-    jest.spyOn(window, 'getComputedStyle').mockImplementation(() => {
+    vi.spyOn(window, 'getComputedStyle').mockImplementation(() => {
       throw new Error('getComputedStyle called during server rendering');
     });
     TestBed.configureTestingModule({
@@ -136,7 +136,8 @@ describe('Server rendering', () => {
   });
 
   afterEach(() => {
-    jest.restoreAllMocks();
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
   });
 
   const render = (host: Type<unknown>): HTMLElement => {

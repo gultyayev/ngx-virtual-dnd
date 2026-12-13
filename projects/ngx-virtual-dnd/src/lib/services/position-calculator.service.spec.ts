@@ -317,9 +317,7 @@ describe('PositionCalculatorService', () => {
   });
 
   describe('geometric hit-testing (cached rects)', () => {
-    // jsdom has no layout engine, so getBoundingClientRect() returns zeros and
-    // elementFromPoint() returns null. We stub rects to exercise the pure-geometry
-    // hit-testing path that replaces elementFromPoint.
+    // Supply exact rects for the geometry-based hit test.
     const created: HTMLElement[] = [];
 
     function makeDroppable(id: string, group: string, rect: Partial<DOMRect>): HTMLElement {
@@ -511,8 +509,7 @@ describe('PositionCalculatorService', () => {
 
       it('excludes a droppable that checkVisibility() reports as not visible', () => {
         const drop = makeDroppable('list', 'g', box);
-        // jsdom lacks checkVisibility(); browsers have it (content-visibility, ancestors, ...)
-        const checkVisibility = jest.fn(() => false);
+        const checkVisibility = vi.fn(() => false);
         Object.assign(drop, { checkVisibility });
 
         service.beginDragSession('g');
@@ -559,8 +556,8 @@ describe('PositionCalculatorService', () => {
           right: 300,
           bottom: 800,
         });
-        const checkUnder = jest.fn(() => true);
-        const checkElsewhere = jest.fn(() => true);
+        const checkUnder = vi.fn(() => true);
+        const checkElsewhere = vi.fn(() => true);
         Object.assign(under, { checkVisibility: checkUnder });
         Object.assign(elsewhere, { checkVisibility: checkElsewhere });
 
@@ -656,7 +653,7 @@ describe('PositionCalculatorService', () => {
       const dragged = document.createElement('div');
       makeDroppable('a', 'g', { top: 0, left: 0, right: 100, bottom: 100 });
       service.beginDragSession('g');
-      const getGroup = jest.spyOn(registry, 'getGroup');
+      const getGroup = vi.spyOn(registry, 'getGroup');
 
       makeDroppable('foreign', 'other-group', { top: 200, left: 200, right: 400, bottom: 400 });
       service.findDroppableAtPoint(50, 50, dragged, 'g');
@@ -668,7 +665,7 @@ describe('PositionCalculatorService', () => {
       const dragged = document.createElement('div');
       makeDroppable('a', 'g', { top: 0, left: 0, right: 100, bottom: 100 });
       service.beginDragSession('g');
-      const getGroup = jest.spyOn(registry, 'getGroup');
+      const getGroup = vi.spyOn(registry, 'getGroup');
 
       service.notifyCandidatesChanged('other-group');
       service.findDroppableAtPoint(50, 50, dragged, 'g');
@@ -850,7 +847,7 @@ describe('PositionCalculatorService', () => {
     it('reads the rect of a scroller once for the lists it clips', () => {
       const dragged = document.createElement('div');
       const { scrollable, lists } = scrollableWithLists(['a', 'b']);
-      const readScrollable = jest.spyOn(scrollable, 'getBoundingClientRect');
+      const readScrollable = vi.spyOn(scrollable, 'getBoundingClientRect');
 
       service.beginDragSession('g');
       expect(readScrollable).toHaveBeenCalledTimes(1);
@@ -1170,7 +1167,6 @@ describe('PositionCalculatorService', () => {
           ['a', 'b', 'c'],
           ['d', 'e', 'f'],
         ]);
-        // Browsers inherit it from the page, jsdom doesn't
         createdAdjacent.forEach((el) => (el.style.direction = 'rtl'));
 
         expect(visit('a', 'left')).toEqual(['a', 'b', 'c', 'd', 'e', 'f']);
@@ -1232,8 +1228,7 @@ describe('PositionCalculatorService', () => {
       it('skips a droppable that checkVisibility() reports as not visible', () => {
         makeAdjacentDroppable('left', 'g', 0);
         const hidden = makeAdjacentDroppable('hidden', 'g', 200);
-        // jsdom lacks checkVisibility(); browsers have it (content-visibility, ancestors, ...)
-        const checkVisibility = jest.fn(() => false);
+        const checkVisibility = vi.fn(() => false);
         Object.assign(hidden, { checkVisibility });
         const right = makeAdjacentDroppable('right', 'g', 400);
 
@@ -1405,10 +1400,8 @@ describe('PositionCalculatorService', () => {
       make('off', 'g', { top: 0, left: 200, right: 300, bottom: 100 }, true);
       make('invisible', 'g', { top: 0, left: 400, right: 500, bottom: 100 }).style.visibility =
         'hidden';
-      // display: none: jsdom lacks checkVisibility(), which browsers report it with
-      Object.assign(make('undisplayed', 'g', { top: 0, left: 600, right: 700, bottom: 100 }), {
-        checkVisibility: () => false,
-      });
+      make('undisplayed', 'g', { top: 0, left: 600, right: 700, bottom: 100 }).style.display =
+        'none';
 
       expect(service.canDropIntoById('enabled')).toBe(true);
       expect(service.canDropIntoById('off')).toBe(false);
@@ -1512,11 +1505,11 @@ describe('PositionCalculatorService', () => {
       root.appendChild(item);
       const dragged = document.createElement('div');
 
-      // jsdom has no layout: stub the hit-test of the document (which returns the shadow host)
+      // Stub the hit-test of the document (which returns the shadow host)
       // and of the shadow root (which returns the element under the point inside it)
       const original = document.elementFromPoint;
-      document.elementFromPoint = jest.fn(() => host);
-      (root as unknown as { elementFromPoint: () => Element }).elementFromPoint = jest.fn(
+      document.elementFromPoint = vi.fn(() => host);
+      (root as unknown as { elementFromPoint: () => Element }).elementFromPoint = vi.fn(
         () => label,
       );
       try {
@@ -1538,7 +1531,7 @@ describe('PositionCalculatorService', () => {
       stub(second.root, first.host);
 
       const original = document.elementFromPoint;
-      document.elementFromPoint = jest.fn(() => first.host);
+      document.elementFromPoint = vi.fn(() => first.host);
       try {
         // Ends on the last element it reached (second's host) instead of looping
         expect(service.findDraggableAtPoint(10, 10, dragged)).toBeNull();
@@ -1645,8 +1638,8 @@ describe('PositionCalculatorService', () => {
       const second = droppableEl('second');
       first.scroller.appendChild(second);
       registerDroppable(second);
-      const added = first.roots.map((root) => jest.spyOn(root, 'addEventListener'));
-      const removed = first.roots.map((root) => jest.spyOn(root, 'removeEventListener'));
+      const added = first.roots.map((root) => vi.spyOn(root, 'addEventListener'));
+      const removed = first.roots.map((root) => vi.spyOn(root, 'removeEventListener'));
 
       service.beginDragSession('g');
       for (const spy of added) {
@@ -1678,25 +1671,26 @@ describe('PositionCalculatorService', () => {
       registerDroppable(outer);
 
       // Browsers order nodes of different trees (a shadow tree and the page) arbitrarily, only
-      // consistently; jsdom happens to order them by page position. Order shadow trees first
+      // consistently; Order shadow trees first
       // (wrong) so only a comparison within one tree can find the inner droppable.
       const original = Node.prototype.compareDocumentPosition;
-      const spy = jest
-        .spyOn(Node.prototype, 'compareDocumentPosition')
-        .mockImplementation(function (this: Node, other: Node) {
-          if (this.getRootNode() === other.getRootNode()) {
-            return original.call(this, other);
-          }
-          const order =
-            this.getRootNode() instanceof ShadowRoot
-              ? Node.DOCUMENT_POSITION_FOLLOWING
-              : Node.DOCUMENT_POSITION_PRECEDING;
-          return (
-            Node.DOCUMENT_POSITION_DISCONNECTED |
-            Node.DOCUMENT_POSITION_IMPLEMENTATION_SPECIFIC |
-            order
-          );
-        });
+      const spy = vi.spyOn(Node.prototype, 'compareDocumentPosition').mockImplementation(function (
+        this: Node,
+        other: Node,
+      ) {
+        if (this.getRootNode() === other.getRootNode()) {
+          return original.call(this, other);
+        }
+        const order =
+          this.getRootNode() instanceof ShadowRoot
+            ? Node.DOCUMENT_POSITION_FOLLOWING
+            : Node.DOCUMENT_POSITION_PRECEDING;
+        return (
+          Node.DOCUMENT_POSITION_DISCONNECTED |
+          Node.DOCUMENT_POSITION_IMPLEMENTATION_SPECIFIC |
+          order
+        );
+      });
       try {
         service.beginDragSession('g');
 

@@ -31,16 +31,16 @@ describe('ElementCloneService', () => {
   afterEach(() => {
     styleSheet.remove();
     attached.forEach((el) => el.remove());
-    jest.restoreAllMocks();
+    vi.restoreAllMocks();
   });
 
   /**
-   * Stand in for the engine's computed styles (jsdom computes no shorthand), recording the
+   * Stand in for the engine's computed styles, recording the
    * properties read. Properties missing from `values` read as ''.
    */
   const fakeComputedStyles = (values: Record<string, string>): string[] => {
     const reads: string[] = [];
-    jest.spyOn(window, 'getComputedStyle').mockImplementation(
+    vi.spyOn(window, 'getComputedStyle').mockImplementation(
       () =>
         ({
           getPropertyValue: (property: string) => {
@@ -81,7 +81,7 @@ describe('ElementCloneService', () => {
       const clone = service.cloneElement(source);
 
       expect(clone.style.fontSize).toBe('16px');
-      expect(clone.style.fontWeight).toBe('bold');
+      expect(clone.style.fontWeight).toBe(getComputedStyle(source).fontWeight);
     });
 
     it('should copy a shorthand the engine serializes without reading its longhands', () => {
@@ -123,9 +123,9 @@ describe('ElementCloneService', () => {
     });
 
     it("should copy a shorthand's longhands when the clone rejects the shorthand's value", () => {
-      // jsdom can't parse this serialization of `background`, as an engine might fail its own
+      // Force the parser to reject the shorthand in any engine.
       fakeComputedStyles({
-        background: 'rgb(10, 20, 30) none repeat scroll 0% 0%',
+        background: 'invalid-background',
         'background-color': 'rgb(10, 20, 30)',
       });
       const source = attach(document.createElement('div'));
@@ -137,7 +137,7 @@ describe('ElementCloneService', () => {
 
     it("should copy a rejected shorthand's longhands when the source sets one inline", () => {
       fakeComputedStyles({
-        background: 'rgb(10, 20, 30) none repeat scroll 0% 0%',
+        background: 'invalid-background',
         'background-color': 'rgb(10, 20, 30)',
         'background-image': 'url("card.png")',
       });
@@ -158,8 +158,8 @@ describe('ElementCloneService', () => {
 
       const clone = service.cloneElement(source);
 
-      expect(clone.style.animation).toBe('none');
-      expect(clone.style.transition).toBe('none');
+      expect(clone.style.animationName).toBe('none');
+      expect(clone.style.transitionProperty).toBe('none');
     });
 
     it('should remove draggable attributes from the root and its descendants', () => {
@@ -331,9 +331,7 @@ describe('ElementCloneService', () => {
         '<input type="radio" name="priority" value="high" checked>';
 
       const clone = attach(service.cloneElement(source));
-      // Browsers apply the radio group rule as soon as the checked clone is connected, which
-      // unchecks the source's radio. jsdom only applies it when checkedness is set, so set it.
-      clone.querySelectorAll('input')[1].checked = true;
+      expect(clone.querySelectorAll('input')[1].checked).toBe(true);
 
       const sourceRadios = source.querySelectorAll('input');
       expect(sourceRadios[1].checked).toBe(true);
@@ -489,9 +487,8 @@ describe('ElementCloneService', () => {
 
         const clone = service.cloneElement(source);
 
-        expect((clone.querySelector('.label') as HTMLElement).style.transform).toBe(
-          'translateX(4px)',
-        );
+        const child = clone.firstElementChild as HTMLElement;
+        expect(new DOMMatrix(child.style.transform).m41).toBe(4);
       });
     });
 
@@ -510,24 +507,6 @@ describe('ElementCloneService', () => {
 
   describe('special elements handling', () => {
     describe('canvas', () => {
-      let drawImage: jest.Mock;
-
-      beforeEach(() => {
-        // jsdom has no canvas: stand in for a 2D context. Like browsers, drawImage throws
-        // InvalidStateError for a source canvas with no pixels.
-        drawImage = jest.fn((source: HTMLCanvasElement) => {
-          if (source.width === 0 || source.height === 0) {
-            throw new DOMException(
-              'The image argument is a canvas element with a width or height of 0.',
-              'InvalidStateError',
-            );
-          }
-        });
-        jest
-          .spyOn(HTMLCanvasElement.prototype, 'getContext')
-          .mockImplementation(() => ({ drawImage }) as unknown as CanvasRenderingContext2D);
-      });
-
       it("should copy a canvas's pixels into the clone", () => {
         const source = document.createElement('div');
         const canvas = document.createElement('canvas');
@@ -535,9 +514,14 @@ describe('ElementCloneService', () => {
         canvas.height = 20;
         source.appendChild(canvas);
 
+        const context = canvas.getContext('2d')!;
+        context.fillStyle = 'red';
+        context.fillRect(0, 0, 1, 1);
+
         const clonedCanvas = service.cloneElement(source).querySelector('canvas');
 
-        expect(drawImage).toHaveBeenCalledWith(canvas, 0, 0);
+        const pixel = clonedCanvas?.getContext('2d')?.getImageData(0, 0, 1, 1).data;
+        expect(pixel).toEqual(new Uint8ClampedArray([255, 0, 0, 255]));
         expect(clonedCanvas?.width).toBe(30);
         expect(clonedCanvas?.height).toBe(20);
       });
@@ -559,8 +543,8 @@ describe('ElementCloneService', () => {
       });
 
       it("should leave a canvas blank when the browser won't copy it", () => {
-        const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
-        drawImage.mockImplementation(() => {
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+        vi.spyOn(CanvasRenderingContext2D.prototype, 'drawImage').mockImplementation(() => {
           throw new DOMException('The canvas has been transferred.', 'InvalidStateError');
         });
         const source = document.createElement('div');

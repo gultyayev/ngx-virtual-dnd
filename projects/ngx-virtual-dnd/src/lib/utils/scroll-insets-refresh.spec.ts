@@ -1,3 +1,4 @@
+import type { Mock } from 'vitest';
 import { Component, provideZonelessChangeDetection, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { AutoScrollService } from '../services/auto-scroll.service';
@@ -15,13 +16,13 @@ class InsetHostComponent {
 }
 
 describe('refreshDragOnScrollInsetChange', () => {
-  let invalidate: jest.SpyInstance;
-  let refreshAutoScroll: jest.SpyInstance;
+  let invalidate: Mock;
+  let refreshAutoScroll: Mock;
 
   beforeEach(() => {
     TestBed.configureTestingModule({ providers: [provideZonelessChangeDetection()] });
-    invalidate = jest.spyOn(TestBed.inject(PositionCalculatorService), 'invalidateDroppableRects');
-    refreshAutoScroll = jest.spyOn(TestBed.inject(AutoScrollService), 'refresh');
+    invalidate = vi.spyOn(TestBed.inject(PositionCalculatorService), 'invalidateDroppableRects');
+    refreshAutoScroll = vi.spyOn(TestBed.inject(AutoScrollService), 'refresh');
   });
 
   /** Create the host with the given insets */

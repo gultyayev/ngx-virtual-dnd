@@ -2,7 +2,7 @@
   "extends": "./tsconfig.json",
   "compilerOptions": {
     "outDir": "./out-tsc/spec",
-    "types": ["jest"]
+    "types": ["vitest/globals", "@vitest/browser-playwright"]
   },
   "include": ["src/**/*.spec.ts", "src/**/*.d.ts"]
 }

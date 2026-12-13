@@ -1,9 +1,10 @@
+import type { Mock } from 'vitest';
 import { DropAnimator, findDropTarget, revealDropTargetIn } from './drop-animator';
 
 interface FakeAnimation {
   keyframes: Keyframe[];
   options: KeyframeAnimationOptions;
-  cancel: jest.Mock;
+  cancel: Mock;
   onfinish: (() => void) | null;
 }
 
@@ -30,13 +31,14 @@ describe('DropAnimator', () => {
       keyframes: Keyframe[],
       options: KeyframeAnimationOptions,
     ) {
-      const animation: FakeAnimation = { keyframes, options, cancel: jest.fn(), onfinish: null };
+      const animation: FakeAnimation = { keyframes, options, cancel: vi.fn(), onfinish: null };
       animations.set(this, [...(animations.get(this) ?? []), animation]);
       return animation as unknown as Animation;
     } as typeof Element.prototype.animate;
   });
 
   afterEach(() => {
+    vi.restoreAllMocks();
     Element.prototype.animate = originalAnimate;
   });
 
@@ -52,7 +54,7 @@ describe('DropAnimator', () => {
     const element = document.createElement('div');
     const animator = new DropAnimator({ dropDuration: 150, dropEasing: 'linear' });
 
-    animator.play(ghost, { element, rect: rect(40, 120, 180, 60) }, jest.fn());
+    animator.play(ghost, { element, rect: rect(40, 120, 180, 60) }, vi.fn());
 
     const glide = last(ghost);
     expect(glide.keyframes[0]).toEqual({
@@ -76,7 +78,7 @@ describe('DropAnimator', () => {
     const ghost = createGhost();
     const animator = new DropAnimator({});
 
-    animator.play(ghost, null, jest.fn());
+    animator.play(ghost, null, vi.fn());
 
     expect(last(ghost).keyframes).toEqual([{ opacity: 1 }, { opacity: 0 }]);
     expect(last(ghost).options.duration).toBe(200);
@@ -85,7 +87,7 @@ describe('DropAnimator', () => {
   it('reveals the target and reports completion when the glide finishes', () => {
     const ghost = createGhost();
     const element = document.createElement('div');
-    const onDone = jest.fn();
+    const onDone = vi.fn();
     const animator = new DropAnimator({});
     animator.play(ghost, { element, rect: rect(0, 0, 200, 50) }, onDone);
 
@@ -97,11 +99,11 @@ describe('DropAnimator', () => {
 
   // An easing the browser doesn't support (a consumer's dropEasing) makes animate() throw
   it('ends at once, with the target shown, when the browser rejects the animation', () => {
-    const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     const ghost = createGhost();
     const element = document.createElement('div');
-    const onDone = jest.fn();
-    const hide = jest.fn();
+    const onDone = vi.fn();
+    const hide = vi.fn();
     Element.prototype.animate = function (this: Element) {
       if (this === ghost) {
         throw new TypeError("'bounce' is not a valid value for easing");
@@ -116,18 +118,20 @@ describe('DropAnimator', () => {
     ).not.toThrow();
 
     expect(onDone).toHaveBeenCalledTimes(1);
-    expect(warn).toHaveBeenCalledTimes(1);
+    expect(warn).toHaveBeenCalledExactlyOnceWith(
+      expect.stringContaining('The drop animation failed'),
+      expect.any(TypeError),
+    );
     // The glide failed first: the target was never hidden
     expect(hide).not.toHaveBeenCalled();
-    warn.mockRestore();
   });
 
   it('cancels the glide when the browser rejects the animation that hides the target', () => {
-    const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     const ghost = createGhost();
     const element = document.createElement('div');
-    const onDone = jest.fn();
-    const glide = { cancel: jest.fn(), onfinish: null } as unknown as Animation;
+    const onDone = vi.fn();
+    const glide = { cancel: vi.fn(), onfinish: null } as unknown as Animation;
     Element.prototype.animate = function (this: Element) {
       if (this === element) {
         throw new TypeError("'bounce' is not a valid value for easing");
@@ -141,14 +145,16 @@ describe('DropAnimator', () => {
     expect(glide.cancel).toHaveBeenCalled();
     expect(glide.onfinish).toBeNull();
     expect(onDone).toHaveBeenCalledTimes(1);
-    expect(warn).toHaveBeenCalledTimes(1);
-    warn.mockRestore();
+    expect(warn).toHaveBeenCalledExactlyOnceWith(
+      expect.stringContaining('The drop animation failed'),
+      expect.any(TypeError),
+    );
   });
 
   it('cancel() reveals the target immediately without reporting completion', () => {
     const ghost = createGhost();
     const element = document.createElement('div');
-    const onDone = jest.fn();
+    const onDone = vi.fn();
     const animator = new DropAnimator({});
     animator.play(ghost, { element, rect: rect(0, 0, 200, 50) }, onDone);
     const glide = last(ghost);
@@ -166,7 +172,7 @@ describe('DropAnimator', () => {
     const row = document.createElement('div');
     const element = row.appendChild(document.createElement('div'));
     const animator = new DropAnimator({});
-    animator.play(ghost, { element, rect: rect(0, 0, 200, 50) }, jest.fn());
+    animator.play(ghost, { element, rect: rect(0, 0, 200, 50) }, vi.fn());
     const hide = last(element);
 
     revealDropTargetIn([document.createElement('div')]);
@@ -185,7 +191,7 @@ describe('DropAnimator', () => {
 
   it('is disabled when the user prefers reduced motion', () => {
     const originalMatchMedia = window.matchMedia;
-    window.matchMedia = jest.fn().mockReturnValue({ matches: true });
+    window.matchMedia = vi.fn().mockReturnValue({ matches: true });
     try {
       expect(new DropAnimator({}).isEnabled()).toBe(false);
       expect(window.matchMedia).toHaveBeenCalledWith('(prefers-reduced-motion: reduce)');
@@ -198,7 +204,7 @@ describe('DropAnimator', () => {
     const originalMatchMedia = window.matchMedia;
     // A MediaQueryList is live: its `matches` follows the preference
     const query = { matches: false };
-    window.matchMedia = jest.fn().mockReturnValue(query);
+    window.matchMedia = vi.fn().mockReturnValue(query);
     try {
       const animator = new DropAnimator({});
       expect(animator.isEnabled()).toBe(true);

@@ -487,7 +487,7 @@ describe('DragStateService', () => {
 
     it('endDrag hands the ended state to the target, after the reset', () => {
       let draggingDuringDrop: boolean | null = null;
-      const onDrop = jest.fn(() => {
+      const onDrop = vi.fn(() => {
         draggingDuringDrop = service.isDragging();
         return true;
       });
@@ -505,7 +505,7 @@ describe('DragStateService', () => {
     });
 
     it('cancelDrag delivers nothing', () => {
-      const onDrop = jest.fn(() => true);
+      const onDrop = vi.fn(() => true);
       TestBed.inject(DroppableRegistryService).register(target, 'list-2', 'g', onDrop);
       dragOnto('list-2');
 
@@ -515,7 +515,7 @@ describe('DragStateService', () => {
     });
 
     it('endDrag without a drag in progress delivers nothing and keeps the ended drag', () => {
-      const onDrop = jest.fn(() => true);
+      const onDrop = vi.fn(() => true);
       TestBed.inject(DroppableRegistryService).register(target, 'list-2', 'g', onDrop);
       const item = dragOnto('list-2');
       service.endDrag();
@@ -860,7 +860,7 @@ describe('DragStateService', () => {
     for (const end of ['endDrag', 'cancelDrag'] as const) {
       it(`runs the hook once, before the reset, on ${end}()`, () => {
         let draggingInHook: boolean | null = null;
-        const hook = jest.fn(() => (draggingInHook = service.isDragging()));
+        const hook = vi.fn(() => (draggingInHook = service.isDragging()));
         startPointerDrag();
         service.onDragEnded(hook);
 
@@ -873,7 +873,7 @@ describe('DragStateService', () => {
     }
 
     it('does not run the hook of a drag for the next one', () => {
-      const hook = jest.fn();
+      const hook = vi.fn();
       startPointerDrag();
       service.onDragEnded(hook);
       // A new drag replaces the state of one that never ended
@@ -885,7 +885,7 @@ describe('DragStateService', () => {
     });
 
     it('keeps no hook registered while no drag is in progress', () => {
-      const hook = jest.fn();
+      const hook = vi.fn();
       service.onDragEnded(hook);
       startPointerDrag();
 

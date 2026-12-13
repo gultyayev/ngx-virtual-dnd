@@ -95,7 +95,7 @@ describe('DroppableRegistryService', () => {
       registry.register(outer, 'outer', 'g');
 
       // Browsers order nodes of different trees (a shadow tree and the page) arbitrarily, only
-      // consistently; jsdom happens to order them by page position. Make the order deliberately
+      // consistently; Make the order deliberately
       // wrong (deeper shadow trees first) so only a comparison within one tree can pass.
       const original = Node.prototype.compareDocumentPosition;
       const shadowDepth = (node: Node): number => {
@@ -109,26 +109,27 @@ describe('DroppableRegistryService', () => {
         }
         return depth;
       };
-      const spy = jest
-        .spyOn(Node.prototype, 'compareDocumentPosition')
-        .mockImplementation(function (this: Node, other: Node) {
-          if (this.getRootNode() === other.getRootNode()) {
-            return original.call(this, other);
-          }
-          const difference = shadowDepth(this) - shadowDepth(other);
-          const order =
-            difference === 0
-              ? original.call(this, other) &
-                (Node.DOCUMENT_POSITION_PRECEDING | Node.DOCUMENT_POSITION_FOLLOWING)
-              : difference > 0
-                ? Node.DOCUMENT_POSITION_FOLLOWING
-                : Node.DOCUMENT_POSITION_PRECEDING;
-          return (
-            Node.DOCUMENT_POSITION_DISCONNECTED |
-            Node.DOCUMENT_POSITION_IMPLEMENTATION_SPECIFIC |
-            order
-          );
-        });
+      const spy = vi.spyOn(Node.prototype, 'compareDocumentPosition').mockImplementation(function (
+        this: Node,
+        other: Node,
+      ) {
+        if (this.getRootNode() === other.getRootNode()) {
+          return original.call(this, other);
+        }
+        const difference = shadowDepth(this) - shadowDepth(other);
+        const order =
+          difference === 0
+            ? original.call(this, other) &
+              (Node.DOCUMENT_POSITION_PRECEDING | Node.DOCUMENT_POSITION_FOLLOWING)
+            : difference > 0
+              ? Node.DOCUMENT_POSITION_FOLLOWING
+              : Node.DOCUMENT_POSITION_PRECEDING;
+        return (
+          Node.DOCUMENT_POSITION_DISCONNECTED |
+          Node.DOCUMENT_POSITION_IMPLEMENTATION_SPECIFIC |
+          order
+        );
+      });
       try {
         expect(registry.getGroup('g')).toEqual([outer, inner, deeper, later, laterInShadow]);
       } finally {
@@ -204,7 +205,7 @@ describe('DroppableRegistryService', () => {
     });
 
     it('allows a render to replace a list without a spurious warning', () => {
-      const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
       const unregister = registry.register(makeElement(), 'tasks', 'g');
       const replacement = makeElement();
       registry.register(replacement, 'tasks', 'g');
@@ -252,8 +253,8 @@ describe('DroppableRegistryService', () => {
     });
 
     it('calls the drop handler of the target with the ended state', () => {
-      const onDrop = jest.fn(() => true);
-      const other = jest.fn(() => true);
+      const onDrop = vi.fn(() => true);
+      const other = vi.fn(() => true);
       registry.register(makeElement(), 'target', 'g', onDrop);
       registry.register(makeElement(), 'other', 'g', other);
       const state = endedOn('target');
@@ -266,7 +267,7 @@ describe('DroppableRegistryService', () => {
     });
 
     it.each(['source', 'target'])('skips only drops involving an ambiguous %s ID', (id) => {
-      const onDrop = jest.fn(() => true);
+      const onDrop = vi.fn(() => true);
       registry.register(makeElement(), 'source', 'g');
       registry.register(makeElement(), 'target', 'g', onDrop);
       const unregister = registry.register(makeElement(), id, 'other', onDrop);
@@ -279,8 +280,8 @@ describe('DroppableRegistryService', () => {
     });
 
     it('skips a disconnected droppable with the target id', () => {
-      const detached = jest.fn(() => true);
-      const connected = jest.fn(() => true);
+      const detached = vi.fn(() => true);
+      const connected = vi.fn(() => true);
       const detachedEl = makeElement();
       registry.register(detachedEl, 'dup', 'g', detached);
       registry.register(makeElement(), 'dup', 'g', connected);
@@ -293,7 +294,7 @@ describe('DroppableRegistryService', () => {
     });
 
     it('does nothing without a target, an item, or a registered target', () => {
-      const onDrop = jest.fn(() => true);
+      const onDrop = vi.fn(() => true);
       const unregister = registry.register(makeElement(), 'target', 'g', onDrop);
 
       registry.deliverDrop(endedOn(null));
@@ -313,7 +314,7 @@ describe('DroppableRegistryService', () => {
 
   describe('change listeners', () => {
     it('notifies with the group on register and unregister', () => {
-      const listener = jest.fn();
+      const listener = vi.fn();
       registry.onChange(listener);
       const a = makeElement();
 
@@ -327,7 +328,7 @@ describe('DroppableRegistryService', () => {
     });
 
     it('does not notify for a second unregister of the same droppable', () => {
-      const listener = jest.fn();
+      const listener = vi.fn();
       const a = makeElement();
       const unregister = registry.register(a, 'a', 'g');
       registry.onChange(listener);
@@ -339,7 +340,7 @@ describe('DroppableRegistryService', () => {
     });
 
     it('stops notifying after the listener is removed', () => {
-      const listener = jest.fn();
+      const listener = vi.fn();
       const removeListener = registry.onChange(listener);
       removeListener();
 

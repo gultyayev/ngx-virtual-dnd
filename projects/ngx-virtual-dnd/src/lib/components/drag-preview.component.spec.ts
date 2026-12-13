@@ -1,3 +1,4 @@
+import { onTestFinished, type Mock } from 'vitest';
 import { ApplicationRef, Component, inject, signal, TemplateRef, viewChild } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { DragPreviewComponent, DragPreviewContext } from './drag-preview.component';
@@ -7,6 +8,11 @@ import { DroppableRegistryService } from '../services/droppable-registry.service
 import { DragSchedulerService } from '../services/drag-scheduler.service';
 import { CursorPosition, DraggedItem, GrabOffset } from '../models/drag-drop.models';
 import { VDND_ANIMATION_CONFIG, VdndAnimationConfig } from '../tokens/animation-config.token';
+
+function expectTranslation(element: HTMLElement, x: number, y: number): void {
+  const matrix = new DOMMatrix(element.style.transform);
+  expect([matrix.m41, matrix.m42, matrix.m43]).toEqual([x, y, 0]);
+}
 
 interface TestItemData {
   id: string;
@@ -89,23 +95,24 @@ describe('DragPreviewComponent', () => {
     };
   };
 
-  const originalTogglePopover = HTMLElement.prototype.togglePopover;
-  /** What the browser's top layer holds, the last element on top: see useTopLayer() */
-  let topLayer: Element[] = [];
-
-  /** Emulate popovers, which jsdom does not have. */
-  const useTopLayer = (): void => {
-    topLayer = [];
-    HTMLElement.prototype.togglePopover = function (this: HTMLElement, force) {
-      topLayer = topLayer.filter((element) => element !== this);
-      if (force) topLayer.push(this);
-      return !!force;
-    };
+  // A new top-layer entry must open again to appear above an intervening dialog.
+  const showDialog = (): HTMLDialogElement => {
+    const dialog = document.createElement('dialog');
+    document.body.append(dialog);
+    dialog.showModal();
+    onTestFinished(() => dialog.remove());
+    return dialog;
   };
 
-  afterEach(() => {
-    HTMLElement.prototype.togglePopover = originalTogglePopover;
-  });
+  const observeToggles = () => {
+    const listener = vi.fn();
+    document.addEventListener('beforetoggle', listener, true);
+    onTestFinished(() => document.removeEventListener('beforetoggle', listener, true));
+    return listener;
+  };
+
+  const openPreview = (): HTMLElement | null =>
+    queryPreview(':popover-open [data-testid="vdnd-drag-preview"]');
 
   /** Query the preview inside the overlay container (outside the fixture DOM). */
   const queryPreview = (selector: string): HTMLElement | null =>
@@ -147,7 +154,7 @@ describe('DragPreviewComponent', () => {
 
     describe('setup check', () => {
       it('keeps the missing-preview warning off while it is mounted', () => {
-        const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
         try {
           overlayContainerService.warnIfNoPreview();
           expect(warn).not.toHaveBeenCalled();
@@ -162,7 +169,7 @@ describe('DragPreviewComponent', () => {
       });
 
       it('lets a preview rendered only during drags mount before it checks', () => {
-        const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
         try {
           fixture.destroy();
           const dragOnly = TestBed.createComponent(DragOnlyPreviewHostComponent);
@@ -183,8 +190,6 @@ describe('DragPreviewComponent', () => {
     });
 
     describe('top layer', () => {
-      beforeEach(() => useTopLayer());
-
       it('keeps the default preview in the body overlay without opening a popover', () => {
         dragStateService.startDrag(createMockDraggedItem(), { x: 100, y: 100 });
         fixture.detectChanges();
@@ -192,7 +197,7 @@ describe('DragPreviewComponent', () => {
         const preview = queryPreview('[data-testid="vdnd-drag-preview"]');
         expect(preview).not.toBeNull();
         expect(preview?.closest('[popover]')).toBeNull();
-        expect(topLayer).toHaveLength(0);
+        expect(openPreview()).toBeNull();
       });
 
       it('should show the preview of each drag above what is in the top layer', () => {
@@ -201,19 +206,21 @@ describe('DragPreviewComponent', () => {
           y: 100,
         });
         fixture.detectChanges();
-        expect(topLayer.at(-1)?.contains(queryPreview('.vdnd-drag-preview'))).toBe(true);
+        expect(openPreview()).not.toBeNull();
         dragStateService.endDrag();
         fixture.detectChanges();
 
-        const dialog = document.createElement('dialog');
-        topLayer.push(dialog);
+        const dialog = showDialog();
+        const opened = observeToggles();
         dragStateService.startDrag(createMockDraggedItem({ previewTopLayer: true }), {
           x: 100,
           y: 100,
         });
         fixture.detectChanges();
 
-        expect(topLayer.at(-1)?.contains(queryPreview('.vdnd-drag-preview'))).toBe(true);
+        expect(dialog.open).toBe(true);
+        expect(opened).toHaveBeenCalledWith(expect.objectContaining({ newState: 'open' }));
+        expect(openPreview()).not.toBeNull();
       });
 
       it('should not show it again while the drag goes on', () => {
@@ -222,8 +229,8 @@ describe('DragPreviewComponent', () => {
           y: 100,
         });
         fixture.detectChanges();
-        const dialog = document.createElement('dialog');
-        topLayer.push(dialog);
+        const dialog = showDialog();
+        const opened = observeToggles();
 
         dragStateService.updateDragPosition({
           cursorPosition: { x: 150, y: 150 },
@@ -233,17 +240,12 @@ describe('DragPreviewComponent', () => {
         });
         fixture.detectChanges();
 
-        expect(topLayer.at(-1)).toBe(dialog);
+        expect(dialog.open).toBe(true);
+        expect(opened).not.toHaveBeenCalled();
       });
 
       // An element that moves in the DOM leaves the top layer
       it('should show a preview created during a drag once it is in the overlay container', () => {
-        const shownInContainer: boolean[] = [];
-        const togglePopover = HTMLElement.prototype.togglePopover;
-        HTMLElement.prototype.togglePopover = function (this: HTMLElement, force) {
-          if (force) shownInContainer.push(this.closest('.vdnd-overlay-container') !== null);
-          return togglePopover.call(this, force);
-        };
         fixture.destroy();
         dragStateService.startDrag(createMockDraggedItem({ previewTopLayer: true }), {
           x: 100,
@@ -253,7 +255,7 @@ describe('DragPreviewComponent', () => {
         fixture = TestBed.createComponent(DefaultTestHostComponent);
         fixture.detectChanges();
 
-        expect(shownInContainer).toEqual([true]);
+        expect(openPreview()).not.toBeNull();
       });
     });
 
@@ -312,7 +314,7 @@ describe('DragPreviewComponent', () => {
         fixture.detectChanges();
 
         const preview = queryPreview('.vdnd-drag-preview');
-        expect(preview!.style.transform).toBe('translate3d(140px, 180px, 0)');
+        expectTranslation(preview!, 140, 180);
       });
 
       it('should use default cursorOffset when no grab offset', () => {
@@ -324,7 +326,7 @@ describe('DragPreviewComponent', () => {
 
         const preview = queryPreview('.vdnd-drag-preview');
         // Should use default cursorOffset input: (100-8, 100-8) = (92, 92)
-        expect(preview!.style.transform).toBe('translate3d(92px, 92px, 0)');
+        expectTranslation(preview!, 92, 92);
       });
     });
 
@@ -337,7 +339,7 @@ describe('DragPreviewComponent', () => {
       fixture.detectChanges();
 
       const preview = queryPreview('.vdnd-drag-preview');
-      expect(preview!.style.transform).toBe('translate3d(80px, 70px, 0)');
+      expectTranslation(preview!, 80, 70);
     });
 
     describe('dimensions', () => {
@@ -371,7 +373,7 @@ describe('DragPreviewComponent', () => {
         const item = createMockDraggedItem();
         // Under `require-trusted-types-for 'script'`, the browser rejects every string written
         // to `innerHTML`, the empty one included
-        jest.spyOn(Element.prototype, 'innerHTML', 'set').mockImplementation(() => {
+        vi.spyOn(Element.prototype, 'innerHTML', 'set').mockImplementation(() => {
           throw new TypeError("This document requires 'TrustedHTML' assignment.");
         });
 
@@ -380,7 +382,7 @@ describe('DragPreviewComponent', () => {
           fixture.detectChanges();
           fixture.detectChanges();
         } finally {
-          jest.restoreAllMocks();
+          vi.restoreAllMocks();
         }
 
         expect(queryPreview('.vdnd-drag-preview-clone')!.firstElementChild).toBe(
@@ -598,12 +600,12 @@ describe('DragPreviewComponent', () => {
     it('moves the preview inside the scheduler frame, before change detection runs', () => {
       startPointerDrag();
       const preview = queryPreview('.vdnd-drag-preview')!;
-      expect(preview.style.transform).toBe('translate3d(100px, 100px, 0)');
+      expectTranslation(preview, 100, 100);
 
       scheduler.queueCursorUpdate({ x: 200, y: 150 });
       flushRAF();
 
-      expect(preview.style.transform).toBe('translate3d(200px, 150px, 0)');
+      expectTranslation(preview, 200, 150);
     });
 
     it('schedules no render when only the cursor moves', async () => {
@@ -625,7 +627,7 @@ describe('DragPreviewComponent', () => {
       scheduler.queueCursorUpdate({ x: 200, y: 300 });
       flushRAF();
 
-      expect(preview.style.transform).toBe('translate3d(100px, 300px, 0)');
+      expectTranslation(preview, 100, 300);
     });
 
     it('locks the y axis in the frame write', () => {
@@ -635,7 +637,7 @@ describe('DragPreviewComponent', () => {
       scheduler.queueCursorUpdate({ x: 200, y: 300 });
       flushRAF();
 
-      expect(preview.style.transform).toBe('translate3d(200px, 100px, 0)');
+      expectTranslation(preview, 200, 100);
     });
 
     it('agrees with the rendered position once change detection catches up', () => {
@@ -644,9 +646,7 @@ describe('DragPreviewComponent', () => {
       flushRAF();
       fixture.detectChanges();
 
-      expect(queryPreview('.vdnd-drag-preview')!.style.transform).toBe(
-        'translate3d(200px, 150px, 0)',
-      );
+      expectTranslation(queryPreview('.vdnd-drag-preview')!, 200, 150);
     });
 
     it('hides while a keyboard drag has no position', () => {
@@ -672,7 +672,7 @@ describe('DragPreviewComponent', () => {
       dragStateService.setKeyboardPosition({ x: 100, y: 250 });
       scheduler.runFrameWriters();
       expect(preview.style.visibility).toBe('');
-      expect(preview.style.transform).toBe('translate3d(100px, 250px, 0)');
+      expectTranslation(preview, 100, 250);
     });
 
     it('stops writing once destroyed', () => {
@@ -683,7 +683,7 @@ describe('DragPreviewComponent', () => {
       scheduler.queueCursorUpdate({ x: 200, y: 150 });
       flushRAF();
 
-      expect(preview.style.transform).toBe('translate3d(100px, 100px, 0)');
+      expectTranslation(preview, 100, 100);
     });
   });
 
@@ -692,7 +692,7 @@ describe('DragPreviewComponent', () => {
     let fixture: ComponentFixture<AnimatedTestHostComponent>;
     let dragStateService: DragStateService;
     let overlayContainerService: OverlayContainerService;
-    let animations: Map<Element, { keyframes: Keyframe[]; cancel: jest.Mock; finish: () => void }>;
+    let animations: Map<Element, { keyframes: Keyframe[]; cancel: Mock; finish: () => void }>;
 
     /** Change detection plus the afterNextRender hooks that follow it. */
     const render = (): void => {
@@ -739,7 +739,7 @@ describe('DragPreviewComponent', () => {
       Element.prototype.animate = function (this: Element, keyframes: Keyframe[]) {
         const animation = {
           keyframes,
-          cancel: jest.fn(),
+          cancel: vi.fn(),
           onfinish: null as (() => void) | null,
           finish: () => animation.onfinish?.(),
         };
@@ -762,17 +762,18 @@ describe('DragPreviewComponent', () => {
     });
 
     it('shows the preview of a drag that cuts a settle short above the top layer again', () => {
-      useTopLayer();
       addListItem('list-1', 'item-1', 120);
       startDrag('list-1', true);
       dragStateService.endDrag();
       render();
       expect(queryPreview('.vdnd-drag-preview-dropping')).not.toBeNull();
-      topLayer.push(document.createElement('dialog'));
+      showDialog();
+      const reopened = observeToggles();
 
       startDrag('list-1', true);
 
-      expect(topLayer.at(-1)?.contains(queryPreview('.vdnd-drag-preview'))).toBe(true);
+      expect(reopened).toHaveBeenCalledWith(expect.objectContaining({ newState: 'open' }));
+      expect(openPreview()).not.toBeNull();
     });
 
     it('keeps the preview at the release point and glides it onto the dropped item', () => {
@@ -784,7 +785,7 @@ describe('DragPreviewComponent', () => {
 
       const preview = queryPreview('.vdnd-drag-preview')!;
       expect(preview.getAttribute('data-testid')).toBe('vdnd-drag-preview-dropping');
-      expect(preview.style.transform).toBe('translate3d(90px, 90px, 0)');
+      expectTranslation(preview, 90, 90);
       // The preview travels to the item, which stays invisible until it lands
       expect(animations.get(preview)?.keyframes.at(-1)?.['width']).toBe('200px');
       expect(animations.get(landed)?.keyframes).toEqual([{ opacity: 0 }, { opacity: 0 }]);
@@ -811,9 +812,9 @@ describe('DragPreviewComponent', () => {
       render();
 
       const preview = queryPreview('.vdnd-drag-preview')!;
-      expect(preview.style.transform).toBe('translate3d(290px, 240px, 0)');
+      expectTranslation(preview, 290, 240);
       expect(animations.get(preview)?.keyframes[0]['transform']).toBe(
-        'translate3d(290px, 240px, 0) translate(0px, 0px)',
+        `${preview.style.transform} translate(0px, 0px)`,
       );
     });
 
@@ -851,9 +852,7 @@ describe('DragPreviewComponent', () => {
       dragStateService.endDrag();
       render();
       const glide = animations.get(queryPreview('.vdnd-drag-preview')!)!;
-      expect(queryPreview('.vdnd-drag-preview')!.style.transform).toBe(
-        'translate3d(290px, 240px, 0)',
-      );
+      expectTranslation(queryPreview('.vdnd-drag-preview')!, 290, 240);
 
       startDrag();
 
@@ -862,7 +861,7 @@ describe('DragPreviewComponent', () => {
       const preview = queryPreview('.vdnd-drag-preview')!;
       expect(preview.getAttribute('data-testid')).toBe('vdnd-drag-preview');
       // Back at the new drag's cursor, not the settled position
-      expect(preview.style.transform).toBe('translate3d(90px, 90px, 0)');
+      expectTranslation(preview, 90, 90);
     });
 
     it('hides the preview immediately when the drop duration is 0', () => {

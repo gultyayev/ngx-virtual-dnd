@@ -1,3 +1,4 @@
+import { onTestFinished, type Mock } from 'vitest';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import type { CursorPosition, GrabOffset } from '../models/drag-drop.models';
@@ -99,7 +100,7 @@ describe('DragIndexCalculatorService', () => {
 
     const containerHeight = opts.containerHeight ?? 500;
     Object.defineProperty(virtualScroll, 'scrollTop', { value: 0, writable: true });
-    jest.spyOn(virtualScroll, 'getBoundingClientRect').mockReturnValue({
+    vi.spyOn(virtualScroll, 'getBoundingClientRect').mockReturnValue({
       x: 0,
       y: 0,
       width: 300,
@@ -129,7 +130,7 @@ describe('DragIndexCalculatorService', () => {
       droppable.appendChild(child);
     }
 
-    jest.spyOn(droppable, 'getBoundingClientRect').mockReturnValue({
+    vi.spyOn(droppable, 'getBoundingClientRect').mockReturnValue({
       x: 0,
       y: 0,
       width: 300,
@@ -325,7 +326,7 @@ describe('DragIndexCalculatorService', () => {
     // its rows covers 100px of
     const droppable = createVirtualDroppable('list-1', { itemHeight: 50, totalItems: 12 });
     droppable.setAttribute('data-constrain-to-container', '');
-    jest.spyOn(droppable, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 300, 500));
+    vi.spyOn(droppable, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 300, 500));
     droppable.querySelector('vdnd-virtual-scroll')!.setAttribute('data-scroll-inset-top', '100');
     service.registerStrategy(
       'list-1',
@@ -358,6 +359,12 @@ describe('DragIndexCalculatorService', () => {
       viewport.setAttribute('data-scroll-inset-top', '40');
       viewport.setAttribute('data-scroll-inset-bottom', '30');
       viewport.getBoundingClientRect = () => new DOMRect(0, 0, 300, 300);
+      viewport.style.cssText = 'height:300px; overflow:auto';
+      const spacer = document.createElement('div');
+      spacer.style.height = '5080px';
+      viewport.append(spacer);
+      document.body.append(viewport);
+      onTestFinished(() => viewport.remove());
       viewport.scrollTop = scrollTop;
       service.registerStrategy(
         'list-1',
@@ -598,7 +605,7 @@ describe('DragIndexCalculatorService', () => {
     const MAX_SCROLL = ROWS * ROW - LIST_HEIGHT;
 
     function mockRect(element: HTMLElement): void {
-      jest.spyOn(element, 'getBoundingClientRect').mockReturnValue({
+      vi.spyOn(element, 'getBoundingClientRect').mockReturnValue({
         x: 0,
         y: 0,
         width: 300,
@@ -692,7 +699,7 @@ describe('DragIndexCalculatorService', () => {
       droppable.setAttribute('data-droppable-id', 'page-list');
       droppable.setAttribute('data-droppable-group', 'test-group');
       droppable.setAttribute('data-constrain-to-container', '');
-      jest.spyOn(droppable, 'getBoundingClientRect').mockReturnValue({
+      vi.spyOn(droppable, 'getBoundingClientRect').mockReturnValue({
         x: 0,
         y: 0,
         width: 300,
@@ -748,9 +755,9 @@ describe('DragIndexCalculatorService', () => {
         droppable.setAttribute('data-droppable-group', 'test-group');
         droppable.setAttribute('data-constrain-to-container', '');
         const top = 100 - scrollTop;
-        jest
-          .spyOn(droppable, 'getBoundingClientRect')
-          .mockReturnValue(new DOMRect(0, top, 300, PAGE_ROWS * ROW));
+        vi.spyOn(droppable, 'getBoundingClientRect').mockReturnValue(
+          new DOMRect(0, top, 300, PAGE_ROWS * ROW),
+        );
         content.appendChild(droppable);
         scrollable.appendChild(content);
         document.body.appendChild(scrollable);
@@ -896,7 +903,7 @@ describe('DragIndexCalculatorService', () => {
         // scroll: a constrained preview is clamped to the vdndScrollable
         const page = document.createElement('div');
         page.classList.add('vdnd-scrollable');
-        jest.spyOn(page, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 300, 800));
+        vi.spyOn(page, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 300, 800));
         const droppable = createScrolledDroppable('viewport', MAX_SCROLL);
         page.appendChild(droppable);
         const indexAt = (previewTop: number): number =>
@@ -1192,9 +1199,9 @@ describe('DragIndexCalculatorService', () => {
       const droppable = createDroppable('plain-list', 5);
       // The first frame resolves the droppable
       expect(service.calculatePlaceholderIndex(atBottomEdge(droppable)).index).toBe(5);
-      const querySelector = jest.spyOn(droppable, 'querySelector');
-      const closest = jest.spyOn(droppable, 'closest');
-      const matches = jest.spyOn(droppable, 'matches');
+      const querySelector = vi.spyOn(droppable, 'querySelector');
+      const closest = vi.spyOn(droppable, 'closest');
+      const matches = vi.spyOn(droppable, 'matches');
 
       expect(service.calculatePlaceholderIndex(atBottomEdge(droppable)).index).toBe(5);
 
@@ -1234,6 +1241,10 @@ describe('DragIndexCalculatorService', () => {
   it('snaps to the end of the list when the preview reaches the bottom edge', () => {
     // 12 rows (600px) in a 500px box scrolled to its max (100px).
     const droppable = createDroppable('plain-list', 12);
+    droppable.style.cssText = 'height:500px; overflow:auto';
+    for (const row of Array.from(droppable.children)) row.setAttribute('style', 'height:50px');
+    document.body.append(droppable);
+    onTestFinished(() => droppable.remove());
     droppable.scrollTop = 100;
 
     // Preview center 480 → content offset 580 → last row (11). The math alone can never
@@ -1259,7 +1270,7 @@ describe('DragIndexCalculatorService', () => {
       viewport.setAttribute('data-droppable-id', 'viewport');
       viewport.setAttribute('data-droppable-group', 'test-group');
       viewport.setAttribute('data-content-offset', String(contentOffset));
-      jest.spyOn(viewport, 'getBoundingClientRect').mockReturnValue({
+      vi.spyOn(viewport, 'getBoundingClientRect').mockReturnValue({
         x: 0,
         y: 0,
         width: 300,
@@ -1313,16 +1324,16 @@ describe('DragIndexCalculatorService', () => {
 
     it('reports the scroll offset of the rows below the content offset', () => {
       const viewport = createViewport(80);
-      viewport.scrollTop = 200;
+      Object.defineProperty(viewport, 'scrollTop', { value: 200 });
 
       expect(service.getScrollGeometry(viewport).scrollTop).toBe(120);
     });
 
     it('measures the viewport itself even when a row holds another virtual list', () => {
       const viewport = createViewport(0);
-      viewport.scrollTop = 200;
+      Object.defineProperty(viewport, 'scrollTop', { value: 200 });
       const nested = document.createElement('vdnd-virtual-scroll');
-      nested.scrollTop = 30;
+      Object.defineProperty(nested, 'scrollTop', { value: 30 });
       viewport.appendChild(nested);
 
       expect(service.getScrollGeometry(viewport).scrollTop).toBe(200);
@@ -1373,7 +1384,7 @@ describe('DragIndexCalculatorService', () => {
       viewport.setAttribute('data-droppable-id', 'viewport');
       viewport.setAttribute('data-droppable-group', 'test-group');
       viewport.setAttribute('data-item-height', '50');
-      jest.spyOn(viewport, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 300, 300));
+      vi.spyOn(viewport, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 300, 300));
       service.registerStrategy(
         'viewport',
         new MockStrategy(rowOffsets, (offset) => Math.floor(offset / 50), 30),
@@ -1482,7 +1493,7 @@ describe('DragIndexCalculatorService', () => {
     function pageListIndex(listEnd: number, pointerY: number): number {
       const scrollable = document.createElement('div');
       scrollable.classList.add('vdnd-scrollable');
-      jest.spyOn(scrollable, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 300, 300));
+      vi.spyOn(scrollable, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 300, 300));
       const scrollTop = 1700 - listEnd;
       Object.defineProperty(scrollable, 'scrollTop', { value: scrollTop });
       Object.defineProperty(scrollable, 'clientHeight', { value: 300 });
@@ -1492,9 +1503,9 @@ describe('DragIndexCalculatorService', () => {
       content.setAttribute('data-droppable-group', 'test-group');
       content.setAttribute('data-item-height', '50');
       content.setAttribute('data-content-offset', '0');
-      jest
-        .spyOn(content, 'getBoundingClientRect')
-        .mockReturnValue(new DOMRect(0, -scrollTop, 300, 1700));
+      vi.spyOn(content, 'getBoundingClientRect').mockReturnValue(
+        new DOMRect(0, -scrollTop, 300, 1700),
+      );
       scrollable.appendChild(content);
       document.body.appendChild(scrollable);
       service.registerStrategy(
@@ -1536,7 +1547,7 @@ describe('DragIndexCalculatorService', () => {
       // The second of two rows is dragged: hidden, so the list is only as tall as the first, plus
       // its 12px padding
       const droppable = createDroppable('plain-list', 2);
-      jest.spyOn(droppable, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 300, 74));
+      vi.spyOn(droppable, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 300, 74));
 
       const slots = [
         { pointerY: 30, grabY: 25 },
@@ -1564,7 +1575,7 @@ describe('DragIndexCalculatorService', () => {
       viewport.setAttribute('data-virtual-viewport', '');
       viewport.setAttribute('data-droppable-id', 'dynamic');
       viewport.setAttribute('data-item-height', '120');
-      jest.spyOn(viewport, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 300, 300));
+      vi.spyOn(viewport, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 300, 300));
       Object.defineProperty(viewport, 'scrollTop', { value: 900, writable: true });
       Object.defineProperty(viewport, 'scrollHeight', { value: 1200 });
       Object.defineProperty(viewport, 'clientHeight', { value: 300 });
@@ -1614,7 +1625,7 @@ describe('DragIndexCalculatorService', () => {
         const nested = document.createElement('vdnd-virtual-scroll');
         nested.setAttribute('data-item-height', '20');
         nested.setAttribute('data-total-items', '100');
-        nested.scrollTop = 30;
+        Object.defineProperty(nested, 'scrollTop', { value: 30 });
         const card = document.createElement('div');
         card.setAttribute('data-draggable-id', `card-${i}`);
         nested.appendChild(card);
@@ -1647,7 +1658,7 @@ describe('DragIndexCalculatorService', () => {
       const card = board.querySelector('[data-draggable-id="item-1"]')!;
       const scroller = document.createElement('vdnd-virtual-scroll');
       scroller.setAttribute('data-total-items', '100');
-      scroller.scrollTop = 30;
+      Object.defineProperty(scroller, 'scrollTop', { value: 30 });
       card.appendChild(scroller);
 
       expect(service.getScrollGeometry(board)).toEqual(
@@ -1689,7 +1700,7 @@ describe('DragIndexCalculatorService', () => {
       const layout = document.createElement('div');
       const scroller = document.createElement('vdnd-virtual-scroll');
       scroller.setAttribute('data-total-items', '40');
-      scroller.scrollTop = 120;
+      Object.defineProperty(scroller, 'scrollTop', { value: 120 });
       layout.appendChild(scroller);
       droppable.appendChild(layout);
 
@@ -1760,7 +1771,7 @@ describe('DragIndexCalculatorService', () => {
   it('reads the scroll offset of a vdndScrollable ancestor outside the shadow root of a vdnd-virtual-content list', () => {
     const scrollable = document.createElement('div');
     scrollable.className = 'vdnd-scrollable';
-    scrollable.scrollTop = 200;
+    Object.defineProperty(scrollable, 'scrollTop', { value: 200 });
     const host = document.createElement('div');
     scrollable.appendChild(host);
     const content = document.createElement('vdnd-virtual-content');
@@ -1779,7 +1790,7 @@ describe('DragIndexCalculatorService', () => {
   it('finds the vdnd-virtual-content around a droppable inside a shadow root', () => {
     const scrollable = document.createElement('div');
     scrollable.className = 'vdnd-scrollable';
-    scrollable.scrollTop = 200;
+    Object.defineProperty(scrollable, 'scrollTop', { value: 200 });
     const content = document.createElement('vdnd-virtual-content');
     scrollable.appendChild(content);
     const host = document.createElement('div');
@@ -1858,7 +1869,7 @@ describe('DragIndexCalculatorService', () => {
   });
 
   describe('warnIfNotItemHeight', () => {
-    let warn: jest.SpyInstance;
+    let warn: Mock;
 
     /** A row whose border box is `height` px tall */
     const rowOfHeight = (height: number): HTMLElement => {
@@ -1868,7 +1879,7 @@ describe('DragIndexCalculatorService', () => {
     };
 
     beforeEach(() => {
-      warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+      warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     });
 
     afterEach(() => {

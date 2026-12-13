@@ -7,7 +7,6 @@ import {
   Directive,
   EnvironmentInjector,
   inject,
-  NgZone,
   OnInit,
   signal,
 } from '@angular/core';
@@ -216,13 +215,10 @@ describe('DroppableDirective', () => {
   });
 
   const makeScrollable = (element: HTMLElement): void => {
-    element.style.overflowY = 'auto';
-    Object.defineProperties(element, {
-      scrollHeight: { configurable: true, value: 600 },
-      clientHeight: { configurable: true, value: 300 },
-      scrollWidth: { configurable: true, value: 200 },
-      clientWidth: { configurable: true, value: 200 },
-    });
+    element.style.cssText = 'height:300px; overflow:auto';
+    const content = document.createElement('div');
+    element.replaceChildren(content);
+    content.style.height = '600px';
   };
 
   beforeEach(() => {
@@ -647,28 +643,6 @@ describe('DroppableDirective', () => {
       expect(draggingDuringDrop).toBe(false);
     });
 
-    it('emits the drop inside NgZone.run, so zone.js apps track what the handler starts', () => {
-      // Release is handled by listeners outside Angular's zone
-      const zone = TestBed.inject(NgZone);
-      const run = zone.run.bind(zone);
-      let insideRun = false;
-      jest.spyOn(zone, 'run').mockImplementation(<T>(fn: () => T): T => {
-        insideRun = true;
-        try {
-          return run(fn);
-        } finally {
-          insideRun = false;
-        }
-      });
-      let emittedInsideRun = false;
-      directive.drop.subscribe(() => (emittedInsideRun = insideRun));
-      dragOntoFrom('test-list', () => fixture.detectChanges());
-
-      dragStateService.endDrag();
-
-      expect(emittedInsideRun).toBe(true);
-    });
-
     it('delivers the drop to a drop zone that is rendered only while dragging', () => {
       const host = TestBed.createComponent(DragOnlyDropZoneHostComponent);
       host.detectChanges();
@@ -683,7 +657,7 @@ describe('DroppableDirective', () => {
     });
 
     it('warns about duplicate IDs and skips the ambiguous drop', () => {
-      const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
       const host = TestBed.createComponent(DuplicateIdDroppablesHostComponent);
       host.detectChanges();
       expect(warn).toHaveBeenCalledWith(expect.stringContaining('dup-list'));
@@ -1071,12 +1045,13 @@ describe('DroppableDirective', () => {
     });
 
     it('scrollBy should adjust scrollTop', () => {
-      droppableNative.scrollTop = 0;
+      makeScrollable(droppableNative);
       directive.scrollBy(50);
       expect(droppableNative.scrollTop).toBe(50);
     });
 
     it('getScrollTop should return current scrollTop', () => {
+      makeScrollable(droppableNative);
       droppableNative.scrollTop = 100;
       expect(directive.getScrollTop()).toBe(100);
     });
@@ -1237,7 +1212,7 @@ describe('DroppableDirective', () => {
       // scrollable. DOM size is not reactive, so gating registration on it would leave
       // such a list permanently unregistered. AutoScrollService checks scrollability
       // fresh per drag instead.
-      const registerSpy = jest.spyOn(autoScrollService, 'registerContainer');
+      const registerSpy = vi.spyOn(autoScrollService, 'registerContainer');
       registerSpy.mockClear();
 
       const newFixture = TestBed.createComponent(TestHostComponent);
@@ -1246,7 +1221,7 @@ describe('DroppableDirective', () => {
       const newDroppableEl = newFixture.debugElement.query(By.directive(DroppableDirective))
         .nativeElement as HTMLElement;
 
-      // No makeScrollable() call — element reports scrollHeight === clientHeight (0 in jsdom).
+      // No makeScrollable() call — element reports scrollHeight === clientHeight.
       expect(newDroppableEl.scrollHeight).toBe(newDroppableEl.clientHeight);
       expect(registerSpy).toHaveBeenCalledWith('test-list', newDroppableEl, {});
 
@@ -1254,7 +1229,7 @@ describe('DroppableDirective', () => {
     });
 
     it('should register when autoScrollEnabled changes to true after init', () => {
-      const registerSpy = jest.spyOn(autoScrollService, 'registerContainer');
+      const registerSpy = vi.spyOn(autoScrollService, 'registerContainer');
       registerSpy.mockClear();
 
       const newFixture = TestBed.createComponent(TestHostComponent);
@@ -1275,8 +1250,8 @@ describe('DroppableDirective', () => {
     });
 
     it('should re-register when droppable ID changes', () => {
-      const registerSpy = jest.spyOn(autoScrollService, 'registerContainer');
-      const unregisterSpy = jest.spyOn(autoScrollService, 'unregisterContainer');
+      const registerSpy = vi.spyOn(autoScrollService, 'registerContainer');
+      const unregisterSpy = vi.spyOn(autoScrollService, 'unregisterContainer');
       registerSpy.mockClear();
       unregisterSpy.mockClear();
 
@@ -1303,7 +1278,7 @@ describe('DroppableDirective', () => {
     });
 
     it('should unregister from auto-scroll on destroy', () => {
-      const unregisterSpy = jest.spyOn(autoScrollService, 'unregisterContainer');
+      const unregisterSpy = vi.spyOn(autoScrollService, 'unregisterContainer');
 
       fixture.destroy();
 

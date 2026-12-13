@@ -539,7 +539,7 @@ On release, `(dragEnd)` fires first, then `(drop)` on the destination, both befo
 ## Shadow DOM, testing and migrating from CDK
 
 - **Shadow DOM:** lists, items and the preview work inside open shadow roots (closed ones are not supported). Keep each `vdndDraggable` in the same DOM tree as its list (on a shadow-DOM row component, put it on the host element). See [guides](references/guides.md#shadow-dom).
-- **Testing:** unit-test the drop handler with a plain `DropEvent` object (jsdom has no layout, so drags can't be simulated there), and test drags in a real browser, finding items and lists by `[data-draggable-id]` / `[data-droppable-id]`. Keyboard drags are the simplest to script. See [guides](references/guides.md#testing).
+- **Testing:** unit-test the drop handler with a plain `DropEvent` object. Test drags in a real browser with Vitest Browser Mode, Playwright, or Cypress. Find items and lists by `[data-draggable-id]` and `[data-droppable-id]`. Keyboard drags are the simplest to script. See [guides](references/guides.md#testing).
 - **Migrating from `@angular/cdk/drag-drop`:** the list renders the rows (no `@for` of `cdkDrag`), every list needs a group, IDs are strings, `lockAxis` is inverted, there is no enter predicate (bind `disabled`), and `(drop)` fires on the destination list only. Full mapping of inputs, events, helpers and CSS classes: [guides](references/guides.md#migrating-from-angular-cdk-drag-drop).
 
 ## Troubleshooting

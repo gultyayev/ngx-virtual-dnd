@@ -14,14 +14,24 @@ import { DraggableDirective } from './draggable.directive';
 import { DroppableDirective } from './droppable.directive';
 import { ScrollableDirective } from './scrollable.directive';
 import { VirtualForDirective } from './virtual-for.directive';
+import { DragSchedulerService } from '../services/drag-scheduler.service';
+import { DragStateService } from '../services/drag-state.service';
+import { END_OF_LIST } from '../models/drag-drop.models';
 import { VirtualScrollContainerComponent } from '../components/virtual-scroll-container.component';
 
 declare const Zone: { root: { run<T>(fn: () => T): T } };
 
 @Component({
   template: `
-    <div vdndDroppable="list" vdndDroppableGroup="g" (drop)="drops = drops + 1">
-      <div vdndDraggable="item-a" vdndDraggableGroup="g" (dragEnd)="dragEnds = dragEnds + 1">A</div>
+    <div vdndDroppable="list" vdndDroppableGroup="g" (drop)="drops = drops + 1; record('drop')">
+      <div
+        vdndDraggable="item-a"
+        vdndDraggableGroup="g"
+        (dragStart)="record('dragStart')"
+        (dragEnd)="dragEnds = dragEnds + 1; record('dragEnd')"
+      >
+        A
+      </div>
       <div vdndDraggable="item-b" vdndDraggableGroup="g">B</div>
     </div>
     <p data-testid="counts">{{ dragEnds }}/{{ drops }}</p>
@@ -32,6 +42,11 @@ class ZoneHostComponent {
   // Plain fields, not signals: with zone.js only a render triggered by the zone shows them
   dragEnds = 0;
   drops = 0;
+  readonly outputs: { name: string; inZone: boolean }[] = [];
+
+  record(name: string): void {
+    this.outputs.push({ name, inZone: NgZone.isInAngularZone() });
+  }
 }
 
 @Component({
@@ -94,7 +109,7 @@ class ScrolledRowsHostComponent {
 
 @Component({
   template: `
-    <div class="scroller" vdndScrollable>
+    <div class="scroller" vdndScrollable style="height:300px; overflow:auto">
       <ng-container *vdndVirtualFor="let row of rows; itemHeight: 50; trackBy: trackById">
         <button type="button" [attr.data-id]="row.id" (click)="clicks = clicks + 1">
           {{ row.id }}
@@ -116,12 +131,10 @@ describe('rows rendered by a scroll in a zone.js app', () => {
 
   beforeEach(() => {
     globalThis.ResizeObserver = class {
-      observe = jest.fn();
-      unobserve = jest.fn();
-      disconnect = jest.fn();
+      observe = vi.fn();
+      unobserve = vi.fn();
+      disconnect = vi.fn();
     } as unknown as typeof ResizeObserver;
-    // jsdom has no layout: every scroll container is 300px tall
-    jest.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(300);
     TestBed.configureTestingModule({
       providers: [
         provideZoneChangeDetection(),
@@ -131,7 +144,7 @@ describe('rows rendered by a scroll in a zone.js app', () => {
   });
 
   afterEach(() => {
-    jest.restoreAllMocks();
+    vi.restoreAllMocks();
     globalThis.ResizeObserver = originalResizeObserver;
   });
 
@@ -169,6 +182,28 @@ describe('rows rendered by a scroll in a zone.js app', () => {
   }
 });
 
+it('runs the drag frame loop outside Angular even when started inside the zone', async () => {
+  TestBed.configureTestingModule({ providers: [provideZoneChangeDetection()] });
+  const zone = TestBed.inject(NgZone);
+  const scheduler = TestBed.inject(DragSchedulerService);
+  const frames: boolean[] = [];
+
+  await new Promise<void>((resolve) => {
+    zone.run(() => {
+      expect(NgZone.isInAngularZone()).toBe(true);
+      scheduler.start(() => {
+        frames.push(NgZone.isInAngularZone());
+        if (frames.length === 2) {
+          scheduler.stop();
+          resolve();
+        }
+      });
+    });
+  });
+
+  expect(frames).toEqual([false, false]);
+});
+
 describe('drag outputs in a zone.js app', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({
@@ -177,6 +212,71 @@ describe('drag outputs in a zone.js app', () => {
         { provide: ComponentFixtureAutoDetect, useValue: true },
       ],
     });
+  });
+
+  it.each(['pointer', 'Enter', 'Escape'] as const)(
+    'emits dragStart and dragEnd inside Angular for %s',
+    async (gesture) => {
+      const fixture = TestBed.createComponent(ZoneHostComponent);
+      await fixture.whenStable();
+      const host: HTMLElement = fixture.nativeElement;
+      const item = host.querySelector<HTMLElement>('[data-draggable-id="item-a"]')!;
+
+      Zone.root.run(() => {
+        if (gesture === 'pointer') {
+          item.dispatchEvent(
+            new MouseEvent('mousedown', { clientX: 10, clientY: 10, bubbles: true }),
+          );
+          document.dispatchEvent(new MouseEvent('mousemove', { clientX: 10, clientY: 40 }));
+          document.dispatchEvent(new MouseEvent('mouseup', { clientX: 10, clientY: 40 }));
+        } else {
+          item.dispatchEvent(
+            new KeyboardEvent('keydown', { key: ' ', code: 'Space', bubbles: true }),
+          );
+          document.dispatchEvent(new KeyboardEvent('keydown', { key: gesture, bubbles: true }));
+        }
+      });
+
+      const expected = [
+        { name: 'dragStart', inZone: true },
+        { name: 'dragEnd', inZone: true },
+      ];
+      if (gesture === 'Enter') expected.push({ name: 'drop', inZone: true });
+      expect(fixture.componentInstance.outputs).toEqual(expected);
+    },
+  );
+
+  it('emits drop inside Angular even when the drag ends outside it', async () => {
+    const fixture = TestBed.createComponent(ZoneHostComponent);
+    await fixture.whenStable();
+    const drag = TestBed.inject(DragStateService);
+    drag.startDrag(
+      {
+        draggableId: 'external',
+        droppableId: 'other',
+        element: document.createElement('div'),
+        height: 50,
+        width: 200,
+      },
+      { x: 0, y: 0 },
+      { x: 0, y: 0 },
+      null,
+      'other',
+      null,
+      null,
+      0,
+    );
+    fixture.detectChanges();
+    drag.updateDragPosition({
+      cursorPosition: { x: 100, y: 100 },
+      activeDroppableId: 'list',
+      placeholderId: END_OF_LIST,
+      placeholderIndex: 1,
+    });
+
+    Zone.root.run(() => drag.endDrag());
+
+    expect(fixture.componentInstance.outputs).toEqual([{ name: 'drop', inZone: true }]);
   });
 
   it('renders a keyboard drop in one change detection, with focus back on the item', async () => {
@@ -237,7 +337,7 @@ describe('drag outputs in a zone.js app', () => {
       document.dispatchEvent(new MouseEvent('mouseup', { clientX: 10, clientY: 40 })),
     );
 
-    // jsdom has no layout, so the release hits no droppable: dragEnd without a drop
+    // The release misses every droppable, so dragEnd fires without a drop
     expect(host.querySelector('[data-testid="counts"]')?.textContent).toBe('1/0');
     expect(renders).toBe(1);
     fixture.destroy();
@@ -252,7 +352,7 @@ describe('drag outputs in a zone.js app', () => {
       throw new Error('item-a not rendered');
     }
 
-    const touch = { clientX: 10, clientY: 10 } as Touch;
+    const touch = new Touch({ identifier: 0, target: item, clientX: 10, clientY: 10 });
     // The touch listener runs outside Angular's zone, and so does the delay it starts
     Zone.root.run(() =>
       item.dispatchEvent(
@@ -273,7 +373,7 @@ describe('drag outputs in a zone.js app', () => {
     const fixture = TestBed.createComponent(PressRecordingHostComponent);
     await fixture.whenStable();
     const item = fixture.nativeElement.querySelector('[data-draggable-id="item-a"]') as HTMLElement;
-    const touch = { clientX: 10, clientY: 10 } as Touch;
+    const touch = new Touch({ identifier: 0, target: item, clientX: 10, clientY: 10 });
 
     Zone.root.run(() => {
       item.dispatchEvent(

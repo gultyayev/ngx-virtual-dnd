@@ -15,7 +15,7 @@ describe('ThemeService', () => {
     parentFrame = document.createElement('iframe');
     document.body.appendChild(parentFrame);
     const parent = parentFrame.contentWindow as Window;
-    jest.spyOn(window, 'parent', 'get').mockReturnValue(parent);
+    vi.spyOn(window, 'parent', 'get').mockReturnValue(parent);
     return parent;
   };
 
@@ -24,6 +24,8 @@ describe('ThemeService', () => {
   };
 
   beforeEach(() => {
+    // Vitest runs each spec in an iframe. Start in standalone mode.
+    vi.spyOn(window, 'parent', 'get').mockReturnValue(window);
     localStorage.clear();
     root.removeAttribute('data-theme');
     window.history.replaceState({}, '', '/');
@@ -31,7 +33,7 @@ describe('ThemeService', () => {
 
   afterEach(() => {
     TestBed.resetTestingModule();
-    jest.restoreAllMocks();
+    vi.restoreAllMocks();
     parentFrame?.remove();
     parentFrame = null;
   });
@@ -45,7 +47,7 @@ describe('ThemeService', () => {
     expect(root.getAttribute('data-theme')).toBe('dark');
   });
 
-  it('cycles modes and persists the choice', () => {
+  it('cycles modes and persists the choice', async () => {
     localStorage.setItem(STORAGE_KEY, 'light');
     const service = createService();
 
@@ -53,7 +55,7 @@ describe('ThemeService', () => {
 
     expect(service.mode()).toBe('dark');
     expect(localStorage.getItem(STORAGE_KEY)).toBe('dark');
-    expect(root.getAttribute('data-theme')).toBe('dark');
+    await vi.waitFor(() => expect(root.getAttribute('data-theme')).toBe('dark'));
   });
 
   describe('browser bar colour (theme-color)', () => {
@@ -83,14 +85,14 @@ describe('ThemeService', () => {
       expect(metas.map((meta) => meta.media)).toEqual(['not all', 'all']);
     });
 
-    it('follows a theme switch', () => {
+    it('follows a theme switch', async () => {
       localStorage.setItem(STORAGE_KEY, 'light');
       const service = createService();
       expect(metas.map((meta) => meta.media)).toEqual(['all', 'not all']);
 
       service.cycle();
 
-      expect(metas.map((meta) => meta.media)).toEqual(['not all', 'all']);
+      await vi.waitFor(() => expect(metas.map((meta) => meta.media)).toEqual(['not all', 'all']));
     });
   });
 
@@ -118,7 +120,7 @@ describe('ThemeService', () => {
 
     it('announces readiness to the embedding page', () => {
       const parent = embed();
-      const post = jest.spyOn(parent, 'postMessage').mockImplementation(() => undefined);
+      const post = vi.spyOn(parent, 'postMessage').mockImplementation(() => undefined);
 
       createService();
 
@@ -126,7 +128,7 @@ describe('ThemeService', () => {
     });
 
     it('does not announce readiness when not embedded', () => {
-      const post = jest.spyOn(window, 'postMessage').mockImplementation(() => undefined);
+      const post = vi.spyOn(window, 'postMessage').mockImplementation(() => undefined);
 
       createService();
 
@@ -136,7 +138,7 @@ describe('ThemeService', () => {
     it('follows theme messages from the parent window without persisting them', () => {
       localStorage.setItem(STORAGE_KEY, 'light');
       const parent = embed();
-      jest.spyOn(parent, 'postMessage').mockImplementation(() => undefined);
+      vi.spyOn(parent, 'postMessage').mockImplementation(() => undefined);
       const service = createService();
 
       postMessage({ type: 'vdnd-theme', theme: 'dark' }, parent);
@@ -149,7 +151,7 @@ describe('ThemeService', () => {
     it('ignores messages that do not come from the parent window', () => {
       localStorage.setItem(STORAGE_KEY, 'light');
       const parent = embed();
-      jest.spyOn(parent, 'postMessage').mockImplementation(() => undefined);
+      vi.spyOn(parent, 'postMessage').mockImplementation(() => undefined);
       const service = createService();
 
       postMessage({ type: 'vdnd-theme', theme: 'dark' }, null);
@@ -173,7 +175,7 @@ describe('ThemeService', () => {
     it('stops listening once the service is destroyed', () => {
       localStorage.setItem(STORAGE_KEY, 'light');
       const parent = embed();
-      jest.spyOn(parent, 'postMessage').mockImplementation(() => undefined);
+      vi.spyOn(parent, 'postMessage').mockImplementation(() => undefined);
       const service = createService();
 
       TestBed.resetTestingModule();
@@ -185,7 +187,7 @@ describe('ThemeService', () => {
     it('ignores malformed theme messages', () => {
       localStorage.setItem(STORAGE_KEY, 'light');
       const parent = embed();
-      jest.spyOn(parent, 'postMessage').mockImplementation(() => undefined);
+      vi.spyOn(parent, 'postMessage').mockImplementation(() => undefined);
       const service = createService();
 
       postMessage({ type: 'vdnd-theme', theme: 'purple' }, parent);

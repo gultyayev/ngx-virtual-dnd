@@ -1,3 +1,4 @@
+import type { Mock } from 'vitest';
 import { TestBed } from '@angular/core/testing';
 import { AutoScrollService, AutoScrollConfig } from './auto-scroll.service';
 import { DragStateService } from './drag-state.service';
@@ -39,6 +40,25 @@ describe('AutoScrollService', () => {
   let scheduler: DragSchedulerService;
   let dragStateService: DragStateService;
   let mockElement: HTMLElement;
+  let pageRoot: HTMLElement;
+
+  function mountedContainer(): HTMLElement {
+    const el = document.createElement('div');
+    pageRoot.append(el);
+    return el;
+  }
+
+  function nestedScroller(): HTMLElement {
+    const inner = document.createElement('div');
+    inner.getBoundingClientRect = () => new DOMRect(50, 150, 200, 300);
+    inner.style.cssText = 'height:300px; width:200px; overflow:auto';
+    const content = document.createElement('div');
+    content.style.height = '1000px';
+    inner.append(content);
+    mockElement.append(inner);
+    inner.scrollTop = 200;
+    return inner;
+  }
 
   // Save originals
   const originalRAF = globalThis.requestAnimationFrame;
@@ -64,7 +84,9 @@ describe('AutoScrollService', () => {
     dragStateService = TestBed.inject(DragStateService);
 
     // Create a mock scrollable element with real-ish scroll properties
-    mockElement = document.createElement('div');
+    pageRoot = document.createElement('div');
+    document.body.append(pageRoot);
+    mockElement = mountedContainer();
     Object.defineProperty(mockElement, 'scrollHeight', { value: 1000, configurable: true });
     Object.defineProperty(mockElement, 'clientHeight', { value: 400, configurable: true });
     Object.defineProperty(mockElement, 'scrollWidth', { value: 400, configurable: true });
@@ -89,7 +111,7 @@ describe('AutoScrollService', () => {
     });
 
     // Container rect: top=100, bottom=500, left=50, right=250
-    mockElement.getBoundingClientRect = jest.fn().mockReturnValue({
+    mockElement.getBoundingClientRect = vi.fn().mockReturnValue({
       top: 100,
       bottom: 500,
       left: 50,
@@ -100,6 +122,7 @@ describe('AutoScrollService', () => {
   });
 
   afterEach(() => {
+    pageRoot.remove();
     scheduler.stop();
     service.stopMonitoring();
     service.unregisterContainer('test-container');
@@ -129,7 +152,7 @@ describe('AutoScrollService', () => {
    * Tests must mirror this order so that flushRAF() fires the scheduler and participants.
    */
   function startMonitoringWithScheduler(onScroll?: () => void): void {
-    scheduler.start(jest.fn()); // noop main tick — tests only care about participant behavior
+    scheduler.start(vi.fn()); // noop main tick — tests only care about participant behavior
     service.startMonitoring(onScroll);
   }
 
@@ -211,6 +234,10 @@ describe('AutoScrollService', () => {
       (_, belowFirst) => {
         const below = mockElement;
         const onTop = document.createElement('div');
+        onTop.style.cssText = 'height:400px; overflow:auto';
+        const content = document.createElement('div');
+        content.style.height = '1000px';
+        onTop.append(content);
         for (const [name, value] of Object.entries({
           scrollHeight: 1000,
           clientHeight: 400,
@@ -252,11 +279,12 @@ describe('AutoScrollService', () => {
           Object.defineProperty(hidden, name, { value, configurable: true });
         }
         hidden.getBoundingClientRect = shows.getBoundingClientRect;
-        hidden.style[property] = 'hidden';
-        // jsdom has no checkVisibility(), and computes no content-visibility: as browsers report
-        hidden.checkVisibility = () => false;
+        // A content-visibility container itself still has a box. Its descendants are skipped.
+        const ancestor = document.createElement('div');
+        ancestor.style[property] = 'hidden';
+        ancestor.append(hidden);
         const page = document.createElement('div');
-        page.append(shows, hidden);
+        page.append(shows, ancestor);
         document.body.append(page);
         setupDrag({ x: 150, y: 480 });
         service.registerContainer('test-container', shows);
@@ -296,7 +324,7 @@ describe('AutoScrollService', () => {
   // ---------------------------------------------------------------------------
   describe('startMonitoring', () => {
     it('should scroll once per frame even if startMonitoring is called multiple times', () => {
-      const callback = jest.fn();
+      const callback = vi.fn();
       setupDrag({ x: 150, y: 480 });
       service.registerContainer('test-container', mockElement);
       startMonitoringWithScheduler(callback);
@@ -501,7 +529,7 @@ describe('AutoScrollService', () => {
 
     it('should scale scroll distance by elapsed frame time', () => {
       let now = 100;
-      const performanceNowSpy = jest.spyOn(performance, 'now');
+      const performanceNowSpy = vi.spyOn(performance, 'now');
       performanceNowSpy.mockImplementation(() => now);
 
       const config: Partial<AutoScrollConfig> = { maxSpeed: 15, accelerate: false };
@@ -615,14 +643,7 @@ describe('AutoScrollService', () => {
       // under it
       mockElement.setAttribute('data-scroll-inset-top', '100');
       document.body.appendChild(mockElement);
-      const inner = document.createElement('div');
-      Object.defineProperty(inner, 'scrollHeight', { value: 1000 });
-      Object.defineProperty(inner, 'clientHeight', { value: 300 });
-      Object.defineProperty(inner, 'scrollWidth', { value: 200 });
-      Object.defineProperty(inner, 'clientWidth', { value: 200 });
-      inner.scrollTop = 200;
-      inner.getBoundingClientRect = () => new DOMRect(50, 150, 200, 300);
-      mockElement.appendChild(inner);
+      const inner = nestedScroller();
       service.registerContainer('inner', inner);
 
       try {
@@ -638,14 +659,7 @@ describe('AutoScrollService', () => {
     it("should start a nested container's edge zone at what its outer one leaves uncovered", () => {
       mockElement.setAttribute('data-scroll-inset-top', '100');
       document.body.appendChild(mockElement);
-      const inner = document.createElement('div');
-      Object.defineProperty(inner, 'scrollHeight', { value: 1000 });
-      Object.defineProperty(inner, 'clientHeight', { value: 300 });
-      Object.defineProperty(inner, 'scrollWidth', { value: 200 });
-      Object.defineProperty(inner, 'clientWidth', { value: 200 });
-      inner.scrollTop = 200;
-      inner.getBoundingClientRect = () => new DOMRect(50, 150, 200, 300);
-      mockElement.appendChild(inner);
+      const inner = nestedScroller();
       service.registerContainer('inner', inner);
 
       try {
@@ -661,14 +675,7 @@ describe('AutoScrollService', () => {
     it('should hand a nested container over to an outer one that gets insets during the drag', () => {
       // The outer container (100..500) is no scroll container until its header covers 100..200
       document.body.appendChild(mockElement);
-      const inner = document.createElement('div');
-      Object.defineProperty(inner, 'scrollHeight', { value: 1000 });
-      Object.defineProperty(inner, 'clientHeight', { value: 300 });
-      Object.defineProperty(inner, 'scrollWidth', { value: 200 });
-      Object.defineProperty(inner, 'clientWidth', { value: 200 });
-      inner.scrollTop = 200;
-      inner.getBoundingClientRect = () => new DOMRect(50, 150, 200, 300);
-      mockElement.appendChild(inner);
+      const inner = nestedScroller();
       service.registerContainer('inner', inner);
 
       try {
@@ -900,7 +907,7 @@ describe('AutoScrollService', () => {
     });
 
     it('should resume scrolling when the container grows while the cursor rests at its edge', () => {
-      const callback = jest.fn();
+      const callback = vi.fn();
       mockElement.scrollTop = 600;
       setupDrag({ x: 150, y: 480 });
       service.registerContainer('test-container', mockElement);
@@ -992,7 +999,7 @@ describe('AutoScrollService', () => {
 
     it('should resume scrolling the container the cursor moved to when it grows while the cursor rests at its edge', () => {
       // A second list beside the first, the same size: both at their end (max 600)
-      const second = document.createElement('div');
+      const second = mountedContainer();
       Object.defineProperty(second, 'scrollHeight', { value: 1000, configurable: true });
       Object.defineProperty(second, 'clientHeight', { value: 400, configurable: true });
       let secondScrollTop = 600;
@@ -1003,7 +1010,7 @@ describe('AutoScrollService', () => {
         },
         configurable: true,
       });
-      second.getBoundingClientRect = jest.fn().mockReturnValue({
+      second.getBoundingClientRect = vi.fn().mockReturnValue({
         top: 100,
         bottom: 500,
         left: 300,
@@ -1041,7 +1048,7 @@ describe('AutoScrollService', () => {
   // ---------------------------------------------------------------------------
   describe('multiple containers', () => {
     it('should only scroll the container that contains the cursor', () => {
-      const element2 = document.createElement('div');
+      const element2 = mountedContainer();
       Object.defineProperty(element2, 'scrollHeight', { value: 800, configurable: true });
       Object.defineProperty(element2, 'clientHeight', { value: 400, configurable: true });
       Object.defineProperty(element2, 'scrollWidth', { value: 200, configurable: true });
@@ -1054,7 +1061,7 @@ describe('AutoScrollService', () => {
         },
         configurable: true,
       });
-      element2.getBoundingClientRect = jest.fn().mockReturnValue({
+      element2.getBoundingClientRect = vi.fn().mockReturnValue({
         top: 600,
         bottom: 1000,
         left: 50,
@@ -1081,7 +1088,7 @@ describe('AutoScrollService', () => {
 
     it('should stop after the first matching container (break)', () => {
       // Two containers that overlap (cursor inside both)
-      const element2 = document.createElement('div');
+      const element2 = mountedContainer();
       Object.defineProperty(element2, 'scrollHeight', { value: 1000, configurable: true });
       Object.defineProperty(element2, 'clientHeight', { value: 400, configurable: true });
       Object.defineProperty(element2, 'scrollWidth', { value: 200, configurable: true });
@@ -1095,7 +1102,7 @@ describe('AutoScrollService', () => {
         configurable: true,
       });
       // Same rect as mockElement so cursor is inside both
-      element2.getBoundingClientRect = jest.fn().mockReturnValue({
+      element2.getBoundingClientRect = vi.fn().mockReturnValue({
         top: 100,
         bottom: 500,
         left: 50,
@@ -1105,7 +1112,7 @@ describe('AutoScrollService', () => {
       });
 
       // container-1 is later in the page, so it is painted on top and comes first
-      document.createElement('div').append(element2, mockElement);
+      pageRoot.append(element2, mockElement);
       setupDrag({ x: 150, y: 480 });
       service.registerContainer('container-1', mockElement);
       service.registerContainer('container-2', element2);
@@ -1136,7 +1143,7 @@ describe('AutoScrollService', () => {
       scrollTop?: number;
       scrollLeft?: number;
     }): HTMLElement {
-      const el = document.createElement('div');
+      const el = mountedContainer();
       Object.defineProperty(el, 'scrollHeight', { value: opts.scrollHeight, configurable: true });
       Object.defineProperty(el, 'clientHeight', { value: opts.clientHeight, configurable: true });
       Object.defineProperty(el, 'scrollWidth', {
@@ -1163,7 +1170,7 @@ describe('AutoScrollService', () => {
         },
         configurable: true,
       });
-      el.getBoundingClientRect = jest.fn().mockReturnValue({
+      el.getBoundingClientRect = vi.fn().mockReturnValue({
         top: opts.rect.top,
         bottom: opts.rect.bottom,
         left: opts.rect.left,
@@ -1411,6 +1418,7 @@ describe('AutoScrollService', () => {
         wrapper.appendChild(top);
         top = wrapper;
       }
+      pageRoot.append(top);
 
       setupDrag({ x: 150, y: 480 });
       service.registerContainer('outer', outer);
@@ -1431,7 +1439,7 @@ describe('AutoScrollService', () => {
       // max is fractional (599.6) — as on WebKit / non-integer DPR. The integer pre-check
       // thinks the element can still scroll; only a before/after check reveals it cannot.
       const realMax = 599.6;
-      const el = document.createElement('div');
+      const el = mountedContainer();
       Object.defineProperty(el, 'scrollHeight', { value: 1000, configurable: true });
       Object.defineProperty(el, 'clientHeight', { value: 400, configurable: true });
       Object.defineProperty(el, 'scrollWidth', { value: 200, configurable: true });
@@ -1445,7 +1453,7 @@ describe('AutoScrollService', () => {
         },
         configurable: true,
       });
-      el.getBoundingClientRect = jest.fn().mockReturnValue({
+      el.getBoundingClientRect = vi.fn().mockReturnValue({
         top: 100,
         bottom: 500,
         left: 50,
@@ -1454,7 +1462,7 @@ describe('AutoScrollService', () => {
         width: 200,
       });
 
-      const callback = jest.fn();
+      const callback = vi.fn();
       setupDrag({ x: 150, y: 480 }); // near bottom edge
       service.registerContainer('fractional', el);
       startMonitoringWithScheduler(callback);
@@ -1483,7 +1491,7 @@ describe('AutoScrollService', () => {
         scrollTop: 0,
       });
       // Initially siblings (equal depth): the one later in the page comes first
-      document.createElement('div').append(b, a);
+      pageRoot.append(b, a);
       service.registerContainer('a', a);
       service.registerContainer('b', b);
 
@@ -1518,8 +1526,8 @@ describe('AutoScrollService', () => {
   // ---------------------------------------------------------------------------
   describe('scrollability filtering', () => {
     /** Element whose content fits its box — nothing to scroll. */
-    function makeNonScrollable(): { el: HTMLElement; rectSpy: jest.Mock } {
-      const el = document.createElement('div');
+    function makeNonScrollable(): { el: HTMLElement; rectSpy: Mock } {
+      const el = mountedContainer();
       Object.defineProperty(el, 'scrollHeight', { value: 400, configurable: true });
       Object.defineProperty(el, 'clientHeight', { value: 400, configurable: true });
       Object.defineProperty(el, 'scrollWidth', { value: 200, configurable: true });
@@ -1532,7 +1540,7 @@ describe('AutoScrollService', () => {
         },
         configurable: true,
       });
-      const rectSpy = jest.fn().mockReturnValue({
+      const rectSpy = vi.fn().mockReturnValue({
         top: 100,
         bottom: 500,
         left: 50,
@@ -1562,7 +1570,7 @@ describe('AutoScrollService', () => {
 
     it('should include a container once its content grows scrollable on the next drag', () => {
       let scrollHeight = 400; // === clientHeight → not scrollable yet
-      const el = document.createElement('div');
+      const el = mountedContainer();
       Object.defineProperty(el, 'scrollHeight', { get: () => scrollHeight, configurable: true });
       Object.defineProperty(el, 'clientHeight', { value: 400, configurable: true });
       Object.defineProperty(el, 'scrollWidth', { value: 200, configurable: true });
@@ -1575,7 +1583,7 @@ describe('AutoScrollService', () => {
         },
         configurable: true,
       });
-      el.getBoundingClientRect = jest.fn().mockReturnValue({
+      el.getBoundingClientRect = vi.fn().mockReturnValue({
         top: 100,
         bottom: 500,
         left: 50,
@@ -1608,7 +1616,7 @@ describe('AutoScrollService', () => {
     });
 
     /** A list whose content fits until `grow()` adds rows (no re-registration). */
-    function makeGrowable(): { el: HTMLElement; rectSpy: jest.Mock; grow: () => void } {
+    function makeGrowable(): { el: HTMLElement; rectSpy: Mock; grow: () => void } {
       const { el, rectSpy } = makeNonScrollable();
       let scrollHeight = 400;
       Object.defineProperty(el, 'scrollHeight', { get: () => scrollHeight, configurable: true });
@@ -1792,7 +1800,7 @@ describe('AutoScrollService', () => {
       let reads = 0;
       const lists: HTMLElement[] = [];
       for (let i = 0; i < 200; i++) {
-        const el = document.createElement('div');
+        const el = mountedContainer();
         for (const prop of sizeProps) {
           const value = prop === 'scrollTop' || prop === 'scrollLeft' ? 0 : 400;
           Object.defineProperty(el, prop, {
@@ -1874,7 +1882,7 @@ describe('AutoScrollService', () => {
   // ---------------------------------------------------------------------------
   describe('callback invocation', () => {
     it('should not invoke callback when no scroll occurs', () => {
-      const callback = jest.fn();
+      const callback = vi.fn();
       setupDrag({ x: 150, y: 300 }); // center, no edge
       service.registerContainer('test-container', mockElement);
       startMonitoringWithScheduler(callback);
@@ -1885,7 +1893,7 @@ describe('AutoScrollService', () => {
     });
 
     it('should not invoke the previous drag callback after monitoring restarts without one', () => {
-      const callback = jest.fn();
+      const callback = vi.fn();
       setupDrag({ x: 150, y: 480 });
       service.registerContainer('test-container', mockElement);
       startMonitoringWithScheduler(callback);
@@ -1901,7 +1909,7 @@ describe('AutoScrollService', () => {
     });
 
     it('should invoke callback on every tick that causes scroll', () => {
-      const callback = jest.fn();
+      const callback = vi.fn();
       setupDrag({ x: 150, y: 480 });
       service.registerContainer('test-container', mockElement);
       startMonitoringWithScheduler(callback);

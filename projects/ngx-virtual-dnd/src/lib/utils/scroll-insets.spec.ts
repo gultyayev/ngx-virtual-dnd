@@ -195,7 +195,7 @@ describe('visible part of an element', () => {
   it('should read each rect through the given reader', () => {
     const page = box(document.body, 0, 800, { scroller: true, insetTop: 100 });
     const list = box(page, -200, 2000);
-    const read = jest.fn((el: Element) => el.getBoundingClientRect());
+    const read = vi.fn((el: Element) => el.getBoundingClientRect());
 
     visibleRect(list, undefined, read);
 
@@ -259,7 +259,6 @@ describe('visible part of an element', () => {
   });
 
   it('should not clip a box to an element its list is positioned out of', () => {
-    // (Longhands: jsdom doesn't compute them from the overflow shorthand)
     const hideOverflow = (el: HTMLElement): void => {
       Object.assign(el.style, { overflowX: 'hidden', overflowY: 'hidden' });
     };

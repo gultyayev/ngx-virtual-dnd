@@ -1,5 +1,4 @@
 import { TestBed } from '@angular/core/testing';
-import { NgZone } from '@angular/core';
 import { DragSchedulerService } from './drag-scheduler.service';
 import { CursorPosition } from '../models/drag-drop.models';
 
@@ -57,20 +56,20 @@ describe('DragSchedulerService', () => {
   // ---------------------------------------------------------------------------
   describe('start()', () => {
     it('should schedule a RAF tick when started', () => {
-      service.start(jest.fn());
+      service.start(vi.fn());
       expect(pendingRAFCount()).toBe(1);
     });
 
     it('should not schedule multiple RAFs if called twice', () => {
-      const onTick = jest.fn();
+      const onTick = vi.fn();
       service.start(onTick);
       service.start(onTick);
       expect(pendingRAFCount()).toBe(1);
     });
 
     it('should hand the frames to the tick function of the latest start()', () => {
-      const previous = jest.fn();
-      const latest = jest.fn();
+      const previous = vi.fn();
+      const latest = vi.fn();
       service.start(previous);
       flushRAF();
 
@@ -81,13 +80,6 @@ describe('DragSchedulerService', () => {
       expect(latest).toHaveBeenCalledTimes(1);
       expect(pendingRAFCount()).toBe(1);
     });
-
-    it('should run the RAF loop outside Angular zone', () => {
-      const ngZone = TestBed.inject(NgZone);
-      const spy = jest.spyOn(ngZone, 'runOutsideAngular');
-      service.start(jest.fn());
-      expect(spy).toHaveBeenCalled();
-    });
   });
 
   // ---------------------------------------------------------------------------
@@ -95,14 +87,14 @@ describe('DragSchedulerService', () => {
   // ---------------------------------------------------------------------------
   describe('stop()', () => {
     it('should cancel the pending RAF', () => {
-      service.start(jest.fn());
+      service.start(vi.fn());
       expect(pendingRAFCount()).toBe(1);
       service.stop();
       expect(pendingRAFCount()).toBe(0);
     });
 
     it('should not call onTick after stop even if the RAF fires', () => {
-      const onTick = jest.fn();
+      const onTick = vi.fn();
       service.start(onTick);
       // Race: the browser already queued the frame before cancelAnimationFrame ran.
       const [queuedFrame] = rafCallbacks.values();
@@ -119,7 +111,7 @@ describe('DragSchedulerService', () => {
     });
 
     it('should not reschedule when onTick stops the scheduler', () => {
-      const onTick = jest.fn(() => service.stop());
+      const onTick = vi.fn(() => service.stop());
       service.start(onTick);
 
       flushRAF();
@@ -129,7 +121,7 @@ describe('DragSchedulerService', () => {
     });
 
     it('should allow restarting after stop', () => {
-      const onTick = jest.fn();
+      const onTick = vi.fn();
       service.start(onTick);
       service.stop();
       service.start(onTick);
@@ -142,7 +134,7 @@ describe('DragSchedulerService', () => {
   // ---------------------------------------------------------------------------
   describe('tick behavior', () => {
     it('should call onTick each frame and reschedule itself', () => {
-      const onTick = jest.fn();
+      const onTick = vi.fn();
       service.start(onTick);
 
       flushRAF(); // frame 1
@@ -154,14 +146,14 @@ describe('DragSchedulerService', () => {
     });
 
     it('should call onTick with null cursor and cursorDirty=false when no cursor is queued', () => {
-      const onTick = jest.fn();
+      const onTick = vi.fn();
       service.start(onTick);
       flushRAF();
       expect(onTick).toHaveBeenCalledWith(null, false);
     });
 
     it('should call onTick with the queued cursor and cursorDirty=true', () => {
-      const onTick = jest.fn();
+      const onTick = vi.fn();
       const cursor: CursorPosition = { x: 100, y: 200 };
       service.start(onTick);
       service.queueCursorUpdate(cursor);
@@ -170,7 +162,7 @@ describe('DragSchedulerService', () => {
     });
 
     it('should reset cursorDirty to false on subsequent frames without a new cursor', () => {
-      const onTick = jest.fn();
+      const onTick = vi.fn();
       const cursor: CursorPosition = { x: 100, y: 200 };
       service.start(onTick);
       service.queueCursorUpdate(cursor);
@@ -183,7 +175,7 @@ describe('DragSchedulerService', () => {
     });
 
     it('should run the next tick with the last cursor as dirty after requestUpdate()', () => {
-      const onTick = jest.fn();
+      const onTick = vi.fn();
       const cursor: CursorPosition = { x: 100, y: 200 };
       service.start(onTick);
       service.queueCursorUpdate(cursor);
@@ -199,7 +191,7 @@ describe('DragSchedulerService', () => {
 
     it('should not carry a requestUpdate() made while stopped into the next drag', () => {
       service.requestUpdate();
-      const onTick = jest.fn();
+      const onTick = vi.fn();
       service.start(onTick);
       flushRAF();
 
@@ -207,7 +199,7 @@ describe('DragSchedulerService', () => {
     });
 
     it('should use the latest cursor when multiple updates are queued before a frame', () => {
-      const onTick = jest.fn();
+      const onTick = vi.fn();
       service.start(onTick);
       service.queueCursorUpdate({ x: 10, y: 20 });
       service.queueCursorUpdate({ x: 30, y: 40 });
@@ -223,8 +215,8 @@ describe('DragSchedulerService', () => {
   describe('participants', () => {
     it('should call registered participants before onTick in each frame', () => {
       const callOrder: string[] = [];
-      const participant = jest.fn(() => callOrder.push('participant'));
-      const onTick = jest.fn(() => callOrder.push('onTick'));
+      const participant = vi.fn(() => callOrder.push('participant'));
+      const onTick = vi.fn(() => callOrder.push('onTick'));
 
       service.addParticipant(participant);
       service.start(onTick);
@@ -234,11 +226,11 @@ describe('DragSchedulerService', () => {
     });
 
     it('should call all registered participants every frame', () => {
-      const p1 = jest.fn();
-      const p2 = jest.fn();
+      const p1 = vi.fn();
+      const p2 = vi.fn();
       service.addParticipant(p1);
       service.addParticipant(p2);
-      service.start(jest.fn());
+      service.start(vi.fn());
 
       flushRAF();
       expect(p1).toHaveBeenCalledTimes(1);
@@ -250,30 +242,30 @@ describe('DragSchedulerService', () => {
     });
 
     it('should not call participant after removeParticipant', () => {
-      const participant = jest.fn();
+      const participant = vi.fn();
       service.addParticipant(participant);
       service.removeParticipant(participant);
-      service.start(jest.fn());
+      service.start(vi.fn());
       flushRAF();
       expect(participant).not.toHaveBeenCalled();
     });
 
     it('should not add the same participant function twice', () => {
-      const participant = jest.fn();
+      const participant = vi.fn();
       service.addParticipant(participant);
       service.addParticipant(participant);
-      service.start(jest.fn());
+      service.start(vi.fn());
       flushRAF();
       expect(participant).toHaveBeenCalledTimes(1);
     });
 
     it('should handle removeParticipant for a non-registered function without error', () => {
-      expect(() => service.removeParticipant(jest.fn())).not.toThrow();
+      expect(() => service.removeParticipant(vi.fn())).not.toThrow();
     });
 
     it('should allow adding participants after start', () => {
-      const participant = jest.fn();
-      service.start(jest.fn());
+      const participant = vi.fn();
+      service.start(vi.fn());
       flushRAF(); // frame 1: no participant yet
       expect(participant).not.toHaveBeenCalled();
 
@@ -284,7 +276,7 @@ describe('DragSchedulerService', () => {
 
     it('should end the frame without calling onTick when a participant stops the scheduler', () => {
       // e.g. the autoscroll participant's placeholder recalculation ends the drag
-      const onTick = jest.fn();
+      const onTick = vi.fn();
       service.addParticipant(() => service.stop());
       service.start(onTick);
 
@@ -294,9 +286,9 @@ describe('DragSchedulerService', () => {
     });
 
     it('should allow removing participants mid-flight', () => {
-      const participant = jest.fn();
+      const participant = vi.fn();
       service.addParticipant(participant);
-      service.start(jest.fn());
+      service.start(vi.fn());
 
       flushRAF(); // frame 1: participant called
       expect(participant).toHaveBeenCalledTimes(1);
@@ -322,9 +314,9 @@ describe('DragSchedulerService', () => {
     });
 
     it('should call writers every frame while running', () => {
-      const writer = jest.fn();
+      const writer = vi.fn();
       service.addFrameWriter(writer);
-      service.start(jest.fn());
+      service.start(vi.fn());
 
       flushRAF();
       flushRAF();
@@ -332,7 +324,7 @@ describe('DragSchedulerService', () => {
     });
 
     it('should not call writers when the scheduler is not running', () => {
-      const writer = jest.fn();
+      const writer = vi.fn();
       service.addFrameWriter(writer);
 
       flushRAF();
@@ -340,7 +332,7 @@ describe('DragSchedulerService', () => {
     });
 
     it('should not call writers when onTick stops the scheduler', () => {
-      const writer = jest.fn();
+      const writer = vi.fn();
       service.addFrameWriter(writer);
       service.start(() => service.stop());
 
@@ -349,19 +341,19 @@ describe('DragSchedulerService', () => {
     });
 
     it('should not register the same writer twice', () => {
-      const writer = jest.fn();
+      const writer = vi.fn();
       service.addFrameWriter(writer);
       service.addFrameWriter(writer);
-      service.start(jest.fn());
+      service.start(vi.fn());
 
       flushRAF();
       expect(writer).toHaveBeenCalledTimes(1);
     });
 
     it('should stop calling a removed writer', () => {
-      const writer = jest.fn();
+      const writer = vi.fn();
       service.addFrameWriter(writer);
-      service.start(jest.fn());
+      service.start(vi.fn());
 
       flushRAF();
       service.removeFrameWriter(writer);

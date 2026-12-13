@@ -20,35 +20,13 @@ import { VDND_SCROLL_CONTAINER, VdndScrollContainer } from '../tokens/scroll-con
 import { END_OF_LIST } from '../models/drag-drop.models';
 
 class MockResizeObserver {
-  observe = jest.fn();
-  unobserve = jest.fn();
-  disconnect = jest.fn();
+  observe = vi.fn();
+  unobserve = vi.fn();
+  disconnect = vi.fn();
 }
 
 const nextAnimationFrame = (): Promise<void> =>
   new Promise((resolve) => requestAnimationFrame(() => resolve()));
-
-/**
- * Lay out `element` like a browser would: scrollTop clamps to the scrollable range, and
- * scrollTo() moves it and fires a scroll event (jsdom has no layout and no Element.scrollTo).
- */
-function emulateScrollableLayout(element: HTMLElement, scrollHeight: number, clientHeight: number) {
-  const maxScroll = scrollHeight - clientHeight;
-  let scrollTop = 0;
-  Object.defineProperty(element, 'scrollHeight', { configurable: true, get: () => scrollHeight });
-  Object.defineProperty(element, 'clientHeight', { configurable: true, get: () => clientHeight });
-  Object.defineProperty(element, 'scrollTop', {
-    configurable: true,
-    get: () => scrollTop,
-    set: (value: number) => {
-      scrollTop = Math.max(0, Math.min(value, maxScroll));
-    },
-  });
-  element.scrollTo = ((options: ScrollToOptions) => {
-    element.scrollTop = options.top ?? scrollTop;
-    element.dispatchEvent(new Event('scroll'));
-  }) as typeof element.scrollTo;
-}
 
 @Component({
   template: `
@@ -59,9 +37,7 @@ function emulateScrollableLayout(element: HTMLElement, scrollHeight: number, cli
       [autoScrollConfig]="autoScrollConfig()"
       [scrollInsetTop]="scrollInsetTop()"
       [scrollInsetBottom]="scrollInsetBottom()"
-    >
-      Content
-    </div>
+    ></div>
   `,
   imports: [ScrollableDirective],
 })
@@ -111,7 +87,7 @@ describe('ScrollableDirective', () => {
   });
 
   it('should register when autoScrollEnabled changes to true after init', () => {
-    const registerSpy = jest.spyOn(autoScrollService, 'registerContainer');
+    const registerSpy = vi.spyOn(autoScrollService, 'registerContainer');
     registerSpy.mockClear();
 
     hostComponent.autoScrollConfig.set({ threshold: 75 });
@@ -124,8 +100,8 @@ describe('ScrollableDirective', () => {
   });
 
   it('should re-register when scroll ID changes', () => {
-    const registerSpy = jest.spyOn(autoScrollService, 'registerContainer');
-    const unregisterSpy = jest.spyOn(autoScrollService, 'unregisterContainer');
+    const registerSpy = vi.spyOn(autoScrollService, 'registerContainer');
+    const unregisterSpy = vi.spyOn(autoScrollService, 'unregisterContainer');
 
     hostComponent.autoScrollEnabled.set(true);
     fixture.detectChanges();
@@ -173,7 +149,10 @@ describe('ScrollableDirective', () => {
 
     it('should keep a keyboard placeholder in view when the space covered at the top grows', async () => {
       // The element is its own list (as *vdndVirtualFor in it): 100 rows of 50px in 300px
-      emulateScrollableLayout(scrollableEl, 5000, 300);
+      scrollableEl.style.cssText = 'height:300px; overflow:auto';
+      const spacer = document.createElement('div');
+      spacer.style.height = '5000px';
+      scrollableEl.append(spacer);
       scrollableEl.getBoundingClientRect = () => new DOMRect(0, 0, 200, 300);
       scrollableEl.setAttribute('data-droppable-id', 'list');
       const unregister = TestBed.inject(DroppableRegistryService).register(
@@ -222,7 +201,10 @@ describe('ScrollableDirective', () => {
 
     beforeEach(() => {
       element = scrollableEl;
-      emulateScrollableLayout(element, 5000, 300);
+      element.style.cssText = 'height:300px; overflow:auto';
+      const spacer = document.createElement('div');
+      spacer.style.height = '5000px';
+      element.append(spacer);
     });
 
     it('should add up two calls in one task', () => {
@@ -259,8 +241,8 @@ describe('ScrollableDirective', () => {
     });
 
     it('should clamp to the scrollable range', () => {
-      // Assert the requested target: the emulated element clamps too, so its scrollTop can't tell.
-      const scrollToSpy = jest.spyOn(element, 'scrollTo');
+      // Assert the requested target: the browser clamps too, so its scrollTop can't tell.
+      const scrollToSpy = vi.spyOn(element, 'scrollTo');
 
       scrollable.scrollBy(-100);
       expect(scrollToSpy).toHaveBeenLastCalledWith({ top: 0 });
@@ -306,7 +288,7 @@ class NestedListHostComponent implements VdndScrollContainer {
   readonly scrollTop = signal(0);
   readonly containerHeight = signal(300);
   readonly nativeElement = document.createElement('div');
-  readonly scrollTo = jest.fn();
+  readonly scrollTo = vi.fn();
 }
 
 describe('ScrollableDirective around a list in a row of a page list', () => {
@@ -314,9 +296,9 @@ describe('ScrollableDirective around a list in a row of a page list', () => {
 
   beforeEach(() => {
     globalThis.ResizeObserver = class {
-      observe = jest.fn();
-      unobserve = jest.fn();
-      disconnect = jest.fn();
+      observe = vi.fn();
+      unobserve = vi.fn();
+      disconnect = vi.fn();
     } as unknown as typeof ResizeObserver;
     TestBed.configureTestingModule({
       imports: [NestedListHostComponent],

@@ -1,21 +1,21 @@
-/**
- * @jest-environment <rootDir>/jest-hydration-environment.cjs
- */
+import type { Mock } from 'vitest';
 import '@angular/compiler';
 import { ApplicationRef, Component, provideZonelessChangeDetection, Type } from '@angular/core';
 import { bootstrapApplication, provideClientHydration } from '@angular/platform-browser';
 import { provideServerRendering, renderApplication } from '@angular/platform-server';
-import type { JSDOM as JSDOMInstance } from 'jsdom';
-import { VirtualScrollContainerComponent } from './components/virtual-scroll-container.component';
-import { VirtualContentComponent } from './components/virtual-content.component';
-import { VirtualSortableListComponent } from './components/virtual-sortable-list.component';
-import { VirtualViewportComponent } from './components/virtual-viewport.component';
-import { ContentHeaderDirective } from './directives/content-header.directive';
-import { DraggableDirective } from './directives/draggable.directive';
-import { DroppableGroupDirective } from './directives/droppable-group.directive';
-import { DroppableDirective } from './directives/droppable.directive';
-import { ScrollableDirective } from './directives/scrollable.directive';
-import { VirtualForDirective } from './directives/virtual-for.directive';
+import { JSDOM } from 'jsdom';
+import {
+  ContentHeaderDirective,
+  DraggableDirective,
+  DroppableDirective,
+  DroppableGroupDirective,
+  ScrollableDirective,
+  VirtualContentComponent,
+  VirtualForDirective,
+  VirtualScrollContainerComponent,
+  VirtualSortableListComponent,
+  VirtualViewportComponent,
+} from 'ngx-virtual-dnd';
 
 /**
  * Server render, then client hydration, the way an SSR app runs: the HTML comes from
@@ -26,12 +26,8 @@ import { VirtualForDirective } from './directives/virtual-for.directive';
  *
  * Not in the jsdom test environment: the server render would reuse its browser test platform
  * (Angular keeps one platform at a time), and the server's DOM emulation would replace the jsdom
- * globals. The client gets a jsdom window of its own instead, once the server is done: the Node
- * environment in jest-hydration-environment.cjs, which also hands the spec `JSDOM` (jest's module
- * loader cannot load the ES modules jsdom depends on).
+ * globals. The client gets a jsdom window of its own instead, once the server is done.
  */
-
-declare const JSDOM: typeof JSDOMInstance;
 
 interface Row {
   id: string;
@@ -190,7 +186,7 @@ class NoopResizeObserver {
  * (replacing those the server's DOM emulation set), and a ResizeObserver. Returns a function
  * that restores the previous globals.
  */
-function installBrowserGlobals(dom: JSDOMInstance): () => void {
+function installBrowserGlobals(dom: JSDOM): () => void {
   const target = globalThis as Record<string, unknown>;
   const source = dom.window as unknown as Record<string, unknown>;
   const previous = new Map<string, PropertyDescriptor | undefined>();
@@ -227,14 +223,14 @@ interface Hydrated {
 const rowText = (row: Element): string => row.textContent?.trim() ?? '';
 
 describe('Client hydration of server-rendered rows', () => {
-  let consoleError: jest.SpyInstance;
+  let consoleError: Mock;
   let restoreGlobals: (() => void) | null = null;
   let appRef: ApplicationRef | null = null;
 
   beforeEach(() => {
-    consoleError = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     // Each bootstrap logs "Angular is running in development mode", the client its hydration
-    jest.spyOn(console, 'log').mockImplementation(() => undefined);
+    vi.spyOn(console, 'log').mockImplementation(() => undefined);
   });
 
   afterEach(() => {
@@ -242,7 +238,7 @@ describe('Client hydration of server-rendered rows', () => {
     appRef = null;
     restoreGlobals?.();
     restoreGlobals = null;
-    jest.restoreAllMocks();
+    vi.restoreAllMocks();
   });
 
   async function hydrate(component: Type<unknown>): Promise<Hydrated> {

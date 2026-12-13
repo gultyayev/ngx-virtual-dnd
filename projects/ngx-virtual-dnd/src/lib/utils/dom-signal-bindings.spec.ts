@@ -1,7 +1,8 @@
 import { NgZone, signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
 import { bindScrollTopSignal, bindResizeObserverHeightSignal } from './dom-signal-bindings';
 
-// Mock ResizeObserver for JSDOM — captures callback so tests can simulate resize events
+// Controlled ResizeObserver — captures callback so tests can simulate resize events
 let lastResizeCallback: ResizeObserverCallback | null = null;
 
 class MockResizeObserver {
@@ -9,13 +10,13 @@ class MockResizeObserver {
     lastResizeCallback = callback;
   }
 
-  observe = jest.fn();
-  unobserve = jest.fn();
-  disconnect = jest.fn();
+  observe = vi.fn();
+  unobserve = vi.fn();
+  disconnect = vi.fn();
 }
 
 describe('DOM signal bindings', () => {
-  const ngZone = { runOutsideAngular: <T>(fn: () => T): T => fn() } as unknown as NgZone;
+  let ngZone: NgZone;
   let originalResizeObserver: typeof ResizeObserver;
   let element: HTMLElement;
   let offset: number;
@@ -32,12 +33,13 @@ describe('DOM signal bindings', () => {
   });
 
   beforeEach(() => {
+    ngZone = TestBed.inject(NgZone);
     lastResizeCallback = null;
     offset = 0;
     shownHeight = 0;
     hasBox = true;
     element = document.createElement('div');
-    // jsdom has no layout: scrollTop reads whatever the test last scrolled to, and clientHeight
+    // scrollTop reads whatever the test last scrolled to, and clientHeight
     // the height the last resize gave the element
     Object.defineProperty(element, 'scrollTop', { get: () => offset, configurable: true });
     Object.defineProperty(element, 'clientHeight', { get: () => shownHeight, configurable: true });
@@ -46,7 +48,7 @@ describe('DOM signal bindings', () => {
   });
 
   afterEach(() => {
-    jest.restoreAllMocks();
+    vi.restoreAllMocks();
   });
 
   /**
@@ -92,7 +94,7 @@ describe('DOM signal bindings', () => {
       // view, and showing it again would create them anew, their state lost
       const height = signal(0);
       const scrollTop = signal(1200);
-      const onCommit = jest.fn();
+      const onCommit = vi.fn();
       shownHeight = 300;
       offset = 1200;
       bindResizeObserverHeightSignal({ element, ngZone, height, scrollTop, onCommit });
@@ -133,7 +135,7 @@ describe('DOM signal bindings', () => {
     it('should commit a new height in the observer callback', () => {
       // The observer reports after layout, before paint: what onCommit renders shows in that frame
       const height = signal(0);
-      const onCommit = jest.fn(() => expect(height()).toBe(700));
+      const onCommit = vi.fn(() => expect(height()).toBe(700));
       offset = 0;
       bindResizeObserverHeightSignal({ element, ngZone, height, onCommit });
 
@@ -145,7 +147,7 @@ describe('DOM signal bindings', () => {
     it('should commit a scroll offset restored without a scroll event', () => {
       const height = signal(300);
       const scrollTop = signal(0);
-      const onCommit = jest.fn(() => expect(scrollTop()).toBe(1200));
+      const onCommit = vi.fn(() => expect(scrollTop()).toBe(1200));
       bindResizeObserverHeightSignal({ element, ngZone, height, scrollTop, onCommit });
       height.set(300);
 
@@ -158,7 +160,7 @@ describe('DOM signal bindings', () => {
     it('should not commit a resize that changes neither the height nor the scroll offset', () => {
       const height = signal(0);
       const scrollTop = signal(0);
-      const onCommit = jest.fn();
+      const onCommit = vi.fn();
       bindResizeObserverHeightSignal({ element, ngZone, height, scrollTop, onCommit });
       resize(300);
       onCommit.mockClear();
@@ -186,9 +188,9 @@ describe('DOM signal bindings', () => {
     it('should commit a scroll of at least the threshold in its scroll event', () => {
       // The frame that dispatches the event paints the position: rows rendered for it any later
       // leave that frame blank where the scroll moved past them
-      const requestFrame = jest.spyOn(window, 'requestAnimationFrame');
+      const requestFrame = vi.spyOn(window, 'requestAnimationFrame');
       const scrollTop = signal(-1);
-      const onCommit = jest.fn();
+      const onCommit = vi.fn();
       bindScrollTopSignal({ element, ngZone, scrollTop, onCommit });
 
       scrollTo(400);
@@ -216,7 +218,7 @@ describe('DOM signal bindings', () => {
 
     it('should not commit a scroll below the threshold', () => {
       const scrollTop = signal(-1);
-      const onCommit = jest.fn();
+      const onCommit = vi.fn();
       bindScrollTopSignal({ element, ngZone, scrollTop, onCommit });
 
       scrollTo(3);
@@ -227,7 +229,7 @@ describe('DOM signal bindings', () => {
 
     it('should stop committing once cleaned up', () => {
       const scrollTop = signal(-1);
-      const onCommit = jest.fn();
+      const onCommit = vi.fn();
       const cleanup = bindScrollTopSignal({ element, ngZone, scrollTop, onCommit });
 
       cleanup();

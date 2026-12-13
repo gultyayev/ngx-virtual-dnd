@@ -1,3 +1,4 @@
+import type { Mock } from 'vitest';
 import {
   ApplicationRef,
   ChangeDetectionStrategy,
@@ -34,9 +35,9 @@ interface TestItem {
 }
 
 class MockResizeObserver {
-  observe = jest.fn();
-  unobserve = jest.fn();
-  disconnect = jest.fn();
+  observe = vi.fn();
+  unobserve = vi.fn();
+  disconnect = vi.fn();
 }
 
 @Component({
@@ -206,8 +207,8 @@ class CustomViewportHostComponent implements VdndScrollContainer, VdndVirtualVie
   readonly itemHeight = (): number => 50;
   readonly contentOffset = (): number => 0;
   readonly nativeElement = document.createElement('div');
-  readonly scrollTo = jest.fn();
-  readonly setRenderStartIndex = jest.fn();
+  readonly scrollTo = vi.fn();
+  readonly setRenderStartIndex = vi.fn();
 
   getOffsetForIndex(index: number): number {
     return this.strategy.getOffsetForIndex(index);
@@ -263,7 +264,7 @@ class ContentOffsetPageHostComponent implements VdndScrollContainer {
   scrollTop = signal(0);
   containerHeight = signal(300);
   nativeElement = document.createElement('div');
-  scrollTo = jest.fn();
+  scrollTo = vi.fn();
 }
 
 @Component({
@@ -288,7 +289,7 @@ class PageListHostComponent implements VdndScrollContainer {
   scrollTop = signal(0);
   containerHeight = signal(300);
   nativeElement = document.createElement('div');
-  scrollTo = jest.fn();
+  scrollTo = vi.fn();
 }
 
 describe('VirtualForDirective', () => {
@@ -319,8 +320,8 @@ describe('VirtualForDirective', () => {
   });
 
   beforeEach(() => {
-    // jsdom has no layout: give the viewport its 200px height (4 rows of 50px)
-    jest.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(200);
+    // Give the viewport its 200px height (4 rows of 50px)
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(200);
 
     TestBed.configureTestingModule({
       imports: [TestHostComponent],
@@ -332,7 +333,7 @@ describe('VirtualForDirective', () => {
 
   afterEach(() => {
     fixture.destroy();
-    jest.restoreAllMocks();
+    vi.restoreAllMocks();
   });
 
   it('should render item views for unique trackBy keys', () => {
@@ -349,7 +350,7 @@ describe('VirtualForDirective', () => {
   });
 
   it('should skip and warn about items whose trackBy key collides', () => {
-    const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     component.items.set([
       { id: 'item-1', key: 'a', label: 'A1', parts: ['a'] },
       { id: 'item-2', key: 'b', label: 'B', parts: ['b'] },
@@ -578,8 +579,8 @@ describe('VirtualForDirective (track keys)', () => {
 
   beforeEach(() => {
     globalThis.ResizeObserver = MockResizeObserver as unknown as typeof ResizeObserver;
-    // jsdom has no layout: give the viewport its 200px height (4 rows of 50px)
-    jest.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(200);
+    // Give the viewport its 200px height (4 rows of 50px)
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(200);
     TestBed.configureTestingModule({ imports: [TrackCountingHostComponent] });
     fixture = TestBed.createComponent(TrackCountingHostComponent);
     host = fixture.componentInstance;
@@ -591,7 +592,7 @@ describe('VirtualForDirective (track keys)', () => {
   afterEach(() => {
     dragState.endDrag();
     fixture.destroy();
-    jest.restoreAllMocks();
+    vi.restoreAllMocks();
     globalThis.ResizeObserver = originalResizeObserver;
   });
 
@@ -1041,7 +1042,7 @@ describe('VirtualForDirective (shift animation)', () => {
   let component: AnimatedTestHostComponent;
   let dragState: DragStateService;
   let appRef: ApplicationRef;
-  let animationsByKey: Map<string, { cancel: jest.Mock }[]>;
+  let animationsByKey: Map<string, { cancel: Mock }[]>;
   const originalResizeObserver = globalThis.ResizeObserver;
   const originalAnimate = Element.prototype.animate;
   const originalGetBoundingClientRect = Element.prototype.getBoundingClientRect;
@@ -1054,14 +1055,14 @@ describe('VirtualForDirective (shift animation)', () => {
   beforeEach(() => {
     globalThis.ResizeObserver = MockResizeObserver as unknown as typeof ResizeObserver;
     animationsByKey = new Map();
-    // jsdom has no layout: place each element by its position among its siblings
+    // Place each element by its position among its siblings
     Element.prototype.getBoundingClientRect = function (this: Element) {
       const index = this.parentElement ? Array.from(this.parentElement.children).indexOf(this) : 0;
       return { top: index * 50, left: 0, width: 100, height: 50 } as DOMRect;
     };
     Element.prototype.animate = function (this: Element) {
       const animation = {
-        cancel: jest.fn(),
+        cancel: vi.fn(),
         effect: { getComputedTiming: () => ({ progress: 0 }) },
         onfinish: null,
       };
@@ -1195,12 +1196,12 @@ describe('VirtualForDirective (content offset)', () => {
   });
 
   beforeEach(() => {
-    // jsdom has no layout: give the viewport its 300px height (6 rows of 50px)
-    jest.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(300);
+    // Give the viewport its 300px height (6 rows of 50px)
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(300);
   });
 
   afterEach(() => {
-    jest.restoreAllMocks();
+    vi.restoreAllMocks();
   });
 
   describe('in vdnd-virtual-viewport', () => {
@@ -1313,7 +1314,7 @@ class RenderCountingHostComponent implements VdndScrollContainer {
   scrollTop = signal(0);
   containerHeight = signal(200);
   nativeElement = document.createElement('div');
-  scrollTo = jest.fn();
+  scrollTo = vi.fn();
 
   countHostRender(): number {
     return ++this.hostRenders;
@@ -1519,7 +1520,7 @@ class DraggableRowsHostComponent implements VdndScrollContainer {
   scrollTop = signal(0);
   containerHeight = signal(200);
   nativeElement = document.createElement('div');
-  scrollTo = jest.fn();
+  scrollTo = vi.fn();
 
   countHostRender(): number {
     return ++this.hostRenders;
@@ -1743,8 +1744,8 @@ describe('VirtualForDirective (standalone in vdndScrollable)', () => {
 
   beforeEach(() => {
     globalThis.ResizeObserver = MockResizeObserver as unknown as typeof ResizeObserver;
-    // jsdom has no layout: give the scroller its 200px height (4 rows of 50px)
-    jest.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(200);
+    // Give the scroller its 200px height (4 rows of 50px)
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(200);
     TestBed.configureTestingModule({ imports: [StandaloneScrollableHostComponent] });
     dragState = TestBed.inject(DragStateService);
     appRef = TestBed.inject(ApplicationRef);
@@ -1755,7 +1756,7 @@ describe('VirtualForDirective (standalone in vdndScrollable)', () => {
   afterEach(() => {
     dragState.endDrag();
     fixture.destroy();
-    jest.restoreAllMocks();
+    vi.restoreAllMocks();
     globalThis.ResizeObserver = originalResizeObserver;
   });
 
@@ -1832,9 +1833,9 @@ describe('VirtualForDirective (standalone in vdndScrollable)', () => {
         (el) => el.getAttribute('data-id') ?? '',
       );
 
-    /** Scrolled 500px down: jsdom has no layout, so the scroller reports that scroll position */
+    /** The scroller reports a 500px offset */
     const renderScrolledTo500 = (): void => {
-      jest.spyOn(HTMLElement.prototype, 'scrollTop', 'get').mockReturnValue(500);
+      vi.spyOn(HTMLElement.prototype, 'scrollTop', 'get').mockReturnValue(500);
       render();
     };
 
@@ -1885,7 +1886,7 @@ describe('VirtualForDirective (standalone in vdndScrollable)', () => {
 
     it('renders the rows in view when scrolled past the dragged item and its placeholder', () => {
       host.overscan.set(0);
-      jest.spyOn(HTMLElement.prototype, 'scrollTop', 'get').mockReturnValue(525);
+      vi.spyOn(HTMLElement.prototype, 'scrollTop', 'get').mockReturnValue(525);
       render();
 
       // k0 is dragged, its placeholder fills its slot: k10 to k14 cover 500-750px
@@ -1897,7 +1898,7 @@ describe('VirtualForDirective (standalone in vdndScrollable)', () => {
 
     it('renders the rows in view when scrolled past a dragged item with no placeholder', () => {
       host.overscan.set(0);
-      jest.spyOn(HTMLElement.prototype, 'scrollTop', 'get').mockReturnValue(525);
+      vi.spyOn(HTMLElement.prototype, 'scrollTop', 'get').mockReturnValue(525);
       render();
 
       // k0's slot closes up: k11 to k15 cover 500-750px
@@ -1909,7 +1910,7 @@ describe('VirtualForDirective (standalone in vdndScrollable)', () => {
 
     it('renders the row the slot of a dragged item in view pulls up into view', () => {
       host.overscan.set(0);
-      jest.spyOn(HTMLElement.prototype, 'scrollTop', 'get').mockReturnValue(25);
+      vi.spyOn(HTMLElement.prototype, 'scrollTop', 'get').mockReturnValue(25);
       render();
 
       // k2's slot closes up: k0, k1, k3, k4 and k5 cover 0-250px, in view from 25 to 225px
@@ -2108,8 +2109,8 @@ describe('VirtualForDirective (row root in a control flow block)', () => {
   beforeEach(() => {
     RecordingResizeObserver.instances = [];
     globalThis.ResizeObserver = RecordingResizeObserver as unknown as typeof ResizeObserver;
-    // jsdom has no layout: give the scroller its 200px height (4 rows of 50px)
-    jest.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(200);
+    // Give the scroller its 200px height (4 rows of 50px)
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(200);
     TestBed.configureTestingModule({ imports: [ConditionalRootHostComponent] });
     appRef = TestBed.inject(ApplicationRef);
     fixture = TestBed.createComponent(ConditionalRootHostComponent);
@@ -2118,7 +2119,7 @@ describe('VirtualForDirective (row root in a control flow block)', () => {
 
   afterEach(() => {
     fixture.destroy();
-    jest.restoreAllMocks();
+    vi.restoreAllMocks();
     globalThis.ResizeObserver = originalResizeObserver;
   });
 
@@ -2183,7 +2184,7 @@ describe('VirtualForDirective (placeholder slot above the rows of a vdnd-virtual
     TestBed.inject(ApplicationRef).tick();
   };
 
-  /** What covers `y` in the viewport's content (jsdom has no layout: lay the rows out in flow) */
+  /** What covers `y` in the viewport's content */
   const whatCovers = (y: number): string => {
     const wrapper = viewport.querySelector('.vdnd-viewport-content') as HTMLElement;
     let top = parseFloat(/translateY\((-?[\d.]+)px\)/.exec(wrapper.style.transform)?.[1] ?? '0');
@@ -2223,7 +2224,7 @@ describe('VirtualForDirective (placeholder slot above the rows of a vdnd-virtual
   beforeEach(() => {
     globalThis.ResizeObserver = MockResizeObserver as unknown as typeof ResizeObserver;
     // A 300px viewport: 6 rows of 50px
-    jest.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(300);
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(300);
     TestBed.configureTestingModule({ imports: [SlotAboveRowsHostComponent] });
     dragState = TestBed.inject(DragStateService);
     fixture = TestBed.createComponent(SlotAboveRowsHostComponent);
@@ -2234,7 +2235,7 @@ describe('VirtualForDirective (placeholder slot above the rows of a vdnd-virtual
   afterEach(() => {
     dragState.endDrag();
     fixture.destroy();
-    jest.restoreAllMocks();
+    vi.restoreAllMocks();
     globalThis.ResizeObserver = originalResizeObserver;
   });
 

@@ -1,21 +1,21 @@
-/**
- * @jest-environment node
- */
+import type { Mock } from 'vitest';
 import '@angular/compiler';
 import { Component, provideZonelessChangeDetection, Type } from '@angular/core';
 import { bootstrapApplication, provideClientHydration } from '@angular/platform-browser';
 import { provideServerRendering, renderApplication } from '@angular/platform-server';
-import { DragPreviewComponent } from './components/drag-preview.component';
-import { VirtualContentComponent } from './components/virtual-content.component';
-import { VirtualScrollContainerComponent } from './components/virtual-scroll-container.component';
-import { VirtualSortableListComponent } from './components/virtual-sortable-list.component';
-import { VirtualViewportComponent } from './components/virtual-viewport.component';
-import { ContentHeaderDirective } from './directives/content-header.directive';
-import { DraggableDirective } from './directives/draggable.directive';
-import { DroppableGroupDirective } from './directives/droppable-group.directive';
-import { DroppableDirective } from './directives/droppable.directive';
-import { ScrollableDirective } from './directives/scrollable.directive';
-import { VirtualForDirective } from './directives/virtual-for.directive';
+import {
+  ContentHeaderDirective,
+  DragPreviewComponent,
+  DraggableDirective,
+  DroppableDirective,
+  DroppableGroupDirective,
+  ScrollableDirective,
+  VirtualContentComponent,
+  VirtualForDirective,
+  VirtualScrollContainerComponent,
+  VirtualSortableListComponent,
+  VirtualViewportComponent,
+} from 'ngx-virtual-dnd';
 
 /**
  * Renders the library with Angular's real server renderer (`@angular/platform-server`, a dev
@@ -196,16 +196,16 @@ async function render(component: Type<unknown>): Promise<string> {
 }
 
 describe('Server rendering with renderApplication', () => {
-  let consoleError: jest.SpyInstance;
+  let consoleError: Mock;
 
   beforeEach(() => {
-    consoleError = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     // Each bootstrap logs "Angular is running in development mode"
-    jest.spyOn(console, 'log').mockImplementation(() => undefined);
+    vi.spyOn(console, 'log').mockImplementation(() => undefined);
   });
 
   afterEach(() => {
-    jest.restoreAllMocks();
+    vi.restoreAllMocks();
   });
 
   it('runs without a global document', () => {

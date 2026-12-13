@@ -1,4 +1,5 @@
-import type { NgZone } from '@angular/core';
+import 'zone.js';
+import { NgZone } from '@angular/core';
 import type { DraggedItem } from '../models/drag-drop.models';
 import type { DragStateService } from '../services/drag-state.service';
 import { createDragEndEvent, type DragEndArgs, endDragInZone } from './drag-end';
@@ -72,13 +73,9 @@ describe('drag end', () => {
   describe('endDragInZone', () => {
     it('emits dragEnd, ends the drag state, then runs the rest, in one zone entry', () => {
       const calls: string[] = [];
-      const ngZone = {
-        run: (fn: () => void) => {
-          calls.push('enter');
-          fn();
-          calls.push('leave');
-        },
-      } as unknown as NgZone;
+      const ngZone = new NgZone({});
+      ngZone.onUnstable.subscribe(() => calls.push('enter'));
+      ngZone.onStable.subscribe(() => calls.push('leave'));
 
       endDragInZone(
         ngZone,

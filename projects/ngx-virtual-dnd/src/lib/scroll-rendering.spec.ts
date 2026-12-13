@@ -31,7 +31,7 @@ const ROWS: Row[] = Array.from({ length: 1000 }, (_, i) => ({ id: `row-${i}` }))
 const rowIds = (from: number, to: number): string[] =>
   Array.from({ length: to - from + 1 }, (_, i) => `row-${from + i}`);
 
-/** jsdom has no ResizeObserver: this one reports what `resized()` tells it about its targets. */
+/** Report only what `resized()` tells it about its targets. */
 class MockResizeObserver {
   static instances: MockResizeObserver[] = [];
   readonly #targets = new Set<Element>();
@@ -74,7 +74,7 @@ function resized(element: Element, height: number): void {
   }
 }
 
-/** Height every scroll container reports (jsdom has no layout) */
+/** Height every scroll container reports */
 let viewportHeight = 300;
 
 @Component({
@@ -171,7 +171,7 @@ class ViewportHostComponent {
 
 @Component({
   template: `
-    <div class="scroller" vdndScrollable>
+    <div class="scroller" vdndScrollable style="height:300px; overflow:auto">
       <ng-container *vdndVirtualFor="let row of rows(); itemHeight: 50; trackBy: trackById">
         <div class="row" [attr.data-id]="row.id">{{ row.id }}</div>
       </ng-container>
@@ -206,7 +206,7 @@ class CountingViewportHostComponent {
 
 @Component({
   template: `
-    <div class="scroller" vdndScrollable>
+    <div class="scroller" vdndScrollable style="height:300px; overflow:auto">
       @if (shown()) {
         <ng-container *vdndVirtualFor="let row of rows(); itemHeight: 50; trackBy: trackById">
           <div class="row" [attr.data-id]="row.id">{{ row.id }}</div>
@@ -224,7 +224,7 @@ class RemovableListHostComponent {
 
 @Component({
   template: `
-    <div class="scroller" vdndScrollable>
+    <div class="scroller" vdndScrollable style="height:300px; overflow:auto">
       <vdnd-virtual-content [itemHeight]="50">
         <ng-container *vdndVirtualFor="let row of rows(); trackBy: trackById">
           <div class="row" [attr.data-id]="row.id">{{ row.id }}</div>
@@ -241,7 +241,7 @@ class VirtualContentHostComponent {
 
 @Component({
   template: `
-    <div class="scroller" vdndScrollable>
+    <div class="scroller" vdndScrollable style="height:300px; overflow:auto">
       <vdnd-virtual-content [itemHeight]="50">
         <h3 vdndContentHeader>Today</h3>
         <ng-container *vdndVirtualFor="let row of rows(); trackBy: trackById">
@@ -268,15 +268,11 @@ beforeEach(() => {
   MockResizeObserver.instances = [];
   globalThis.ResizeObserver = MockResizeObserver as unknown as typeof ResizeObserver;
   viewportHeight = 300;
-  jest.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockImplementation(() => viewportHeight);
-  // jsdom lays nothing out: here every element has a box, as on a page that shows the lists
-  jest
-    .spyOn(Element.prototype, 'getClientRects')
-    .mockImplementation(() => ({ length: 1 }) as unknown as DOMRectList);
+  vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockImplementation(() => viewportHeight);
 });
 
 afterEach(() => {
-  jest.restoreAllMocks();
+  vi.restoreAllMocks();
   globalThis.ResizeObserver = originalResizeObserver;
 });
 
@@ -354,7 +350,7 @@ describe('rendering a scroll in its scroll event', () => {
   it('stops rendering a list removed from the scroll container it renders in', () => {
     const fixture = setUp(RemovableListHostComponent);
     const scroller = query(fixture, '.scroller');
-    const errors = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => undefined);
 
     fixture.componentInstance.shown.set(false);
     fixture.detectChanges();
@@ -490,10 +486,10 @@ describe('rendering a resize in its resize observer callback', () => {
     fixture.detectChanges();
     const scroller = query(fixture, 'vdnd-virtual-scroll');
     const before = Array.from(
-      scroller.querySelectorAll('[data-draggable-id]'),
+      scroller.querySelectorAll<HTMLElement>('[data-draggable-id]'),
       (row) => [row, row.getAttribute('data-draggable-id')] as const,
     );
-    const measured = jest.spyOn(DynamicHeightStrategy.prototype, 'setMeasuredHeight');
+    const measured = vi.spyOn(DynamicHeightStrategy.prototype, 'setMeasuredHeight');
 
     scroller.scrollTop = 5000;
     resized(scroller, 300);
@@ -502,8 +498,7 @@ describe('rendering a resize in its resize observer callback', () => {
     );
     if (!recycled) throw new Error('No row was recycled for another item');
     const [row] = recycled;
-    // jsdom lays nothing out: the row's border box, which the browser would report
-    Object.defineProperty(row, 'offsetHeight', { value: 120, configurable: true });
+    row.style.height = '120px';
     resized(row, 120);
 
     expect(measured).toHaveBeenLastCalledWith(row.getAttribute('data-draggable-id'), 120);
@@ -515,7 +510,7 @@ describe('rendering a resize in its resize observer callback', () => {
     const scroller = query(fixture, '.scroller');
     const header = query(fixture, '[vdndcontentheader]');
     const rowsBox = query(fixture, '.vdnd-virtual-area');
-    // jsdom has no layout: the scroller is 300px tall at the top of the page, and the rows start
+    // The scroller is 300px tall at the top of the page, and the rows start
     // right below the header
     let headerHeight = 0;
     scroller.getBoundingClientRect = () => ({ top: 0, height: 300 }) as DOMRect;

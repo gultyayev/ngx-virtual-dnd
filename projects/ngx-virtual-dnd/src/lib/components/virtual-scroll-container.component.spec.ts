@@ -1,3 +1,4 @@
+import type { Mock } from 'vitest';
 import {
   ApplicationRef,
   ChangeDetectionStrategy,
@@ -29,21 +30,21 @@ import { DragPlaceholderComponent } from './drag-placeholder.component';
 import { DropAnimator } from '../utils/drop-animator';
 import { DragIndexCalculatorService } from '../services/drag-index-calculator.service';
 
-// Mock ResizeObserver for JSDOM
+// Controlled ResizeObserver
 class MockResizeObserver {
   static instances: MockResizeObserver[] = [];
 
   disconnected = false;
   /** Elements observed and not unobserved since, in the order they were (last) observed */
   readonly #observed = new Set<Element>();
-  observe = jest.fn((element: Element) => {
+  observe = vi.fn((element: Element) => {
     this.#observed.delete(element);
     this.#observed.add(element);
   });
-  unobserve = jest.fn((element: Element) => {
+  unobserve = vi.fn((element: Element) => {
     this.#observed.delete(element);
   });
-  disconnect = jest.fn(() => {
+  disconnect = vi.fn(() => {
     this.disconnected = true;
     this.#observed.clear();
   });
@@ -81,6 +82,7 @@ const nextAnimationFrame = (): Promise<void> =>
 interface TestItem {
   id: string;
   name: string;
+  height?: number;
 }
 
 @Component({
@@ -91,7 +93,7 @@ interface TestItem {
         [attr.data-index]="index"
         [attr.data-draggable-id]="item.id"
         [attr.data-sticky]="isSticky"
-        [style.height.px]="50"
+        [style.height.px]="item.height ?? 50"
       >
         {{ item.name }}
       </div>
@@ -438,18 +440,7 @@ describe('VirtualScrollContainerComponent', () => {
       });
 
       it('should render the rows in view when asked to scroll past the end', () => {
-        // Browsers clamp scrollTop to the scrollable range (and fire no scroll event when that
-        // leaves it unchanged); jsdom stores any value, so emulate the browser.
-        const maxScroll = 5000 - 300; // totalHeight - containerHeight
-        let scrollTop = 0;
-        Object.defineProperty(virtualScrollEl, 'scrollTop', {
-          configurable: true,
-          get: () => scrollTop,
-          set: (value: number) => {
-            scrollTop = Math.max(0, Math.min(value, maxScroll));
-          },
-        });
-
+        const maxScroll = 5000 - 300;
         virtualScrollComponent.scrollTo(maxScroll);
         virtualScrollComponent.scrollToIndex(99); // offset 4950, past the end
         fixture.detectChanges();
@@ -531,7 +522,7 @@ describe('VirtualScrollContainerComponent', () => {
 
   describe('auto-scroll registration', () => {
     it('should register with auto-scroll service on init', () => {
-      const registerSpy = jest.spyOn(autoScrollService, 'registerContainer');
+      const registerSpy = vi.spyOn(autoScrollService, 'registerContainer');
       registerSpy.mockClear();
 
       const newFixture = TestBed.createComponent(TestHostComponent);
@@ -550,7 +541,7 @@ describe('VirtualScrollContainerComponent', () => {
     });
 
     it('should unregister from auto-scroll on destroy', () => {
-      const unregisterSpy = jest.spyOn(autoScrollService, 'unregisterContainer');
+      const unregisterSpy = vi.spyOn(autoScrollService, 'unregisterContainer');
 
       fixture.destroy();
 
@@ -558,7 +549,7 @@ describe('VirtualScrollContainerComponent', () => {
     });
 
     it('should unregister when autoScrollEnabled changes to false', () => {
-      const unregisterSpy = jest.spyOn(autoScrollService, 'unregisterContainer');
+      const unregisterSpy = vi.spyOn(autoScrollService, 'unregisterContainer');
       unregisterSpy.mockClear();
 
       component.autoScrollEnabled.set(false);
@@ -568,8 +559,8 @@ describe('VirtualScrollContainerComponent', () => {
     });
 
     it('should re-register when scroll ID and auto-scroll config change', () => {
-      const registerSpy = jest.spyOn(autoScrollService, 'registerContainer');
-      const unregisterSpy = jest.spyOn(autoScrollService, 'unregisterContainer');
+      const registerSpy = vi.spyOn(autoScrollService, 'registerContainer');
+      const unregisterSpy = vi.spyOn(autoScrollService, 'unregisterContainer');
       registerSpy.mockClear();
       unregisterSpy.mockClear();
 
@@ -585,7 +576,7 @@ describe('VirtualScrollContainerComponent', () => {
     });
 
     it('should not register if autoScrollEnabled is false', () => {
-      const registerSpy = jest.spyOn(autoScrollService, 'registerContainer');
+      const registerSpy = vi.spyOn(autoScrollService, 'registerContainer');
       registerSpy.mockClear();
 
       const newFixture = TestBed.createComponent(TestHostComponent);
@@ -731,7 +722,7 @@ describe('VirtualScrollContainerComponent', () => {
 
     it('should find the rows to measure with one query per render, not one per row', async () => {
       setDynamic(true);
-      const querySelectorAll = jest.spyOn(Element.prototype, 'querySelectorAll');
+      const querySelectorAll = vi.spyOn(Element.prototype, 'querySelectorAll');
 
       await scrollContainerTo(2000);
 
@@ -866,7 +857,7 @@ describe('VirtualScrollContainerComponent', () => {
         }).index;
 
       beforeEach(() => {
-        // The host is the list's droppable; jsdom puts it at the top of the page
+        // The host is the list's droppable at the top of the page
         (fixture.nativeElement as HTMLElement).setAttribute('data-droppable-id', 'list');
         component.droppableId.set('list');
         fixture.detectChanges();
@@ -1132,23 +1123,7 @@ describe('VirtualScrollContainerComponent', () => {
     });
 
     it('should reveal the placeholder again once it renders past the last row', async () => {
-      // Browsers clamp scrollTop to the scrollable range, and a placeholder after the last row
-      // makes the content one placeholder taller only once it is in the DOM. jsdom stores any
-      // value, so emulate the browser.
       const itemCount = 20;
-      const scrollRange = (): number => {
-        const placeholder = virtualScrollEl.querySelector('.vdnd-drag-placeholder-visible');
-        return itemCount * 50 + (placeholder ? 50 : 0) - 300;
-      };
-      let scrollTop = 0;
-      Object.defineProperty(virtualScrollEl, 'scrollTop', {
-        configurable: true,
-        get: () => scrollTop,
-        set: (value: number) => {
-          scrollTop = Math.max(0, Math.min(value, scrollRange()));
-        },
-      });
-
       component.items.set(generateItems(itemCount));
       component.droppableId.set('list');
       fixture.detectChanges();
@@ -1363,7 +1338,7 @@ describe('VirtualScrollContainerComponent', () => {
         runDrag({
           placeholderIndex: index,
           applyDrop: (items) => {
-            items.splice(index, 0, otherItem);
+            items.splice(index, 0, { ...otherItem, height: scenario.height });
             return items;
           },
           ...scenario,
@@ -2104,7 +2079,7 @@ describe('VirtualScrollContainerComponent (change detection scope)', () => {
   });
 
   it('renders every item of a duplicated track key and warns once', () => {
-    const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     const duplicated = [...host.items()];
     duplicated[2] = { id: 'item-1', name: 'Duplicate' };
     host.items.set(duplicated);
@@ -2487,7 +2462,7 @@ describe.each([
   beforeEach(() => {
     globalThis.ResizeObserver = MockResizeObserver as unknown as typeof ResizeObserver;
     animated = [];
-    // jsdom has no layout: place each element by its position among its siblings
+    // Place each element by its position among its siblings
     Element.prototype.getBoundingClientRect = function (this: Element) {
       const index = this.parentElement ? Array.from(this.parentElement.children).indexOf(this) : 0;
       return { top: index * 50, left: 0, width: 100, height: 50 } as DOMRect;
@@ -2495,7 +2470,7 @@ describe.each([
     Element.prototype.animate = function (this: Element) {
       animated.push(this.getAttribute('data-draggable-id') ?? 'P');
       return {
-        cancel: jest.fn(),
+        cancel: vi.fn(),
         effect: { getComputedTiming: () => ({ progress: 0 }) },
         onfinish: null,
       } as unknown as Animation;
@@ -2585,7 +2560,7 @@ describe('VirtualScrollContainerComponent (shift animation of recycled rows)', (
   let dragState: DragStateService;
   let appRef: ApplicationRef;
   /** The animations started, by the item their element rendered when each started */
-  let animations: { id: string; animation: { cancel: jest.Mock } }[];
+  let animations: { id: string; animation: { cancel: Mock } }[];
   const originalResizeObserver = globalThis.ResizeObserver;
   const originalAnimate = Element.prototype.animate;
   const originalGetBoundingClientRect = Element.prototype.getBoundingClientRect;
@@ -2602,14 +2577,14 @@ describe('VirtualScrollContainerComponent (shift animation of recycled rows)', (
   beforeEach(() => {
     globalThis.ResizeObserver = MockResizeObserver as unknown as typeof ResizeObserver;
     animations = [];
-    // jsdom has no layout: place each element by its position among its siblings
+    // Place each element by its position among its siblings
     Element.prototype.getBoundingClientRect = function (this: Element) {
       const index = this.parentElement ? Array.from(this.parentElement.children).indexOf(this) : 0;
       return { top: index * 50, left: 0, width: 100, height: 50 } as DOMRect;
     };
     Element.prototype.animate = function (this: Element) {
       const animation = {
-        cancel: jest.fn(),
+        cancel: vi.fn(),
         effect: { getComputedTiming: () => ({ progress: 0 }) },
         onfinish: null,
       };
@@ -2789,7 +2764,7 @@ describe('VirtualScrollContainerComponent (placeholder slot above the rendered r
     fixture.detectChanges();
   };
 
-  /** What covers `y` in the list's content (jsdom has no layout: lay the rows out in flow) */
+  /** What covers `y` in the list's content */
   const whatCovers = (y: number): string => {
     const wrapper = list.querySelector('.vdnd-virtual-scroll-content-wrapper') as HTMLElement;
     let top = parseFloat(/translateY\((-?[\d.]+)px\)/.exec(wrapper.style.transform)?.[1] ?? '0');
