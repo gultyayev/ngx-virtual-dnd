@@ -2,6 +2,8 @@ import {
   ApplicationRef,
   ChangeDetectionStrategy,
   Component,
+  Directive,
+  input,
   provideZonelessChangeDetection,
   signal,
 } from '@angular/core';
@@ -20,9 +22,14 @@ import { VDND_SCROLL_CONTAINER, VdndScrollContainer } from '../tokens/scroll-con
 import { END_OF_LIST } from '../models/drag-drop.models';
 
 class MockResizeObserver {
-  observe = vi.fn();
+  /** The elements whose observer was disconnected */
+  static disconnected: Element[] = [];
+
+  observe = vi.fn<(element: Element) => void>();
   unobserve = vi.fn();
-  disconnect = vi.fn();
+  disconnect = vi.fn(() => {
+    MockResizeObserver.disconnected.push(...this.observe.mock.calls.flat());
+  });
 }
 
 const nextAnimationFrame = (): Promise<void> =>
@@ -97,6 +104,15 @@ describe('ScrollableDirective', () => {
     expect(registerSpy).toHaveBeenCalledWith('scrollable-container', scrollableEl, {
       threshold: 75,
     });
+  });
+
+  it('should stop following its element when destroyed', () => {
+    const removeEventListener = vi.spyOn(scrollableEl, 'removeEventListener');
+
+    fixture.destroy();
+
+    expect(removeEventListener).toHaveBeenCalledWith('scroll', expect.any(Function));
+    expect(MockResizeObserver.disconnected).toContain(scrollableEl);
   });
 
   it('should re-register when scroll ID changes', () => {
@@ -343,5 +359,52 @@ describe('ScrollableDirective around a list in a row of a page list', () => {
 
     expect(page()).toEqual({ items: '30', height: '1500px' });
     TestBed.inject(DragStateService).endDrag();
+  });
+});
+
+/** A scroll container that never autoscrolls, and whose host wraps the element that scrolls */
+@Directive({
+  selector: '[vdndTestPanel]',
+  providers: [{ provide: VDND_SCROLL_CONTAINER, useExisting: PanelDirective }],
+})
+class PanelDirective extends ScrollableDirective {
+  override autoScrollEnabled = input(false);
+
+  override get nativeElement(): HTMLElement {
+    return super.nativeElement.querySelector<HTMLElement>('.content')!;
+  }
+}
+
+@Component({
+  template: `
+    <div vdndTestPanel>
+      <div class="content" style="height: 200px; overflow: auto">
+        <ng-container *vdndVirtualFor="let id of ids; trackBy: trackBy; itemHeight: 50">
+          <div class="row" style="height: 50px">{{ id }}</div>
+        </ng-container>
+      </div>
+    </div>
+  `,
+  imports: [PanelDirective, VirtualForDirective],
+})
+class PanelHostComponent {
+  readonly ids = Array.from({ length: 100 }, (_, i) => `${i}`);
+  readonly trackBy = (_index: number, id: string): string => id;
+}
+
+describe('ScrollableDirective (subclass)', () => {
+  it('goes by the inputs and the element of the subclass', async () => {
+    const registerContainer = vi.spyOn(TestBed.inject(AutoScrollService), 'registerContainer');
+    const fixture = TestBed.createComponent(PanelHostComponent);
+    fixture.autoDetectChanges();
+    const content: HTMLElement = fixture.nativeElement.querySelector('.content');
+    const rows = () => Array.from(content.querySelectorAll('.row'), (row) => row.textContent);
+    await expect.poll(rows).toContain('3');
+
+    content.scrollTop = 2000;
+
+    await expect.poll(rows).toContain('43');
+    expect(registerContainer).not.toHaveBeenCalled();
+    fixture.destroy();
   });
 });

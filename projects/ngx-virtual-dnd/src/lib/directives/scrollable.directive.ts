@@ -1,22 +1,9 @@
-import {
-  computed,
-  Directive,
-  ElementRef,
-  inject,
-  input,
-  NgZone,
-  OnDestroy,
-  OnInit,
-  signal,
-} from '@angular/core';
+import { computed, Directive, ElementRef, inject, input, OnInit } from '@angular/core';
 import { VDND_SCROLL_CONTAINER, VdndScrollContainer } from '../tokens/scroll-container.token';
 import { VDND_VIRTUAL_VIEWPORT } from '../tokens/virtual-viewport.token';
-import { AutoScrollConfig, AutoScrollService } from '../services/auto-scroll.service';
-import { bindResizeObserverHeightSignal, bindScrollTopSignal } from '../utils/dom-signal-bindings';
-import { createAutoScrollRegistration } from '../utils/auto-scroll-registration';
-import { refreshDragOnScrollInsetChange } from '../utils/scroll-insets-refresh';
+import type { AutoScrollConfig } from '../services/auto-scroll.service';
+import { createScrollArea } from '../utils/scroll-area';
 import { validScrollInset } from '../utils/scroll-insets';
-import { ViewportChangeListeners } from '../utils/viewport-changes';
 
 /**
  * Directive that marks an element as a scrollable container for virtual scrolling.
@@ -87,26 +74,8 @@ import { ViewportChangeListeners } from '../utils/viewport-changes';
     '[attr.data-scroll-inset-bottom]': 'coveredBottom() || null',
   },
 })
-export class ScrollableDirective implements VdndScrollContainer, OnInit, OnDestroy {
+export class ScrollableDirective implements VdndScrollContainer, OnInit {
   readonly #elementRef = inject(ElementRef<HTMLElement>);
-  readonly #ngZone = inject(NgZone);
-  readonly #autoScrollService = inject(AutoScrollService);
-
-  /** Current scroll position (reactive) */
-  readonly #scrollTop = signal(0);
-
-  /** Measured container height (reactive) */
-  readonly #containerHeight = signal(0);
-
-  /** The lists that render each scroll and resize before the browser paints it */
-  readonly #viewportChanges = new ViewportChangeListeners();
-
-  /** Cleanup function for scroll listener */
-  #scrollCleanup: (() => void) | null = null;
-  #resizeCleanup: (() => void) | null = null;
-
-  /** Generated ID for auto-scroll registration */
-  #generatedScrollId = `vdnd-scroll-${Math.random().toString(36).slice(2, 9)}`;
 
   // ========== Inputs ==========
 
@@ -140,26 +109,17 @@ export class ScrollableDirective implements VdndScrollContainer, OnInit, OnDestr
   /** The space covered at the bottom, as the drag reads it: 0 when negative or invalid */
   protected readonly coveredBottom = computed(() => validScrollInset(this.scrollInsetBottom()));
 
+  /** The scroll position and height, autoscroll and insets of this element */
+  readonly #scrollArea = createScrollArea('vdnd-scroll', this);
+
   // ========== VdndScrollContainer Implementation ==========
-
-  constructor() {
-    createAutoScrollRegistration({
-      autoScrollService: this.#autoScrollService,
-      getElement: () => this.nativeElement,
-      getId: () => this.scrollContainerId() ?? this.#generatedScrollId,
-      enabled: () => this.autoScrollEnabled(),
-      config: () => this.autoScrollConfig(),
-    });
-
-    refreshDragOnScrollInsetChange(this.scrollInsetTop, this.scrollInsetBottom);
-  }
 
   get nativeElement(): HTMLElement {
     return this.#elementRef.nativeElement;
   }
 
   scrollTop(): number {
-    return this.#scrollTop();
+    return this.#scrollArea.scrollTop();
   }
 
   scrollTo(options: ScrollToOptions): void {
@@ -174,66 +134,24 @@ export class ScrollableDirective implements VdndScrollContainer, OnInit, OnDestr
    * @internal
    */
   onViewportChange(listener: () => void): () => void {
-    return this.#viewportChanges.onViewportChange(listener);
+    return this.#scrollArea.viewportChanges.onViewportChange(listener);
   }
 
   // ========== Additional API ==========
 
   /** Get the measured container height */
   containerHeight(): number {
-    return this.#containerHeight();
+    return this.#scrollArea.containerHeight();
   }
 
   /** Scroll by a delta amount */
   scrollBy(delta: number): void {
-    const newPosition = Math.max(
-      0,
-      Math.min(
-        // The element's position, not scrollTop(): that signal is the rendered position, committed
-        // in the scroll event and only after a 5px move, so calls in one frame (or after a
-        // scrollTo()) would overwrite each other and small steps would never add up.
-        this.nativeElement.scrollTop + delta,
-        this.nativeElement.scrollHeight - this.nativeElement.clientHeight,
-      ),
-    );
-    this.scrollTo({ top: newPosition });
+    this.#scrollArea.scrollBy(delta);
   }
 
   // ========== Lifecycle ==========
 
   ngOnInit(): void {
-    this.#setupScrollListener();
-    this.#setupResizeObserver();
-  }
-
-  ngOnDestroy(): void {
-    this.#scrollCleanup?.();
-    this.#resizeCleanup?.();
-  }
-
-  // ========== Private Methods ==========
-
-  /** Minimum scroll delta (px) to trigger signal update */
-  readonly #scrollThreshold = 5;
-
-  #setupScrollListener(): void {
-    this.#scrollCleanup = bindScrollTopSignal({
-      element: this.nativeElement,
-      ngZone: this.#ngZone,
-      scrollTop: this.#scrollTop,
-      thresholdPx: this.#scrollThreshold,
-      onCommit: () => this.#viewportChanges.notify(),
-    });
-  }
-
-  #setupResizeObserver(): void {
-    this.#resizeCleanup = bindResizeObserverHeightSignal({
-      element: this.nativeElement,
-      ngZone: this.#ngZone,
-      height: this.#containerHeight,
-      minDeltaPx: 1,
-      scrollTop: this.#scrollTop,
-      onCommit: () => this.#viewportChanges.notify(),
-    });
+    this.#scrollArea.follow();
   }
 }

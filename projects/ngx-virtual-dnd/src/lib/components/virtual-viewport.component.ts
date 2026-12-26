@@ -6,8 +6,6 @@ import {
   ElementRef,
   inject,
   input,
-  NgZone,
-  OnDestroy,
   OnInit,
   signal,
   untracked,
@@ -19,12 +17,9 @@ import {
   VdndVirtualViewport,
 } from '../tokens/virtual-viewport.token';
 import { VDND_SCROLL_CONTAINER, VdndScrollContainer } from '../tokens/scroll-container.token';
-import { AutoScrollConfig, AutoScrollService } from '../services/auto-scroll.service';
-import { bindResizeObserverHeightSignal, bindScrollTopSignal } from '../utils/dom-signal-bindings';
-import { createAutoScrollRegistration } from '../utils/auto-scroll-registration';
-import { refreshDragOnScrollInsetChange } from '../utils/scroll-insets-refresh';
+import type { AutoScrollConfig } from '../services/auto-scroll.service';
+import { createScrollArea } from '../utils/scroll-area';
 import { validScrollInset } from '../utils/scroll-insets';
-import { ViewportChangeListeners } from '../utils/viewport-changes';
 import type { VirtualScrollStrategy } from '../models/virtual-scroll-strategy';
 import { createHeightStrategy } from '../strategies/strategy-binding';
 
@@ -126,34 +121,14 @@ import { createHeightStrategy } from '../strategies/strategy-binding';
     </div>
   `,
 })
-export class VirtualViewportComponent
-  implements VdndVirtualViewport, VdndScrollContainer, OnInit, OnDestroy
-{
+export class VirtualViewportComponent implements VdndVirtualViewport, VdndScrollContainer, OnInit {
   readonly #elementRef = inject(ElementRef<HTMLElement>);
-  readonly #ngZone = inject(NgZone);
-  readonly #autoScrollService = inject(AutoScrollService);
-
-  /** Current scroll position (reactive) */
-  readonly #scrollTop = signal(0);
-
-  /** Measured container height (reactive) */
-  readonly #containerHeight = signal(0);
-
-  /** The lists that render each scroll and resize before the browser paints it */
-  readonly #viewportChanges = new ViewportChangeListeners();
 
   /** The content wrapper (cannot use ES private with viewChild) */
   private readonly content = viewChild<ElementRef<HTMLElement>>('content');
 
   /** Content transform last written to the content wrapper */
   #contentTransformSet: string | null = null;
-
-  /** Cleanup function for scroll listener */
-  #scrollCleanup: (() => void) | null = null;
-  #resizeCleanup: (() => void) | null = null;
-
-  /** Generated ID for auto-scroll registration */
-  #generatedScrollId = `vdnd-viewport-${Math.random().toString(36).slice(2, 9)}`;
 
   /**
    * The actual first rendered item index, set by VirtualForDirective.
@@ -213,6 +188,9 @@ export class VirtualViewportComponent
   /** The space reserved below the rows: `scrollInsetBottom`, or 0 when negative or invalid. */
   protected readonly rowsBottomSpace = computed(() => validScrollInset(this.scrollInsetBottom()));
 
+  /** The scroll position and height, autoscroll and insets of this element */
+  readonly #scrollArea = createScrollArea('vdnd-viewport', this);
+
   // ========== Strategy ==========
 
   /** The virtual scroll strategy, created based on dynamicItemHeight input */
@@ -245,11 +223,11 @@ export class VirtualViewportComponent
   // ========== VdndVirtualViewport Implementation ==========
 
   scrollTop(): number {
-    return this.#scrollTop();
+    return this.#scrollArea.scrollTop();
   }
 
   containerHeight(): number {
-    return this.#containerHeight();
+    return this.#scrollArea.containerHeight();
   }
 
   get nativeElement(): HTMLElement {
@@ -280,17 +258,7 @@ export class VirtualViewportComponent
   }
 
   scrollBy(delta: number): void {
-    const newPosition = Math.max(
-      0,
-      Math.min(
-        // The element's position, not scrollTop(): that signal is the rendered position, committed
-        // in the scroll event and only after a 5px move, so calls in one frame (or after a
-        // scrollTo()) would overwrite each other and small steps would never add up.
-        this.nativeElement.scrollTop + delta,
-        this.nativeElement.scrollHeight - this.nativeElement.clientHeight,
-      ),
-    );
-    this.scrollTo({ top: newPosition });
+    this.#scrollArea.scrollBy(delta);
   }
 
   /**
@@ -301,49 +269,21 @@ export class VirtualViewportComponent
    * @internal
    */
   onViewportChange(listener: () => void): () => void {
-    return this.#viewportChanges.onViewportChange(listener);
+    return this.#scrollArea.viewportChanges.onViewportChange(listener);
   }
 
   // ========== Lifecycle ==========
 
   constructor() {
-    createAutoScrollRegistration({
-      autoScrollService: this.#autoScrollService,
-      getElement: () => this.nativeElement,
-      getId: () => this.scrollContainerId() ?? this.#generatedScrollId,
-      enabled: () => this.autoScrollEnabled(),
-      config: () => this.autoScrollConfig(),
-    });
-    refreshDragOnScrollInsetChange(this.scrollInsetTop, this.scrollInsetBottom);
-
     // The offset also follows the strategy's offsets: measured heights, a dragged item's slot
     effect(() => this.#writeContentTransform());
   }
 
   ngOnInit(): void {
-    this.#setupScrollListener();
-    this.#setupResizeObserver();
-  }
-
-  ngOnDestroy(): void {
-    this.#scrollCleanup?.();
-    this.#resizeCleanup?.();
+    this.#scrollArea.follow();
   }
 
   // ========== Private Methods ==========
-
-  /** Minimum scroll delta (px) to trigger signal update */
-  readonly #scrollThreshold = 5;
-
-  #setupScrollListener(): void {
-    this.#scrollCleanup = bindScrollTopSignal({
-      element: this.nativeElement,
-      ngZone: this.#ngZone,
-      scrollTop: this.#scrollTop,
-      thresholdPx: this.#scrollThreshold,
-      onCommit: () => this.#viewportChanges.notify(),
-    });
-  }
 
   /** Move the content wrapper to the first rendered row's offset, unless it is there already. */
   #writeContentTransform(): void {
@@ -352,16 +292,5 @@ export class VirtualViewportComponent
     if (!content || transform === this.#contentTransformSet) return;
     content.style.transform = transform;
     this.#contentTransformSet = transform;
-  }
-
-  #setupResizeObserver(): void {
-    this.#resizeCleanup = bindResizeObserverHeightSignal({
-      element: this.nativeElement,
-      ngZone: this.#ngZone,
-      height: this.#containerHeight,
-      minDeltaPx: 1,
-      scrollTop: this.#scrollTop,
-      onCommit: () => this.#viewportChanges.notify(),
-    });
   }
 }
