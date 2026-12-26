@@ -2588,7 +2588,7 @@ describe('DraggableDirective', () => {
 
       // Race window: the arrow key arrives before Angular applies display:none, so the
       // still-focused source element receives the keydown (host binding) AND it bubbles to the
-      // document-level listener registered by KeyboardDragHandler. The item must move only ONE
+      // document-level listener registered by DragSession. The item must move only ONE
       // position. (ArrowUp: the test item is last in its list, so ArrowDown would clamp and
       // mask a double move.)
       draggableNative.dispatchEvent(

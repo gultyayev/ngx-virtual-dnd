@@ -31,9 +31,9 @@ export class OverlayContainerService implements OnDestroy {
   /**
    * Whether at least one mounted drag preview renders via a custom template.
    *
-   * When true, DraggableDirective/KeyboardDragHandler skip the expensive
-   * drag-start element clone: the clone would never be shown because the
-   * template takes precedence (see DragPreviewComponent).
+   * When true, a drag starts without the expensive clone of its element (see
+   * `createDraggedItem`): the clone would never be shown because the template
+   * takes precedence (see DragPreviewComponent).
    */
   readonly hasTemplatePreview = computed(() => this.#templatePreviewCount() > 0);
 

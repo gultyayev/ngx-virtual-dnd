@@ -1,33 +1,49 @@
 import 'zone.js';
 import { NgZone } from '@angular/core';
 import type { DraggedItem } from '../models/drag-drop.models';
-import type { DragStateService } from '../services/drag-state.service';
-import { createDragEndEvent, type DragEndArgs, endDragInZone } from './drag-end';
+import type { DragHost, DragServices } from './drag-context';
+import { createDragEndEvent, endDrag } from './drag-end';
 
 describe('drag end', () => {
-  // [A, B, C, D] in 'list', B (source 1) dragged; the placeholder is at the end of 'list'
-  const dragState = (activeDroppableId: string | null = 'list') =>
-    ({
-      sourceIndex: () => 1,
-      sourceDroppableId: () => 'list',
-      activeDroppableId: () => activeDroppableId,
-      placeholderIndex: () => (activeDroppableId === null ? null : 4),
-    }) as unknown as DragStateService;
-
   const pickedUp = { draggableId: 'b', data: { name: 'B' } } as DraggedItem;
 
-  const args = (overrides: Partial<DragEndArgs> = {}): DragEndArgs => ({
-    pickedUp,
-    live: { draggableId: 'b', data: { name: 'B, renamed' } },
-    parentDroppableId: () => 'list-in-dom',
-    cancelled: false,
-    hasTarget: true,
-    ...overrides,
-  });
+  // [A, B, C, D] in 'list', B (source 1) dragged; the placeholder is at the end of 'list'
+  const services = (sourceDroppableId = 'list') =>
+    ({
+      dragState: {
+        draggedItem: () => pickedUp,
+        sourceIndex: () => 1,
+        sourceDroppableId: () => sourceDroppableId,
+        activeDroppableId: () => 'list',
+        placeholderIndex: () => 4,
+        endDrag: vi.fn(),
+        cancelDrag: vi.fn(),
+      },
+      positionCalculator: {
+        getDroppableParent: (element: HTMLElement) => element.parentElement,
+        getDroppableId: (element: HTMLElement) => element.id,
+      },
+      ngZone: { run: (fn: () => unknown) => fn() },
+    }) as unknown as DragServices;
+
+  /** The draggable in the DOM list 'list-in-dom', rendering `draggableId` now */
+  const host = (draggableId = 'b', data: unknown = { name: 'B, renamed' }) => {
+    const list = document.createElement('div');
+    list.id = 'list-in-dom';
+    return {
+      element: list.appendChild(document.createElement('div')),
+      draggableId: () => draggableId,
+      data: () => data,
+      groupName: () => 'group',
+      onDragEnd: vi.fn(),
+    } as unknown as DragHost;
+  };
+
+  const drop = { cancelled: false, hasTarget: true };
 
   describe('createDragEndEvent', () => {
     it("reports a drop's insertion index and the draggable's live data", () => {
-      expect(createDragEndEvent(dragState(), args())).toEqual({
+      expect(createDragEndEvent(services(), host(), drop)).toEqual({
         draggableId: 'b',
         droppableId: 'list',
         cancelled: false,
@@ -38,53 +54,62 @@ describe('drag end', () => {
     });
 
     it('reports the item it picked up once the draggable renders another one', () => {
-      const event = createDragEndEvent(
-        dragState(),
-        args({ live: { draggableId: 'x', data: { name: 'X' } } }),
-      );
+      const event = createDragEndEvent(services(), host('x', { name: 'X' }), drop);
 
       expect(event.draggableId).toBe('b');
       expect(event.data).toBe(pickedUp.data);
     });
 
     it('reports no destination for a cancelled drag', () => {
-      expect(createDragEndEvent(dragState(), args({ cancelled: true })).destinationIndex).toBe(
-        null,
-      );
+      const event = createDragEndEvent(services(), host(), { ...drop, cancelled: true });
+
+      expect(event.cancelled).toBe(true);
+      expect(event.destinationIndex).toBeNull();
     });
 
     it('reports no destination without a target that takes the drop', () => {
-      expect(createDragEndEvent(dragState(), args({ hasTarget: false })).destinationIndex).toBe(
-        null,
-      );
+      const event = createDragEndEvent(services(), host(), { ...drop, hasTarget: false });
+
+      expect(event.cancelled).toBe(false);
+      expect(event.destinationIndex).toBeNull();
     });
 
     it('reports the list from the DOM only when the drag state has none', () => {
-      const noSource = {
-        ...dragState(),
-        sourceDroppableId: () => '',
-      } as unknown as DragStateService;
-
-      expect(createDragEndEvent(dragState(), args()).droppableId).toBe('list');
-      expect(createDragEndEvent(noSource, args()).droppableId).toBe('list-in-dom');
+      expect(createDragEndEvent(services(), host(), drop).droppableId).toBe('list');
+      expect(createDragEndEvent(services(''), host(), drop).droppableId).toBe('list-in-dom');
     });
   });
 
-  describe('endDragInZone', () => {
-    it('emits dragEnd, ends the drag state, then runs the rest, in one zone entry', () => {
+  describe('endDrag', () => {
+    it('stops the drag, then emits dragEnd, ends the drag state and runs the rest in one zone entry', () => {
       const calls: string[] = [];
       const ngZone = new NgZone({});
       ngZone.onUnstable.subscribe(() => calls.push('enter'));
       ngZone.onStable.subscribe(() => calls.push('leave'));
+      const zoned = { ...services(), ngZone };
+      vi.mocked(zoned.dragState.endDrag).mockImplementation(() => calls.push('end state'));
+      const draggable = host();
+      vi.mocked(draggable.onDragEnd).mockImplementation(() => calls.push('dragEnd'));
 
-      endDragInZone(
-        ngZone,
-        () => calls.push('dragEnd'),
-        () => calls.push('end state'),
-        () => calls.push('after'),
+      endDrag(zoned, draggable, {
+        ...drop,
+        release: () => calls.push('release'),
+        after: () => calls.push('after'),
+      });
+
+      expect(calls).toEqual(['release', 'enter', 'dragEnd', 'end state', 'after', 'leave']);
+      expect(draggable.onDragEnd).toHaveBeenCalledWith(
+        expect.objectContaining({ cancelled: false, destinationIndex: 3 }),
       );
+    });
 
-      expect(calls).toEqual(['enter', 'dragEnd', 'end state', 'after', 'leave']);
+    it('cancels the drag state of a cancelled drag', () => {
+      const { dragState, ...rest } = services();
+
+      endDrag({ dragState, ...rest }, host(), { cancelled: true, hasTarget: false });
+
+      expect(dragState.cancelDrag).toHaveBeenCalledTimes(1);
+      expect(dragState.endDrag).not.toHaveBeenCalled();
     });
   });
 });

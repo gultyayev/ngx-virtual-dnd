@@ -26,7 +26,7 @@ export type SchedulerTickFn = (cursor: CursorPosition | null, cursorDirty: boole
  *      the preview moves in the frame that processed the pointer instead of waiting
  *      for a change detection tick, which Angular schedules after this frame.
  *
- * PointerDragHandler calls `queueCursorUpdate()` instead of managing its own
+ * PointerDragSession calls `queueCursorUpdate()` instead of managing its own
  * RAF per pointermove. This coalesces all moves within a frame into one update
  * and ensures pointer-move work always runs after participant work.
  *

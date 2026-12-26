@@ -1,28 +1,10 @@
-import type { NgZone } from '@angular/core';
-import type { DragEndEvent, DraggedItem } from '../models/drag-drop.models';
-import type { DragStateService } from '../services/drag-state.service';
+import type { DragEndEvent } from '../models/drag-drop.models';
 import { placeholderToInsertionIndex } from '../utils/index-semantics';
+import type { DragHost, DragServices } from './drag-context';
 
-/**
- * Ending a drag, shared by the pointer and keyboard drags: the `dragEnd` event both emit, and the
- * order in which it and the drop happen. What each tears down first (the pointer's frame loop and
- * hit-testing session, the keyboard's document listener) stays in its handler.
- */
-
-/** The item as the draggable renders it when the drag ends */
-export interface LiveDraggable {
-  draggableId: string;
-  data: unknown;
-}
-
-export interface DragEndArgs {
-  /** The item the drag picked up, as the drag state recorded it */
-  pickedUp: DraggedItem | null;
-  /** The item the draggable renders now */
-  live: LiveDraggable;
-  /** The draggable's list as the DOM has it, for a drag state that recorded none */
-  parentDroppableId: () => string | null;
-  /** Whether the drag was cancelled (Escape, the draggable destroyed, ...) */
+/** How a drag ends */
+export interface DragEnd {
+  /** Whether it was cancelled (Escape, a lost pointer, the draggable destroyed, ...) */
   cancelled: boolean;
   /**
    * Whether the drag ends over a list that takes the drop. Without one (or cancelled) dragEnd
@@ -32,7 +14,8 @@ export interface DragEndArgs {
 }
 
 /**
- * The `dragEnd` event of the drag in progress. Read before the drag state ends, which clears it.
+ * The `dragEnd` event of the drag in progress, as `host`'s. Read before the drag state ends, which
+ * clears it.
  *
  * - The item: while the draggable still renders the item it picked up, its live ID and data (the
  *   consumer can replace the data mid-gesture). When its ID changed since (a recycled row renders
@@ -41,8 +24,13 @@ export interface DragEndArgs {
  *   lookup first: a draggable destroyed mid-drag (its row removed) is detached from its list here.
  * - The destination: the insertion index the drop reports (see `index-semantics.ts`).
  */
-export function createDragEndEvent(dragState: DragStateService, args: DragEndArgs): DragEndEvent {
-  const { pickedUp, live, cancelled, hasTarget } = args;
+export function createDragEndEvent(
+  { dragState, positionCalculator }: DragServices,
+  host: DragHost,
+  { cancelled, hasTarget }: DragEnd,
+): DragEndEvent {
+  const live = { draggableId: host.draggableId(), data: host.data() };
+  const pickedUp = dragState.draggedItem();
   const item = pickedUp && pickedUp.draggableId !== live.draggableId ? pickedUp : live;
   const sourceIndex = dragState.sourceIndex() ?? 0;
   const destinationIndex =
@@ -55,9 +43,16 @@ export function createDragEndEvent(dragState: DragStateService, args: DragEndArg
           activeDroppableId: dragState.activeDroppableId(),
         });
 
+  let droppableId = dragState.sourceDroppableId();
+  const groupName = host.groupName();
+  if (!droppableId && groupName) {
+    const list = positionCalculator.getDroppableParent(host.element, groupName);
+    droppableId = list && positionCalculator.getDroppableId(list);
+  }
+
   return {
     draggableId: item.draggableId,
-    droppableId: dragState.sourceDroppableId() || args.parentDroppableId() || '',
+    droppableId: droppableId ?? '',
     cancelled,
     data: item.data,
     sourceIndex,
@@ -66,21 +61,28 @@ export function createDragEndEvent(dragState: DragStateService, args: DragEndArg
 }
 
 /**
- * Emit `dragEnd`, then end the drag state, which delivers the drop synchronously, then run
- * `after` (the keyboard drag restores focus there). All in one entry into Angular's zone: the
- * listeners run outside it, and with zone.js a template listener marks its view dirty but
- * schedules no render, while each entry renders when it is left, so separate entries would render
- * the drag end twice. A no-op when zoneless.
+ * End the drag in progress, as `host`'s: `release` what it runs, emit `dragEnd`, end the drag state,
+ * which delivers the drop synchronously, then run `after` (a keyboard drag restores focus there).
+ *
+ * The last three are one entry into Angular's zone: the gestures' listeners run outside it, and
+ * with zone.js a template listener marks its view dirty but schedules no render, while each entry
+ * renders when it is left, so separate entries would render the drag end twice.
  */
-export function endDragInZone(
-  ngZone: NgZone,
-  emitDragEnd: () => void,
-  endDragState: () => void,
-  after?: () => void,
+export function endDrag(
+  services: DragServices,
+  host: DragHost,
+  { release, after, ...end }: DragEnd & { release?: () => void; after?: () => void },
 ): void {
+  const { dragState, ngZone } = services;
+  const event = createDragEndEvent(services, host, end);
+  release?.();
   ngZone.run(() => {
-    emitDragEnd();
-    endDragState();
+    host.onDragEnd(event);
+    if (end.cancelled) {
+      dragState.cancelDrag();
+    } else {
+      dragState.endDrag();
+    }
     after?.();
   });
 }

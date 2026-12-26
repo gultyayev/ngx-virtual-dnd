@@ -453,7 +453,7 @@ export class AutoScrollService {
           // Notify callback IMMEDIATELY in the same frame (no RAF delay)
           // Delaying via RAF causes cumulative drift during continuous autoscroll
           // because multiple scrolls happen before each delayed callback runs.
-          // Note: No ngZone.run() needed here - the callback (DraggableDirective.#recalculatePlaceholder)
+          // Note: No ngZone.run() needed here - the callback (PointerDragSession's)
           // updates signals and plain fields, and enters the zone itself to emit dragEnd if it ends
           // the drag.
           // It runs after the scroll state is recorded: it may end the drag, and the reset of

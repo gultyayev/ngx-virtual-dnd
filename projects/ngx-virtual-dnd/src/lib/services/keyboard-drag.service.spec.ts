@@ -835,7 +835,7 @@ describe('KeyboardDragService', () => {
         // Like a dragEnd listener that removes items before the drop is delivered
         strategy().setItemCount(2);
 
-        service.endKeyboardDrag();
+        dragState.endDrag();
 
         expect(dragState.endedDragState()?.placeholderIndex).toBe(5);
       });

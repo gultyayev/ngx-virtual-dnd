@@ -55,7 +55,7 @@ export class DragStateService {
   readonly #droppableRegistry = inject(DroppableRegistryService);
 
   /** Run once when the drag in progress ends, whoever ends it (see `onDragEnded`) */
-  #dragEndedHook: (() => void) | null = null;
+  #dragEndedHooks: (() => void)[] = [];
 
   /** Core state signal — contains all rarely-changing properties */
   readonly #state = signal<CoreDragState>(INITIAL_CORE_STATE);
@@ -164,8 +164,9 @@ export class DragStateService {
     axisLockPosition?: CursorPosition,
     isTouchDrag?: boolean,
   ): void {
+    // A drag this one replaces is over, too
+    this.#runDragEndedHooks();
     // Reset terminal drag metadata at start of new drag
-    this.#dragEndedHook = null;
     this.#endedDragState.set(null);
     this.#wasCancelled.set(false);
     this.#isTouchDrag.set(isTouchDrag ?? false);
@@ -300,7 +301,7 @@ export class DragStateService {
       return;
     }
 
-    this.#runDragEndedHook();
+    this.#runDragEndedHooks();
     const endedState = this.getStateSnapshot();
     this.#endedDragState.set(endedState);
     this.#wasCancelled.set(false);
@@ -323,7 +324,7 @@ export class DragStateService {
       return;
     }
 
-    this.#runDragEndedHook();
+    this.#runDragEndedHooks();
     this.#endedDragState.set(this.getStateSnapshot());
     this.#wasCancelled.set(true);
     this.#resetSignalsOutsideCoreState();
@@ -331,22 +332,24 @@ export class DragStateService {
   }
 
   /**
-   * Run `hook` once when the drag in progress ends, by `endDrag()` or `cancelDrag()` from
-   * anywhere, before its state is reset and its drop delivered. The gesture that started the
-   * drag stops its own work there (frame loop, autoscroll, hit-testing) when something else ends
-   * it. The next drag starts without it.
+   * Run `hook` once when the drag in progress ends, by `endDrag()`, `cancelDrag()` or a
+   * `startDrag()` that replaces it, from anywhere, before its state is reset and its drop
+   * delivered. What runs for the drag stops there when something else ends it: its session
+   * (listeners, frame loop, autoscroll, hit-testing), and the slot a keyboard drag follows.
    * @internal
    */
   onDragEnded(hook: () => void): void {
     if (this.#state().isDragging) {
-      this.#dragEndedHook = hook;
+      this.#dragEndedHooks.push(hook);
     }
   }
 
-  #runDragEndedHook(): void {
-    const hook = this.#dragEndedHook;
-    this.#dragEndedHook = null;
-    hook?.();
+  #runDragEndedHooks(): void {
+    const hooks = this.#dragEndedHooks;
+    this.#dragEndedHooks = [];
+    for (const hook of hooks) {
+      hook();
+    }
   }
 
   /**

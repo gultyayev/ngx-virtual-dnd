@@ -2,48 +2,26 @@ import {
   computed,
   Directive,
   ElementRef,
-  EnvironmentInjector,
   ErrorHandler,
   inject,
+  Injector,
   input,
   NgZone,
   OnChanges,
   OnDestroy,
   OnInit,
   output,
+  runInInjectionContext,
   Signal,
   signal,
   untracked,
 } from '@angular/core';
 import { DragStateService } from '../services/drag-state.service';
-import { PositionCalculatorService } from '../services/position-calculator.service';
-import { AutoScrollService } from '../services/auto-scroll.service';
-import { ElementCloneService } from '../services/element-clone.service';
-import { KeyboardDragService } from '../services/keyboard-drag.service';
-import { DragIndexCalculatorService } from '../services/drag-index-calculator.service';
-import { OverlayContainerService } from '../services/overlay-container.service';
-import { DragSchedulerService } from '../services/drag-scheduler.service';
-import {
-  CursorPosition,
-  DragEndEvent,
-  DraggedItem,
-  DragStartEvent,
-  GrabOffset,
-} from '../models/drag-drop.models';
-import { VDND_PREVIEW_TOP_LAYER } from '../tokens/preview-top-layer.token';
+import { DragEndEvent, DragStartEvent } from '../models/drag-drop.models';
 import { VDND_GROUP_TOKEN } from './droppable-group.directive';
 import { createEffectiveGroupSignal } from '../utils/group-resolution';
-import { KeyboardDragHandler } from '../handlers/keyboard-drag.handler';
-import { PointerDragHandler } from '../handlers/pointer-drag.handler';
-import {
-  createDraggedItem,
-  createDragStartEvent,
-  type DragSourceDeps,
-  followSourceIndex,
-  measureDragSource,
-} from '../handlers/drag-source';
-import { createDragEndEvent, endDragInZone } from '../handlers/drag-end';
-import { constraintElementOf, constraintRectOf } from '../utils/constraint-rect';
+import { injectDragServices } from '../handlers/drag-context';
+import { DragGestures } from '../handlers/drag-gestures';
 import {
   findNestedControl,
   findNoDragElement,
@@ -113,15 +91,8 @@ const HANDLED_KEYS = new Set([
 export class DraggableDirective implements OnChanges, OnInit, OnDestroy {
   readonly #elementRef = inject(ElementRef<HTMLElement>);
   readonly #dragState = inject(DragStateService);
-  readonly #positionCalculator = inject(PositionCalculatorService);
-  readonly #autoScroll = inject(AutoScrollService);
-  readonly #elementClone = inject(ElementCloneService);
-  readonly #keyboardDrag = inject(KeyboardDragService);
-  readonly #dragIndexCalculator = inject(DragIndexCalculatorService);
-  readonly #overlayContainer = inject(OverlayContainerService);
-  readonly #scheduler = inject(DragSchedulerService);
   readonly #ngZone = inject(NgZone);
-  readonly #envInjector = inject(EnvironmentInjector);
+  readonly #injector = inject(Injector);
   readonly #parentGroup = inject(VDND_GROUP_TOKEN, { optional: true });
 
   /** Unique identifier for this draggable */
@@ -236,31 +207,31 @@ export class DraggableDirective implements OnChanges, OnInit, OnDestroy {
     return pendingId !== null && pendingId === untracked(this.vdndDraggable);
   }
 
-  /** The services picking an item up (see `drag-source.ts`) uses */
-  readonly #dragSourceDeps: DragSourceDeps = {
-    positionCalculator: this.#positionCalculator,
-    dragIndexCalculator: this.#dragIndexCalculator,
-    elementClone: this.#elementClone,
-    overlayContainer: this.#overlayContainer,
-    previewTopLayer: inject(VDND_PREVIEW_TOP_LAYER, { optional: true }) ?? false,
-  };
-
-  #keyboardHandler!: KeyboardDragHandler;
-  #pointerHandler!: PointerDragHandler;
-
   /**
-   * The pointer drag this draggable started. The gesture owns the item it picked up: the ID input
-   * can change mid-drag (the item renders under another ID), and the drag still moves, ends and
-   * cancels as the item it picked up.
+   * This draggable's gestures, and the services they use: made on its first press or pick-up, as a
+   * virtual list creates rows on every scroll step and most of them never get one.
    */
-  #ownDrag: DraggedItem | null = null;
+  #gestures: DragGestures | null = null;
 
-  /** Whether the drag in progress is the pointer drag this draggable started */
-  #isOwnPointerDrag(): boolean {
-    return this.#ownDrag !== null && this.#dragState.draggedItem() === this.#ownDrag;
+  #getGestures(): DragGestures {
+    this.#gestures ??= new DragGestures(runInInjectionContext(this.#injector, injectDragServices), {
+      element: this.#elementRef.nativeElement,
+      draggableId: this.vdndDraggable,
+      data: this.vdndDraggableData,
+      groupName: this.#effectiveGroup,
+      disabled: this.disabled,
+      dragHandle: this.dragHandle,
+      dragThreshold: this.dragThreshold,
+      dragDelay: this.dragDelay,
+      lockAxis: this.lockAxis,
+      setPending: (pending) => this.#pendingId.set(pending ? this.vdndDraggable() : null),
+      onDragStart: (event) => this.dragStart.emit(event),
+      onDragEnd: (event) => this.dragEnd.emit(event),
+    });
+    return this.#gestures;
   }
 
-  /** Set by ngOnInit, which creates the handlers */
+  /** Set by ngOnInit: until then the inputs have no values (reading a bound ID would throw) */
   #initialized = false;
 
   /**
@@ -286,7 +257,7 @@ export class DraggableDirective implements OnChanges, OnInit, OnDestroy {
           event.preventDefault();
         }
       } catch (error) {
-        this.#envInjector.get(ErrorHandler).handleError(error);
+        this.#injector.get(ErrorHandler).handleError(error);
       }
     });
   };
@@ -309,7 +280,7 @@ export class DraggableDirective implements OnChanges, OnInit, OnDestroy {
       try {
         this.onPointerDown(event, true);
       } catch (error) {
-        this.#envInjector.get(ErrorHandler).handleError(error);
+        this.#injector.get(ErrorHandler).handleError(error);
       }
     });
   };
@@ -323,69 +294,7 @@ export class DraggableDirective implements OnChanges, OnInit, OnDestroy {
     );
   }
 
-  /** Cached constraint flag from source droppable */
-  #constrainToContainer = false;
-
-  /** Element whose rect is used for clamping (scroll container or droppable itself) */
-  #constraintElement: HTMLElement | null = null;
-
-  /** Last raw pointer position from pointer move events (not clamped) */
-  #lastRawPosition: CursorPosition | null = null;
-
-  /**
-   * Update the pending state and emit the change event.
-   */
-  #setPending(pending: boolean): void {
-    this.#pendingId.set(pending ? this.vdndDraggable() : null);
-  }
-
   ngOnInit(): void {
-    this.#keyboardHandler = new KeyboardDragHandler({
-      dragState: this.#dragState,
-      keyboardDrag: this.#keyboardDrag,
-      ...this.#dragSourceDeps,
-      ngZone: this.#ngZone,
-      envInjector: this.#envInjector,
-      callbacks: {
-        onDragStart: (event) => this.#ngZone.run(() => this.dragStart.emit(event)),
-        // The keyboard handler ends the drag inside the zone (dragEnd, drop, focus restore)
-        onDragEnd: (event) => this.dragEnd.emit(event),
-        getParentDroppableId: () => this.#getParentDroppableId(),
-      },
-      getContext: () => ({
-        element: this.#elementRef.nativeElement,
-        draggableId: this.vdndDraggable(),
-        groupName: this.#effectiveGroup(),
-        data: this.vdndDraggableData(),
-      }),
-    });
-
-    this.#pointerHandler = new PointerDragHandler({
-      ngZone: this.#ngZone,
-      callbacks: {
-        onDragStart: (position) => this.#startDrag(position),
-        onDragMove: (position) => {
-          // Record raw position synchronously (needed for autoscroll cursor override)
-          // then queue into the scheduler's RAF loop for coalesced frame-rate processing.
-          this.#lastRawPosition = position;
-          this.#scheduler.queueCursorUpdate(position);
-        },
-        onDragEnd: (cancelled) => this.#endDrag(cancelled),
-        onPendingChange: (pending) => this.#setPending(pending),
-        isDragging: () => this.#isOwnPointerDrag(),
-        isOtherDragActive: () => this.#dragState.isDragging() && !this.#isOwnPointerDrag(),
-      },
-      getContext: () => ({
-        element: this.#elementRef.nativeElement,
-        draggableId: this.vdndDraggable(),
-        groupName: this.#effectiveGroup(),
-        disabled: this.disabled(),
-        dragHandle: this.dragHandle(),
-        dragThreshold: this.dragThreshold(),
-        dragDelay: this.dragDelay(),
-      }),
-    });
-
     this.#initialized = true;
     this.#listenForTouchStart();
   }
@@ -399,20 +308,7 @@ export class DraggableDirective implements OnChanges, OnInit, OnDestroy {
     this.#elementRef.nativeElement.removeEventListener('touchstart', this.#onTouchStart);
     // A leave animation keeps the element in the page until it ends: it is no item of its list
     this.#elementRef.nativeElement.removeAttribute('data-draggable-id');
-
-    // Destroyed before its first change detection: there are no handlers yet, and its inputs
-    // have no values (reading a bound ID would throw).
-    if (!this.#initialized) {
-      return;
-    }
-
-    // If destroyed mid-drag, cancel to avoid stale global state / ongoing RAF loops. The drag is
-    // this draggable's when it started it, whatever ID it renders now.
-    if (this.#isOwnPointerDrag() || this.#keyboardHandler.isActive()) {
-      this.#endDrag(true);
-    }
-    this.#pointerHandler.destroy();
-    this.#keyboardHandler.destroy();
+    this.#gestures?.destroy();
   }
 
   /**
@@ -421,7 +317,7 @@ export class DraggableDirective implements OnChanges, OnInit, OnDestroy {
    * that visits every ancestor, and a virtual list creates rows on each scroll step.
    */
   #listenForTouchStart(): void {
-    // The handler cancels the scroll of a touch press only when there is no delay
+    // A touch press cancels the scroll only when there is no delay (see PointerDragHandler)
     const passive = this.dragDelay() !== 0;
     if (passive === this.#touchStartPassive) {
       return;
@@ -452,7 +348,7 @@ export class DraggableDirective implements OnChanges, OnInit, OnDestroy {
    * Handle pointer down (mouse or touch).
    */
   protected onPointerDown(event: MouseEvent | TouchEvent, isTouch: boolean): void {
-    this.#pointerHandler.onPointerDown(event, isTouch);
+    this.#getGestures().onPointerDown(event, isTouch);
   }
 
   /**
@@ -463,11 +359,12 @@ export class DraggableDirective implements OnChanges, OnInit, OnDestroy {
     if (this.disabled()) {
       return;
     }
+    const keyboardDrag = this.#gestures?.keyboardDrag;
 
     // Space in a draggable that is itself a text field, select or editable element types into
     // it (or toggles or opens it); such an item picks up with Space on a drag handle inside it.
     // While this item's keyboard drag runs, Space still drops it.
-    if (!this.#keyboardHandler.isActive() && this.#isInTextEntryHost(event)) {
+    if (!keyboardDrag && this.#isInTextEntryHost(event)) {
       return;
     }
 
@@ -488,9 +385,9 @@ export class DraggableDirective implements OnChanges, OnInit, OnDestroy {
     }
 
     // If we're in a keyboard drag, Space drops the item
-    if (this.#keyboardHandler.isActive()) {
+    if (keyboardDrag) {
       event.stopPropagation();
-      this.#keyboardHandler.complete();
+      keyboardDrag.drop();
       return;
     }
 
@@ -501,18 +398,7 @@ export class DraggableDirective implements OnChanges, OnInit, OnDestroy {
 
     // Start keyboard drag. Its keys, this one included, are not the page's.
     event.stopPropagation();
-    // Picked up during a press that went pending
-    this.#takeOffPendingLook();
-    this.#keyboardHandler.activate();
-  }
-
-  /** The host binding updates after pickup. Clear the class before measuring and cloning the row. */
-  #takeOffPendingLook(): void {
-    this.#setPending(false);
-    const { classList } = this.#elementRef.nativeElement;
-    if (classList.contains('vdnd-drag-pending')) {
-      classList.remove('vdnd-drag-pending');
-    }
+    this.#getGestures().startKeyboardDrag();
   }
 
   /** Whether the event goes to this draggable being a text-entry control (see isInTextEntryDraggable) */
@@ -554,11 +440,12 @@ export class DraggableDirective implements OnChanges, OnInit, OnDestroy {
    * Handle Enter key (alternative to Space for dropping during keyboard drag).
    */
   protected onEnterKey(event: Event): void {
-    if (this.#keyboardHandler.isActive()) {
+    const keyboardDrag = this.#gestures?.keyboardDrag;
+    if (keyboardDrag) {
       event.preventDefault();
       // A held Enter repeats: only its first keydown drops
       if (!isRepeat(event)) {
-        this.#keyboardHandler.complete();
+        keyboardDrag.drop();
       }
     }
   }
@@ -567,379 +454,18 @@ export class DraggableDirective implements OnChanges, OnInit, OnDestroy {
    * Handle arrow keys during keyboard drag.
    */
   protected onArrowKey(event: Event): void {
-    if (this.#keyboardHandler.isActive()) {
-      this.#keyboardHandler.handleKey(event as KeyboardEvent);
-    }
+    this.#gestures?.keyboardDrag?.handleKey(event as KeyboardEvent);
   }
 
   /**
-   * Handle escape key to cancel drag (host binding, fires before element is hidden).
+   * Handle the Escape key on the item. A drag this draggable started gets the key first (see
+   * `DragSession`), so this cancels one the app started itself, with `DragStateService.startDrag()`.
    */
   protected onEscape(): boolean {
-    if (this.#keyboardHandler.isActive()) {
-      this.#keyboardHandler.cancel();
-      return false;
+    if (!this.isDragging()) {
+      return true;
     }
-    if (this.#isOwnPointerDrag() || this.isDragging()) {
-      this.#endDrag(true);
-      this.#pointerHandler.cleanup();
-      return false; // Prevents default
-    }
-    return true;
-  }
-
-  /**
-   * Start the drag operation.
-   */
-  #startDrag(position: CursorPosition): void {
-    this.#takeOffPendingLook();
-
-    const groupName = this.#effectiveGroup();
-    if (!groupName) {
-      // Misconfigured - cancel tracking and don't start drag.
-      this.#pointerHandler.cleanup();
-      return;
-    }
-
-    // Measure and clone the item BEFORE updating drag state (which triggers display:none via
-    // host binding): a hidden element's rect is all zeros
-    const element = this.#elementRef.nativeElement;
-    const source = measureDragSource(this.#dragSourceDeps, element, groupName);
-    const { rect, droppableElement: parentDroppableElement, sourceIndex } = source;
-    const item = createDraggedItem(
-      this.#dragSourceDeps,
-      { element, draggableId: this.vdndDraggable(), data: this.vdndDraggableData() },
-      source,
-    );
-
-    // Calculate grab offset using the START position (where user initially pressed down)
-    // NOT the current position (where drag threshold was exceeded)
-    // This ensures the preview maintains its position relative to where the user grabbed it
-    const startPos = this.#pointerHandler.getStartPosition() ?? position;
-    const grabOffset: GrabOffset = {
-      x: startPos.x - rect.left,
-      y: startPos.y - rect.top,
-    };
-
-    // Snapshot droppable rects for this drag session so subsequent hit-testing is
-    // pure geometry (no elementFromPoint layout flush per pointermove).
-    this.#positionCalculator.beginDragSession(groupName);
-
-    // Find the droppable under the pointer and the initial placeholder position, so the
-    // placeholder is set before the element is hidden
-    const droppableElement = this.#positionCalculator.findDroppableAtPoint(
-      position.x,
-      position.y,
-      element,
-      groupName,
-    );
-
-    // Cache constraint flag and element for clamping during drag. The item's own list decides:
-    // the move that starts the drag can already be outside it, or over content pinned over its
-    // scroll container's edge, which is not part of any list.
-    const constraintSource = parentDroppableElement ?? droppableElement;
-    this.#constrainToContainer =
-      constraintSource?.hasAttribute('data-constrain-to-container') ?? false;
-    this.#constraintElement =
-      this.#constrainToContainer && constraintSource ? constraintElementOf(constraintSource) : null;
-
-    const activeDroppableId = droppableElement
-      ? this.#positionCalculator.getDroppableId(droppableElement)
-      : source.droppableId;
-
-    let initialPlaceholderId: string | null = null;
-    let initialPlaceholderIndex: number | null = null;
-
-    if (droppableElement) {
-      const indexResult = this.#dragIndexCalculator.calculatePlaceholderIndex({
-        droppableElement,
-        position,
-        previousPosition: null,
-        grabOffset,
-        draggedItemHeight: rect.height,
-        sourceDroppableId: source.droppableId,
-        sourceIndex,
-      });
-      initialPlaceholderIndex = indexResult.index;
-      initialPlaceholderId = indexResult.placeholderId;
-    }
-
-    const lockAxis = this.lockAxis();
-
-    // Register with drag state service - this triggers isDragging computed to become true
-    // which will apply display:none via host binding
-    // No ngZone.run() needed - signals work outside zone and effects react automatically
-    this.#dragState.startDrag(
-      item,
-      position,
-      grabOffset,
-      lockAxis,
-      activeDroppableId,
-      initialPlaceholderId,
-      initialPlaceholderIndex,
-      sourceIndex,
-      undefined,
-      lockAxis ? startPos : undefined,
-      this.#pointerHandler.isTouchPress(),
-    );
-    const ownDrag = this.#dragState.draggedItem();
-    this.#ownDrag = ownDrag;
-    // Its item leaving the list cancels the drag, as Escape does
-    followSourceIndex(
-      this.#dragSourceDeps,
-      this.#dragState,
-      source,
-      element,
-      this.#envInjector,
-      () => {
-        this.#endDrag(true);
-        this.#pointerHandler.cleanup();
-      },
-    );
-    // Ended by anything but this draggable (DragStateService.cancelDrag() or endDrag() called by
-    // the app): stop what this drag runs, or its frame loop would keep the next drag's waiting
-    this.#dragState.onDragEnded(() => {
-      if (this.#ownDrag === ownDrag) {
-        this.#stopPointerSession();
-        this.#pointerHandler.cleanup();
-      }
-    });
-
-    // Start the scheduler RAF loop (drives pointer-move updates + autoscroll participant).
-    // onTick runs each frame: #updateDrag when the cursor is dirty or the lists moved under it.
-    this.#scheduler.start((cursor, cursorDirty) => {
-      if (!this.#isOwnPointerDrag()) {
-        return;
-      }
-      if (cursorDirty && cursor) {
-        this.#updateDrag(cursor);
-      } else if (this.#lastRawPosition && this.#positionCalculator.hasStaleRects()) {
-        // The lists moved under a pointer held still (a wheel scroll, a resize, a list added or
-        // removed): hit-test again where it is
-        this.#updateDrag(this.#lastRawPosition);
-      }
-    });
-
-    // Start auto-scroll monitoring — registers as a scheduler participant.
-    this.#autoScroll.startMonitoring(() => this.#recalculatePlaceholder());
-
-    // Pointer listeners run outside Angular's zone. With zone.js a template listener marks
-    // its view dirty but schedules no render, so emit inside the zone (a no-op when zoneless).
-    const event = createDragStartEvent(item, sourceIndex, position);
-    this.#ngZone.run(() => this.dragStart.emit(event));
-  }
-
-  /**
-   * Hit-test again after an autoscroll step, in the same frame (no RAF delay: Safari drifts with
-   * one). The scroll moved the lists under the pointer, so the placeholder moves, and scrolling a
-   * container around the list can bring another list under it.
-   */
-  #recalculatePlaceholder(): void {
-    const position = this.#lastRawPosition ?? this.#dragState.cursorPosition();
-    if (!position || !this.#isOwnPointerDrag()) {
-      return;
-    }
-    // The container moved before its scroll event marks the rects stale
-    this.#positionCalculator.invalidateDroppableRects();
-    this.#updateDrag(position);
-  }
-
-  /**
-   * Clamp cursor position to source container boundaries when constrainToContainer is enabled.
-   * The boundaries are those of the part of the container that shows: content pinned over its
-   * edges (scroll insets) and the scroll containers around it can hide part of it.
-   */
-  #clampToContainer(position: CursorPosition): CursorPosition {
-    if (!this.#constrainToContainer || !this.#constraintElement) {
-      return position;
-    }
-
-    const containerRect = constraintRectOf(this.#constraintElement);
-    const grabOffset = this.#dragState.grabOffset();
-    if (!grabOffset) {
-      return position;
-    }
-
-    const draggedItem = this.#dragState.draggedItem();
-    const itemHeight = draggedItem?.height ?? 0;
-    const itemWidth = draggedItem?.width ?? 0;
-
-    const minY = containerRect.top + grabOffset.y + 1;
-    const maxY = containerRect.bottom - (itemHeight - grabOffset.y) - 1;
-    const minX = containerRect.left + grabOffset.x + 1;
-    const maxX = containerRect.right - (itemWidth - grabOffset.x) - 1;
-
-    return {
-      x: Math.max(minX, Math.min(position.x, maxX)),
-      y: Math.max(minY, Math.min(position.y, maxY)),
-    };
-  }
-
-  /**
-   * Update the drag position.
-   * @param position Current cursor position
-   */
-  #updateDrag(position: CursorPosition): void {
-    const element = this.#elementRef.nativeElement;
-    const groupName = this.#effectiveGroup();
-    if (!groupName) {
-      // Group became unavailable mid-drag; cancel to avoid inconsistent state.
-      this.#endDrag(true);
-      this.#pointerHandler.cleanup();
-      return;
-    }
-
-    // Apply axis locking to effective position for droppable detection
-    // When axis is locked, use the start position for the locked axis
-    const axisLock = this.lockAxis();
-    const startPos = this.#pointerHandler.getStartPosition();
-    let effectivePosition = position;
-
-    if (axisLock && startPos) {
-      effectivePosition = {
-        x: axisLock === 'x' ? startPos.x : position.x,
-        y: axisLock === 'y' ? startPos.y : position.y,
-      };
-    }
-
-    // Apply container clamping after axis locking
-    effectivePosition = this.#clampToContainer(effectivePosition);
-
-    // Update autoscroll cursor: use raw pointer position clamped to container
-    // edges (without grabOffset) so autoscroll threshold is reachable regardless
-    // of where the user grabbed the item. Like the preview, it stays in the part of the
-    // container that shows.
-    if (this.#constrainToContainer && this.#constraintElement && this.#lastRawPosition) {
-      const rect = constraintRectOf(this.#constraintElement);
-      let scrollCursor: CursorPosition = this.#lastRawPosition;
-      if (axisLock && startPos) {
-        scrollCursor = {
-          x: axisLock === 'x' ? startPos.x : scrollCursor.x,
-          y: axisLock === 'y' ? startPos.y : scrollCursor.y,
-        };
-      }
-      this.#autoScroll.setCursorOverride({
-        x: Math.max(rect.left, Math.min(scrollCursor.x, rect.right)),
-        y: Math.max(rect.top, Math.min(scrollCursor.y, rect.bottom)),
-      });
-    }
-
-    // Find droppable at effective position (respects axis locking and clamping)
-    const droppableElement = this.#positionCalculator.findDroppableAtPoint(
-      effectivePosition.x,
-      effectivePosition.y,
-      element,
-      groupName,
-    );
-
-    const activeDroppableId = droppableElement
-      ? this.#positionCalculator.getDroppableId(droppableElement)
-      : null;
-
-    let placeholderId: string | null = null;
-    let placeholderIndex: number | null = null;
-
-    if (droppableElement) {
-      // Calculate placeholder index based on effective position using mathematical approach
-      // This is more stable than DOM-based detection because it doesn't get affected
-      // by the placeholder insertion shifting elements around
-      const draggedItemHeight = this.#dragState.draggedItem()?.height ?? 50;
-      const indexResult = this.#dragIndexCalculator.calculatePlaceholderIndex({
-        droppableElement,
-        position: effectivePosition,
-        previousPosition: this.#dragState.cursorPosition(),
-        grabOffset: this.#dragState.grabOffset(),
-        draggedItemHeight,
-        sourceDroppableId: this.#dragState.sourceDroppableId(),
-        sourceIndex: this.#dragState.sourceIndex(),
-      });
-      placeholderIndex = indexResult.index;
-      placeholderId = indexResult.placeholderId;
-    }
-
-    // Update drag state with effective position (respects axis locking and container clamping)
-    // No ngZone.run() needed - signals work outside zone and effects react automatically
-    this.#dragState.updateDragPosition({
-      cursorPosition: effectivePosition,
-      activeDroppableId,
-      placeholderId,
-      placeholderIndex,
-    });
-  }
-
-  /**
-   * End the drag operation.
-   */
-  #endDrag(cancelled: boolean): void {
-    // Flush the final pointer position for a real drop. Pointer moves only QUEUE a cursor
-    // for the next RAF tick; on release the scheduler is stopped below and any un-processed
-    // cursor is discarded, so without this the drop would resolve against the last
-    // RAF-PROCESSED position — a release that just entered a different (e.g. newly disabled)
-    // droppable could otherwise land on the previously-targeted one. Guarded on group
-    // presence so it never re-enters #endDrag via #updateDrag's group-lost cancel path.
-    // Cancels skip this: their destination is intentionally null. The drop is hit-tested against
-    // the lists as they are now, never against rects cached earlier in the drag.
-    if (!cancelled && this.#lastRawPosition && this.#isOwnPointerDrag() && this.#effectiveGroup()) {
-      this.#positionCalculator.invalidateDroppableRects();
-      this.#updateDrag(this.#lastRawPosition);
-    }
-
-    const pickedUp = this.#dragState.draggedItem();
-    this.#stopPointerSession();
-
-    const event = createDragEndEvent(this.#dragState, {
-      pickedUp,
-      live: { draggableId: this.vdndDraggable(), data: this.vdndDraggableData() },
-      parentDroppableId: () => this.#getParentDroppableId(),
-      cancelled,
-      // Hit-testing skips disabled lists, so a list under the pointer takes the drop
-      hasTarget: this.#dragState.activeDroppableId() !== null,
-    });
-
-    endDragInZone(
-      this.#ngZone,
-      () => this.dragEnd.emit(event),
-      () => (cancelled ? this.#dragState.cancelDrag() : this.#dragState.endDrag()),
-    );
-  }
-
-  /**
-   * Stop what a pointer drag runs: the frame loop, autoscroll and the hit-testing session, and
-   * forget the drag, so its end (by this draggable or anything else) runs it once.
-   */
-  #stopPointerSession(): void {
-    this.#ownDrag = null;
-
-    // Stop the scheduler RAF loop first, then remove the autoscroll participant.
-    this.#scheduler.stop();
-    this.#autoScroll.stopMonitoring();
-
-    // Tear down the geometric hit-testing snapshot + its viewport listeners
-    this.#positionCalculator.endDragSession();
-
-    // Clear droppable metadata cache from this drag session
-    this.#dragIndexCalculator.clearCache();
-
-    // Reset cached constraint state
-    this.#constrainToContainer = false;
-    this.#constraintElement = null;
-    this.#lastRawPosition = null;
-  }
-
-  /**
-   * Get the parent droppable ID.
-   */
-  #getParentDroppableId(): string | null {
-    const groupName = this.#effectiveGroup();
-    if (!groupName) {
-      return null;
-    }
-
-    const droppable = this.#positionCalculator.getDroppableParent(
-      this.#elementRef.nativeElement,
-      groupName,
-    );
-
-    return droppable ? this.#positionCalculator.getDroppableId(droppable) : null;
+    this.#getGestures().cancel();
+    return false; // Prevents default
   }
 }

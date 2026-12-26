@@ -6,55 +6,35 @@ import {
   findNoDragElement,
   isInTextEntryDraggable,
 } from '../utils/interactive-elements';
+import type { DragHost } from './drag-context';
 
-/**
- * Callbacks from the handler back into the directive for drag lifecycle.
- */
+/** What a press does to the drag it starts */
 export interface PointerDragCallbacks {
   onDragStart: (position: CursorPosition) => void;
   onDragMove: (position: CursorPosition) => void;
   onDragEnd: (cancelled: boolean) => void;
-  onPendingChange: (pending: boolean) => void;
+  /** Whether the drag this press started is in progress */
   isDragging: () => boolean;
   /** Whether a drag of another item (pointer or keyboard) is in progress. */
   isOtherDragActive: () => boolean;
 }
 
-/**
- * Context from the directive needed for pointer drag operations.
- */
-export interface PointerDragContext {
-  element: HTMLElement;
-  /** The item the draggable renders (a recycled row renders another one later) */
-  draggableId: string;
-  groupName: string | null;
-  disabled: boolean;
-  dragHandle: string | undefined;
-  dragThreshold: number;
-  dragDelay: number;
-}
-
-/**
- * Dependencies injected from the directive (non-injectable handler).
- */
 export interface PointerDragDeps {
   ngZone: NgZone;
+  host: DragHost;
   callbacks: PointerDragCallbacks;
-  getContext: () => PointerDragContext;
 }
 
 /**
- * Handles pointer-based (mouse + touch) drag operations.
+ * Follows a press on a draggable, by mouse or touch, until its release:
+ * - Which presses count: the button, the handle, the controls inside the draggable
+ * - The drag threshold and the drag delay, after which it starts the drag
+ * - The pointer's moves during the drag, and the release that drops
+ * - A release that can't arrive any more, which cancels: the window loses focus, the page is
+ *   hidden, a mouse move arrives with the button already up (the release was missed) or the system
+ *   cancels the touch
  *
- * Extracted from DraggableDirective to encapsulate:
- * - Pointer down / move / up lifecycle
- * - Drag threshold detection
- * - Drag delay timer
- * - Forwarding moves to the directive (DragSchedulerService coalesces them per frame)
- * - Document-level listener management (one AbortController removes the listeners of a press)
- * - Escape key cancellation during pointer drag, and cancellation when the window loses focus
- *   or the page is hidden (the release would never arrive), a mouse move arrives with the button
- *   already up (the release was missed) or the system cancels the touch
+ * One AbortController removes the document and window listeners of a press.
  */
 export class PointerDragHandler {
   readonly #deps: PointerDragDeps;
@@ -90,35 +70,26 @@ export class PointerDragHandler {
     this.#deps = deps;
   }
 
-  /**
-   * The position where the user initially pressed down.
-   * Used by the directive to calculate grab offset when starting drag.
-   */
+  /** Where the user pressed: the drag it starts keeps the item under the pointer there. */
   getStartPosition(): CursorPosition | null {
     return this.#startPosition;
   }
 
-  /**
-   * Whether the tracked press is a touch. Read by the directive when the drag starts: a touch
-   * drag shows no cursor, so it gets no grabbing cursor.
-   */
+  /** Whether the tracked press is a touch. */
   isTouchPress(): boolean {
     return this.#isTouch;
   }
 
   /**
    * Handle pointer down (mouse or touch).
-   * Called from the directive's host binding.
    */
   onPointerDown(event: MouseEvent | TouchEvent, isTouch: boolean): void {
-    const ctx = this.#deps.getContext();
-
-    if (ctx.disabled) {
-      return;
-    }
+    const { host } = this.#deps;
+    const { element } = host;
+    const dragHandle = host.dragHandle();
 
     // Without a group, this draggable can't participate in DnD (fail gracefully).
-    if (!ctx.groupName) {
+    if (host.disabled() || !host.groupName()) {
       return;
     }
 
@@ -130,7 +101,7 @@ export class PointerDragHandler {
     const target = event.target as HTMLElement;
 
     // Check if click is on drag handle (if specified). Only a handle inside the draggable counts.
-    if (ctx.dragHandle && findDragHandle(target, ctx.element, ctx.dragHandle) === null) {
+    if (dragHandle && findDragHandle(target, element, dragHandle) === null) {
       return;
     }
 
@@ -139,20 +110,20 @@ export class PointerDragHandler {
     // (a press focuses it or places the caret; a button draggable drags) unless the press is on
     // a handle inside it, such as the grip of an editable block, and no-drag elements
     if (
-      findNestedControl(target, ctx.element) !== null ||
-      isInTextEntryDraggable(target, ctx.element, ctx.dragHandle) ||
-      findNoDragElement(target, ctx.element) !== null
+      findNestedControl(target, element) !== null ||
+      isInTextEntryDraggable(target, element, dragHandle) ||
+      findNoDragElement(target, element) !== null
     ) {
       return;
     }
 
     // Track the finger that pressed this draggable; the others are ignored for the gesture.
-    const touch = 'touches' in event ? PointerDragHandler.#pressingTouch(event, ctx.element) : null;
+    const touch = 'touches' in event ? PointerDragHandler.#pressingTouch(event, element) : null;
     if ('touches' in event && !touch) {
       return;
     }
 
-    const delay = ctx.dragDelay;
+    const delay = host.dragDelay();
 
     // For touch events with a delay configured, DON'T call preventDefault() on touchstart.
     // This allows native scrolling to work if the user swipes before the delay fires.
@@ -176,7 +147,7 @@ export class PointerDragHandler {
     }
 
     this.#isTracking = true;
-    this.#pressedId = ctx.draggableId;
+    this.#pressedId = host.draggableId();
     this.#isTouch = isTouch;
     if (touch) {
       this.#touchId = touch.identifier;
@@ -194,15 +165,12 @@ export class PointerDragHandler {
         this.#delayTimerId = null;
         // Another drag started while this press was held, or the press no longer applies (see
         // #isStalePress): drop it rather than show it as ready to drag.
-        if (
-          this.#deps.callbacks.isOtherDragActive() ||
-          this.#isStalePress(this.#deps.getContext())
-        ) {
+        if (this.#deps.callbacks.isOtherDragActive() || this.#isStalePress()) {
           this.cleanup();
           return;
         }
         this.#delayReady = true;
-        this.#deps.callbacks.onPendingChange(true); // Emit ready state when delay passes
+        host.setPending(true);
       }, delay);
     } else {
       this.#delayReady = true;
@@ -222,9 +190,6 @@ export class PointerDragHandler {
         document.addEventListener('mousemove', this.#onPointerMove, { signal });
         document.addEventListener('mouseup', this.#onPointerUp, { signal });
       }
-      // Escape cancels the drag. In the capture phase, so that a listener of the page doesn't
-      // close a dialog around the list with it.
-      document.addEventListener('keydown', this.#onEscapeKeyDown, { capture: true, signal });
       // Switching windows or tabs mid-drag means the release never reaches this page: cancel
       // instead of leaving the drag active until the next press.
       window.addEventListener('blur', this.#onFocusLost, { signal });
@@ -242,7 +207,7 @@ export class PointerDragHandler {
     this.#startPosition = null;
     this.#touchId = null;
     this.#isTouch = false;
-    this.#deps.callbacks.onPendingChange(false); // Clear pending state on cleanup
+    this.#deps.host.setPending(false);
     this.#cancelDelayTimer();
 
     // Nothing to remove unless a press added listeners (most draggables are never pressed; a
@@ -293,9 +258,7 @@ export class PointerDragHandler {
 
     // Check if we've moved past the threshold
     if (!this.#deps.callbacks.isDragging() && this.#startPosition) {
-      // Read only before the drag starts, not on every move of a drag: nothing in it matters then
-      const ctx = this.#deps.getContext();
-      if (this.#isStalePress(ctx)) {
+      if (this.#isStalePress()) {
         this.cleanup();
         return;
       }
@@ -305,7 +268,7 @@ export class PointerDragHandler {
         position.y - this.#startPosition.y,
       );
 
-      if (distance < ctx.dragThreshold) {
+      if (distance < this.#deps.host.dragThreshold()) {
         return;
       }
 
@@ -337,8 +300,7 @@ export class PointerDragHandler {
       return;
     }
 
-    // Notify the directive of the new position — it queues this into the scheduler
-    // (DragSchedulerService) which coalesces multiple moves per frame into one RAF tick.
+    // DragSchedulerService coalesces the moves of a frame
     this.#deps.callbacks.onDragMove(position);
   };
 
@@ -387,8 +349,9 @@ export class PointerDragHandler {
    * left the page (a virtual list recycled or pooled its row), or it was disabled since the press
    * (the press only checked it then).
    */
-  #isStalePress(ctx: PointerDragContext): boolean {
-    return ctx.draggableId !== this.#pressedId || !ctx.element.isConnected || ctx.disabled;
+  #isStalePress(): boolean {
+    const { host } = this.#deps;
+    return host.draggableId() !== this.#pressedId || !host.element.isConnected || host.disabled();
   }
 
   /**
@@ -401,21 +364,6 @@ export class PointerDragHandler {
     }
     this.#delayReady = false;
   }
-
-  /**
-   * Handle keydown events on document to cancel drag with Escape.
-   */
-  readonly #onEscapeKeyDown = (event: KeyboardEvent): void => {
-    if (event.key === 'Escape' && this.#deps.callbacks.isDragging()) {
-      event.preventDefault();
-      event.stopPropagation();
-      try {
-        this.#deps.callbacks.onDragEnd(true);
-      } finally {
-        this.cleanup();
-      }
-    }
-  };
 
   /**
    * Cancel the drag (or drop the pending press) when the release can no longer arrive: the window

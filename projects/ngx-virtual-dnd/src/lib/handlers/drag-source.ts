@@ -1,36 +1,17 @@
-import { afterEveryRender, type Injector } from '@angular/core';
+import { afterEveryRender } from '@angular/core';
 import type { DraggedItem, DragStartEvent, CursorPosition } from '../models/drag-drop.models';
-import type { DragIndexCalculatorService } from '../services/drag-index-calculator.service';
-import type { DragStateService } from '../services/drag-state.service';
-import type { ElementCloneService } from '../services/element-clone.service';
-import type { OverlayContainerService } from '../services/overlay-container.service';
-import type { PositionCalculatorService } from '../services/position-calculator.service';
 import { revealDropTargetIn } from '../utils/drop-animator';
 import { listItems, PLACEHOLDER_DRAGGABLE_ID } from '../utils/list-draggables';
 import type { ItemIndex } from '../utils/index-semantics';
 import { shiftOffsetY } from '../utils/shift-animator';
+import type { DragHost, DragServices } from './drag-context';
 
 /**
  * Picking an item up, shared by the pointer and keyboard drags: where the item is (measured before
  * the drag state hides it with `display: none`, which zeroes its rect), the preview clone, and the
  * item and event the drag starts with. What differs between the two (pointer thresholds, the grab
- * offset, hit-testing, keyboard navigation) stays in their handlers.
+ * offset, hit-testing, keyboard navigation) stays in their sessions.
  */
-
-export interface DragSourceDeps {
-  positionCalculator: PositionCalculatorService;
-  dragIndexCalculator: DragIndexCalculatorService;
-  elementClone: ElementCloneService;
-  overlayContainer: OverlayContainerService;
-  previewTopLayer?: boolean;
-}
-
-/** The item a drag picks up, as the draggable renders it when the drag starts */
-export interface DragSourceContext {
-  element: HTMLElement;
-  draggableId: string;
-  data: unknown;
-}
 
 /** Where the picked-up item is, read before it is hidden */
 export interface DragSource {
@@ -46,20 +27,20 @@ export interface DragSource {
 
 /** Measure where `element` is: its rect, its list and its index in it. Call before hiding it. */
 export function measureDragSource(
-  deps: DragSourceDeps,
+  services: DragServices,
   element: HTMLElement,
   groupName: string,
 ): DragSource {
   const rect = element.getBoundingClientRect();
-  const droppableElement = deps.positionCalculator.getDroppableParent(element, groupName);
+  const droppableElement = services.positionCalculator.getDroppableParent(element, groupName);
   const droppableId = droppableElement
-    ? deps.positionCalculator.getDroppableId(droppableElement)
+    ? services.positionCalculator.getDroppableId(droppableElement)
     : null;
   return {
     rect,
     droppableElement,
     droppableId,
-    sourceIndex: measureSourceIndex(deps, element, rect, droppableElement),
+    sourceIndex: measureSourceIndex(services, element, rect, droppableElement),
   };
 }
 
@@ -69,30 +50,31 @@ export function measureDragSource(
  * when a template preview is mounted, as that clone would never render.
  */
 export function createDraggedItem(
-  deps: DragSourceDeps,
-  context: DragSourceContext,
+  services: DragServices,
+  host: Pick<DragHost, 'element' | 'draggableId' | 'data'>,
   source: DragSource,
 ): DraggedItem {
+  const { element } = host;
   // In dev mode, the setup mistakes a drag shows and nothing else reports
-  deps.overlayContainer.warnIfNoPreview();
-  deps.dragIndexCalculator.warnIfNotItemHeight(source.droppableId, context.element);
+  services.overlayContainer.warnIfNoPreview();
+  services.dragIndexCalculator.warnIfNotItemHeight(source.droppableId, element);
 
   let clonedElement: HTMLElement | undefined;
-  if (!deps.overlayContainer.hasTemplatePreview()) {
+  if (!services.overlayContainer.hasTemplatePreview()) {
     // A row picked up again while a drop animation hides it (until the last drop's preview
     // lands on it) would be cloned invisible
-    revealDropTargetIn([context.element]);
-    clonedElement = deps.elementClone.cloneElement(context.element);
+    revealDropTargetIn([element]);
+    clonedElement = services.elementClone.cloneElement(element);
   }
   return {
-    draggableId: context.draggableId,
+    draggableId: host.draggableId(),
     droppableId: source.droppableId ?? '',
-    element: context.element,
+    element,
     clonedElement,
-    previewTopLayer: deps.previewTopLayer,
+    previewTopLayer: services.previewTopLayer,
     height: source.rect.height,
     width: source.rect.width,
-    data: context.data,
+    data: host.data(),
   };
 }
 
@@ -120,11 +102,9 @@ export function createDragStartEvent(
  * the dragged one renders another item then.
  */
 export function followSourceIndex(
-  deps: DragSourceDeps,
-  dragState: DragStateService,
+  { dragState, dragIndexCalculator, envInjector }: DragServices,
   { droppableElement: list, droppableId }: DragSource,
   element: HTMLElement,
-  injector: Injector,
   cancel: () => void,
 ): void {
   const item = dragState.draggedItem();
@@ -132,8 +112,8 @@ export function followSourceIndex(
     !item ||
     !list ||
     !droppableId ||
-    deps.dragIndexCalculator.getStrategyForDroppable(droppableId) ||
-    deps.dragIndexCalculator.getScrollGeometry(list).isVirtual
+    dragIndexCalculator.getStrategyForDroppable(droppableId) ||
+    dragIndexCalculator.getScrollGeometry(list).isVirtual
   ) {
     return;
   }
@@ -158,16 +138,16 @@ export function followSourceIndex(
         cancel();
       },
     },
-    { injector },
+    { injector: envInjector },
   );
 }
 
 /**
- * The index of `element` (measured at `rect`) in `droppableElement` (0 without a list). Uses the list's strategy when it
- * registered one, for exact lookups with variable heights.
+ * The index of `element` (measured at `rect`) in `droppableElement` (0 without a list). Uses the
+ * list's strategy when it registered one, for exact lookups with variable heights.
  */
 function measureSourceIndex(
-  deps: DragSourceDeps,
+  services: DragServices,
   element: HTMLElement,
   rect: DOMRect,
   droppableElement: HTMLElement | null,
@@ -178,15 +158,15 @@ function measureSourceIndex(
 
   // The same measurement that places the placeholder: it knows each container's scroll
   // element and subtracts space reserved above the rows (contentOffset, page headers).
-  const geometry = deps.dragIndexCalculator.getScrollGeometry(droppableElement);
+  const geometry = services.dragIndexCalculator.getScrollGeometry(droppableElement);
   // A row still sliding into its slot (shift animation) is drawn away from it: measure the slot
   const relativeY =
     rect.top - slideOffsetY(element, droppableElement) - geometry.rect.top + geometry.scrollTop;
 
   // Try to use registered strategy for accurate offset-based lookup
-  const droppableId = deps.positionCalculator.getDroppableId(droppableElement);
+  const droppableId = services.positionCalculator.getDroppableId(droppableElement);
   if (droppableId) {
-    const strategy = deps.dragIndexCalculator.getStrategyForDroppable(droppableId);
+    const strategy = services.dragIndexCalculator.getStrategyForDroppable(droppableId);
     if (strategy) {
       // At the row's measured top edge. That it isn't above the row's slot is an observation, not a
       // guarantee: it never was in over 100,000 measurements in Chromium, WebKit and Firefox, at

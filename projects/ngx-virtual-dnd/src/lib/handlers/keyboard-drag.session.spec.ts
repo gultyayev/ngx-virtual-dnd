@@ -1,23 +1,22 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { EnvironmentInjector, NgZone } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import {
-  KeyboardDragCallbacks,
-  KeyboardDragDeps,
-  KeyboardDragHandler,
-} from './keyboard-drag.handler';
+import type { DragHost, DragServices } from './drag-context';
+import { KeyboardDragSession } from './keyboard-drag.session';
 import { PositionCalculatorService } from '../services/position-calculator.service';
 import { DragIndexCalculatorService } from '../services/drag-index-calculator.service';
 import { DroppableRegistryService } from '../services/droppable-registry.service';
 
-describe('KeyboardDragHandler', () => {
-  let handler: KeyboardDragHandler;
+describe('KeyboardDragSession', () => {
+  let session: KeyboardDragSession;
+  let services: DragServices;
+  let host: DragHost;
   let mockDragState: any;
   let mockKeyboardDrag: any;
   let mockPositionCalculator: any;
   let mockDragIndexCalculator: any;
   let mockElementClone: any;
-  let mockCallbacks: KeyboardDragCallbacks;
+  /** What the draggable (`host`) says of itself */
   let mockContext: {
     element: HTMLElement;
     draggableId: string;
@@ -45,17 +44,16 @@ describe('KeyboardDragHandler', () => {
       placeholderIndex: vi.fn().mockReturnValue(2),
       sourceDroppableId: vi.fn().mockReturnValue('list-1'),
       activeDroppableId: vi.fn().mockReturnValue('list-1'),
-      draggedItem: vi.fn().mockReturnValue({ height: 50 }),
+      draggedItem: vi.fn().mockReturnValue({ draggableId: 'item-1', height: 50 }),
       setActiveDroppable: vi.fn(),
+      onDragEnded: vi.fn(),
+      endDrag: vi.fn(),
+      cancelDrag: vi.fn(),
     };
 
     mockKeyboardDrag = {
-      isActive: vi.fn().mockReturnValue(false),
       startKeyboardDrag: vi.fn(),
-      completeKeyboardDrag: vi.fn(),
-      endKeyboardDrag: vi.fn(),
       clampTargetIndex: vi.fn(),
-      cancelKeyboardDrag: vi.fn(),
       moveUp: vi.fn(),
       moveDown: vi.fn(),
       movePageUp: vi.fn(),
@@ -89,12 +87,6 @@ describe('KeyboardDragHandler', () => {
       cloneElement: vi.fn().mockReturnValue(createElement()),
     };
 
-    mockCallbacks = {
-      onDragStart: vi.fn(),
-      onDragEnd: vi.fn(),
-      getParentDroppableId: vi.fn().mockReturnValue('list-1'),
-    };
-
     mockContext = {
       element: createElement(),
       draggableId: 'item-1',
@@ -102,7 +94,16 @@ describe('KeyboardDragHandler', () => {
       data: { name: 'Test' },
     };
 
-    handler = new KeyboardDragHandler({
+    host = {
+      element: mockContext.element,
+      draggableId: () => mockContext.draggableId,
+      groupName: () => mockContext.groupName,
+      data: () => mockContext.data,
+      onDragStart: vi.fn(),
+      onDragEnd: vi.fn(),
+    } as unknown as DragHost;
+
+    services = {
       dragState: mockDragState,
       keyboardDrag: mockKeyboardDrag,
       positionCalculator: mockPositionCalculator,
@@ -114,54 +115,44 @@ describe('KeyboardDragHandler', () => {
       },
       ngZone: TestBed.inject(NgZone),
       envInjector: TestBed.inject(EnvironmentInjector),
-      callbacks: mockCallbacks,
-      getContext: () => mockContext,
-    } as unknown as KeyboardDragDeps);
+    } as unknown as DragServices;
+
+    session = new KeyboardDragSession(services, host);
   });
 
   afterEach(() => {
-    handler.destroy();
+    session.destroy();
   });
 
   describe('isActive', () => {
-    it('should be active for the keyboard drag this handler started', () => {
-      handler.activate();
+    it('should be active for the drag it started', () => {
+      expect(session.isActive()).toBe(false);
 
-      mockKeyboardDrag.isActive.mockReturnValue(false);
-      expect(handler.isActive()).toBe(false);
+      session.start();
 
-      mockKeyboardDrag.isActive.mockReturnValue(true);
-      expect(handler.isActive()).toBe(true);
-    });
-
-    it("should not be active for another item's keyboard drag", () => {
-      mockKeyboardDrag.isActive.mockReturnValue(true);
-
-      expect(handler.isActive()).toBe(false);
+      expect(session.isActive()).toBe(true);
     });
 
     it('should not be active once its drag was replaced by another', () => {
-      handler.activate();
-      mockKeyboardDrag.isActive.mockReturnValue(true);
+      session.start();
 
-      mockDragState.draggedItem.mockReturnValue({ height: 50 });
+      mockDragState.draggedItem.mockReturnValue({ draggableId: 'item-1', height: 50 });
 
-      expect(handler.isActive()).toBe(false);
+      expect(session.isActive()).toBe(false);
     });
 
     it('should not be active after its drag completed', () => {
-      handler.activate();
-      mockKeyboardDrag.isActive.mockReturnValue(true);
+      session.start();
 
-      handler.complete();
+      session.drop();
 
-      expect(handler.isActive()).toBe(false);
+      expect(session.isActive()).toBe(false);
     });
   });
 
-  describe('activate', () => {
+  describe('start', () => {
     it('should start a keyboard drag', () => {
-      handler.activate();
+      session.start();
 
       expect(mockElementClone.cloneElement).toHaveBeenCalledWith(mockContext.element);
       expect(mockKeyboardDrag.startKeyboardDrag).toHaveBeenCalledWith(
@@ -181,23 +172,19 @@ describe('KeyboardDragHandler', () => {
 
     it('should skip cloning when a template-based preview is active', () => {
       const cloneSpy = vi.fn().mockReturnValue(createElement());
-      const templateHandler = new KeyboardDragHandler({
-        dragState: mockDragState,
-        keyboardDrag: mockKeyboardDrag,
-        positionCalculator: mockPositionCalculator,
-        dragIndexCalculator: mockDragIndexCalculator,
-        elementClone: { cloneElement: cloneSpy },
-        overlayContainer: {
-          hasTemplatePreview: vi.fn().mockReturnValue(true),
-          warnIfNoPreview: vi.fn(),
-        },
-        ngZone: TestBed.inject(NgZone),
-        envInjector: TestBed.inject(EnvironmentInjector),
-        callbacks: mockCallbacks,
-        getContext: () => mockContext,
-      } as unknown as KeyboardDragDeps);
+      const templateSession = new KeyboardDragSession(
+        {
+          ...services,
+          elementClone: { cloneElement: cloneSpy },
+          overlayContainer: {
+            hasTemplatePreview: vi.fn().mockReturnValue(true),
+            warnIfNoPreview: vi.fn(),
+          },
+        } as unknown as DragServices,
+        host,
+      );
 
-      templateHandler.activate();
+      templateSession.start();
 
       expect(cloneSpy).not.toHaveBeenCalled();
       expect(mockKeyboardDrag.startKeyboardDrag).toHaveBeenCalledWith(
@@ -207,13 +194,13 @@ describe('KeyboardDragHandler', () => {
         expect.anything(),
       );
 
-      templateHandler.destroy();
+      templateSession.destroy();
     });
 
     it('should emit drag start event', () => {
-      handler.activate();
+      session.start();
 
-      expect(mockCallbacks.onDragStart).toHaveBeenCalledWith(
+      expect(host.onDragStart).toHaveBeenCalledWith(
         expect.objectContaining({
           draggableId: 'item-1',
           droppableId: 'list-1',
@@ -226,21 +213,21 @@ describe('KeyboardDragHandler', () => {
 
     it('should bail out if no group name', () => {
       mockContext.groupName = null;
-      handler.activate();
+      session.start();
 
       expect(mockKeyboardDrag.startKeyboardDrag).not.toHaveBeenCalled();
     });
 
     it('should bail out if no parent droppable', () => {
       mockPositionCalculator.getDroppableParent.mockReturnValue(null);
-      handler.activate();
+      session.start();
 
       expect(mockKeyboardDrag.startKeyboardDrag).not.toHaveBeenCalled();
     });
 
     it('should bail out if droppable has no ID', () => {
       mockPositionCalculator.getDroppableId.mockReturnValue(null);
-      handler.activate();
+      session.start();
 
       expect(mockKeyboardDrag.startKeyboardDrag).not.toHaveBeenCalled();
     });
@@ -248,8 +235,7 @@ describe('KeyboardDragHandler', () => {
 
   describe('handleKey', () => {
     beforeEach(() => {
-      handler.activate();
-      mockKeyboardDrag.isActive.mockReturnValue(true);
+      session.start();
     });
 
     const createKeyEvent = (key: string): KeyboardEvent => {
@@ -259,48 +245,48 @@ describe('KeyboardDragHandler', () => {
     };
 
     it('should return false when not active', () => {
-      mockKeyboardDrag.isActive.mockReturnValue(false);
+      mockDragState.draggedItem.mockReturnValue(null);
       const event = createKeyEvent('ArrowUp');
-      expect(handler.handleKey(event)).toBe(false);
+      expect(session.handleKey(event)).toBe(false);
     });
 
     it('should handle Space key (complete)', () => {
       const event = createKeyEvent(' ');
       vi.spyOn(event, 'stopPropagation');
-      const result = handler.handleKey(event);
+      const result = session.handleKey(event);
 
       expect(result).toBe(true);
       expect(event.preventDefault).toHaveBeenCalled();
       // Stops the same keydown from also reaching the element's host binding (double move)
       expect(event.stopPropagation).toHaveBeenCalled();
-      expect(mockKeyboardDrag.endKeyboardDrag).toHaveBeenCalled();
+      expect(mockDragState.endDrag).toHaveBeenCalled();
     });
 
     it('should handle Enter key (complete)', () => {
       const event = createKeyEvent('Enter');
-      const result = handler.handleKey(event);
+      const result = session.handleKey(event);
 
       expect(result).toBe(true);
       expect(event.preventDefault).toHaveBeenCalled();
-      expect(mockKeyboardDrag.endKeyboardDrag).toHaveBeenCalled();
+      expect(mockDragState.endDrag).toHaveBeenCalled();
     });
 
     it('should handle Escape key (cancel)', () => {
       const event = createKeyEvent('Escape');
-      const result = handler.handleKey(event);
+      const result = session.handleKey(event);
 
       expect(result).toBe(true);
       expect(event.preventDefault).toHaveBeenCalled();
-      expect(mockKeyboardDrag.cancelKeyboardDrag).toHaveBeenCalled();
+      expect(mockDragState.cancelDrag).toHaveBeenCalled();
     });
 
     it('should handle Tab key (cancel)', () => {
       const event = createKeyEvent('Tab');
-      const result = handler.handleKey(event);
+      const result = session.handleKey(event);
 
       expect(result).toBe(true);
       expect(event.preventDefault).toHaveBeenCalled();
-      expect(mockKeyboardDrag.cancelKeyboardDrag).toHaveBeenCalled();
+      expect(mockDragState.cancelDrag).toHaveBeenCalled();
     });
 
     it.each([
@@ -312,7 +298,7 @@ describe('KeyboardDragHandler', () => {
       ['End', 'moveToEnd'],
     ])('should handle %s key', (key, move) => {
       const event = createKeyEvent(key);
-      const result = handler.handleKey(event);
+      const result = session.handleKey(event);
 
       expect(result).toBe(true);
       expect(event.preventDefault).toHaveBeenCalled();
@@ -325,16 +311,16 @@ describe('KeyboardDragHandler', () => {
       vi.spyOn(event, 'preventDefault');
       vi.spyOn(event, 'stopPropagation');
 
-      expect(handler.handleKey(event)).toBe(true);
+      expect(session.handleKey(event)).toBe(true);
       expect(event.preventDefault).toHaveBeenCalled();
       expect(event.stopPropagation).toHaveBeenCalled();
-      expect(mockKeyboardDrag.endKeyboardDrag).not.toHaveBeenCalled();
+      expect(mockDragState.endDrag).not.toHaveBeenCalled();
     });
 
     it('should keep moving on a repeated arrow key', () => {
       const event = new KeyboardEvent('keydown', { key: 'ArrowDown', repeat: true });
 
-      expect(handler.handleKey(event)).toBe(true);
+      expect(session.handleKey(event)).toBe(true);
       expect(mockKeyboardDrag.moveDown).toHaveBeenCalled();
     });
 
@@ -344,7 +330,7 @@ describe('KeyboardDragHandler', () => {
       mockDragIndexCalculator.getTotalItemCount.mockReturnValue(3);
 
       const event = createKeyEvent('ArrowLeft');
-      const result = handler.handleKey(event);
+      const result = session.handleKey(event);
 
       expect(result).toBe(true);
       expect(mockPositionCalculator.findAdjacentDroppable).toHaveBeenCalledWith(
@@ -365,7 +351,7 @@ describe('KeyboardDragHandler', () => {
       mockDragIndexCalculator.getTotalItemCount.mockReturnValue(3);
 
       const event = createKeyEvent('ArrowRight');
-      const result = handler.handleKey(event);
+      const result = session.handleKey(event);
 
       expect(result).toBe(true);
       expect(mockPositionCalculator.findAdjacentDroppable).toHaveBeenCalledWith(
@@ -378,12 +364,12 @@ describe('KeyboardDragHandler', () => {
 
     it('should return false for unhandled keys', () => {
       const event = createKeyEvent('a');
-      const result = handler.handleKey(event);
+      const result = session.handleKey(event);
 
       expect(result).toBe(false);
       expect(event.preventDefault).not.toHaveBeenCalled();
-      expect(mockKeyboardDrag.endKeyboardDrag).not.toHaveBeenCalled();
-      expect(mockKeyboardDrag.cancelKeyboardDrag).not.toHaveBeenCalled();
+      expect(mockDragState.endDrag).not.toHaveBeenCalled();
+      expect(mockDragState.cancelDrag).not.toHaveBeenCalled();
     });
 
     it('should clamp target index to new list size on cross-list move', () => {
@@ -392,21 +378,25 @@ describe('KeyboardDragHandler', () => {
       mockPositionCalculator.findAdjacentDroppable.mockReturnValue({ element, id: 'list-2' });
       mockDragIndexCalculator.getTotalItemCount.mockReturnValue(3);
 
-      handler.handleKey(createKeyEvent('ArrowRight'));
+      session.handleKey(createKeyEvent('ArrowRight'));
 
       expect(mockKeyboardDrag.moveToDroppable).toHaveBeenCalledWith('list-2', 3, 3);
     });
   });
 
-  describe('complete', () => {
+  describe('drop', () => {
+    beforeEach(() => {
+      session.start();
+    });
+
     it('should emit drag end event with correct data', () => {
       mockDragState.sourceIndex.mockReturnValue(1);
       mockDragState.placeholderIndex.mockReturnValue(3);
       mockDragState.activeDroppableId.mockReturnValue('list-2');
 
-      handler.complete();
+      session.drop();
 
-      expect(mockCallbacks.onDragEnd).toHaveBeenCalledWith(
+      expect(host.onDragEnd).toHaveBeenCalledWith(
         expect.objectContaining({
           draggableId: 'item-1',
           droppableId: 'list-1',
@@ -415,19 +405,18 @@ describe('KeyboardDragHandler', () => {
           destinationIndex: 3,
         }),
       );
-      expect(mockKeyboardDrag.endKeyboardDrag).toHaveBeenCalled();
+      expect(mockDragState.endDrag).toHaveBeenCalled();
     });
 
     it('should settle the target once, before dragEnd, and end the drag without clamping again', () => {
       const calls: string[] = [];
       mockKeyboardDrag.clampTargetIndex.mockImplementation(() => calls.push('clamp'));
-      vi.mocked(mockCallbacks.onDragEnd).mockImplementation(() => calls.push('dragEnd'));
-      mockKeyboardDrag.endKeyboardDrag.mockImplementation(() => calls.push('end'));
+      vi.mocked(host.onDragEnd).mockImplementation(() => calls.push('dragEnd'));
+      mockDragState.endDrag.mockImplementation(() => calls.push('end'));
 
-      handler.complete();
+      session.drop();
 
       expect(calls).toEqual(['clamp', 'dragEnd', 'end']);
-      expect(mockKeyboardDrag.completeKeyboardDrag).not.toHaveBeenCalled();
     });
 
     it('reports no destination when the active target was disabled mid-drag', () => {
@@ -437,9 +426,9 @@ describe('KeyboardDragHandler', () => {
       // list-2 was disabled after the drag navigated into it.
       mockPositionCalculator.canDropIntoById.mockReturnValue(false);
 
-      handler.complete();
+      session.drop();
 
-      expect(mockCallbacks.onDragEnd).toHaveBeenCalledWith(
+      expect(host.onDragEnd).toHaveBeenCalledWith(
         expect.objectContaining({
           cancelled: false,
           destinationIndex: null,
@@ -454,18 +443,18 @@ describe('KeyboardDragHandler', () => {
         calls.push(`active:${id}`);
         mockDragState.activeDroppableId.mockReturnValue(id);
       });
-      vi.mocked(mockCallbacks.onDragEnd).mockImplementation(() => calls.push('dragEnd'));
-      mockKeyboardDrag.endKeyboardDrag.mockImplementation(() => calls.push('end'));
+      vi.mocked(host.onDragEnd).mockImplementation(() => calls.push('dragEnd'));
+      mockDragState.endDrag.mockImplementation(() => calls.push('end'));
       // list-2 was hidden after the drag navigated into it
       mockPositionCalculator.canDropIntoById.mockImplementation((id: string) => id !== 'list-2');
       const source = createElement();
       droppablesById.set('list-1', source);
 
-      handler.complete();
+      session.drop();
 
       // The drag state delivers the drop to its active list: none
       expect(calls).toEqual(['active:null', 'dragEnd', 'end']);
-      expect(mockCallbacks.onDragEnd).toHaveBeenCalledWith(
+      expect(host.onDragEnd).toHaveBeenCalledWith(
         expect.objectContaining({ cancelled: false, destinationIndex: null }),
       );
       // Focus goes back to the source list
@@ -478,9 +467,9 @@ describe('KeyboardDragHandler', () => {
       mockDragState.placeholderIndex.mockReturnValue(4);
       mockDragState.activeDroppableId.mockReturnValue('list-1');
 
-      handler.complete();
+      session.drop();
 
-      expect(mockCallbacks.onDragEnd).toHaveBeenCalledWith(
+      expect(host.onDragEnd).toHaveBeenCalledWith(
         expect.objectContaining({
           sourceIndex: 3,
           destinationIndex: 3,
@@ -493,9 +482,9 @@ describe('KeyboardDragHandler', () => {
       mockDragState.placeholderIndex.mockReturnValue(4);
       mockDragState.activeDroppableId.mockReturnValue('list-1');
 
-      handler.complete();
+      session.drop();
 
-      expect(mockCallbacks.onDragEnd).toHaveBeenCalledWith(
+      expect(host.onDragEnd).toHaveBeenCalledWith(
         expect.objectContaining({
           sourceIndex: 1,
           destinationIndex: 3,
@@ -508,9 +497,9 @@ describe('KeyboardDragHandler', () => {
       mockDragState.placeholderIndex.mockReturnValue(1);
       mockDragState.activeDroppableId.mockReturnValue('list-1');
 
-      handler.complete();
+      session.drop();
 
-      expect(mockCallbacks.onDragEnd).toHaveBeenCalledWith(
+      expect(host.onDragEnd).toHaveBeenCalledWith(
         expect.objectContaining({
           sourceIndex: 3,
           destinationIndex: 1,
@@ -523,9 +512,9 @@ describe('KeyboardDragHandler', () => {
       mockDragState.placeholderIndex.mockReturnValue(4);
       mockDragState.activeDroppableId.mockReturnValue('list-2');
 
-      handler.complete();
+      session.drop();
 
-      expect(mockCallbacks.onDragEnd).toHaveBeenCalledWith(
+      expect(host.onDragEnd).toHaveBeenCalledWith(
         expect.objectContaining({
           sourceIndex: 1,
           destinationIndex: 4,
@@ -540,7 +529,7 @@ describe('KeyboardDragHandler', () => {
       const focusSpy = vi.spyOn(element, 'focus');
       document.body.appendChild(element);
 
-      handler.complete();
+      session.drop();
 
       TestBed.tick();
       expect(focusSpy).toHaveBeenCalled();
@@ -562,7 +551,7 @@ describe('KeyboardDragHandler', () => {
       destination.appendChild(firstDraggable);
       document.body.appendChild(destination);
 
-      handler.complete();
+      session.drop();
 
       TestBed.tick();
       expect(focusSpy).toHaveBeenCalled();
@@ -587,7 +576,7 @@ describe('KeyboardDragHandler', () => {
       const firstFocus = vi.spyOn(first, 'focus');
       const droppedFocus = vi.spyOn(dropped, 'focus');
 
-      handler.complete();
+      session.drop();
       TestBed.tick();
 
       expect(droppedFocus).toHaveBeenCalled();
@@ -598,7 +587,7 @@ describe('KeyboardDragHandler', () => {
     it('focuses the first destination draggable when the dropped item is not rendered', () => {
       // Dropped into list-2; the drop clears the drag state before the focus callback runs
       mockDragState.activeDroppableId.mockReturnValue('list-2');
-      mockKeyboardDrag.endKeyboardDrag.mockImplementation(() => {
+      mockDragState.endDrag.mockImplementation(() => {
         mockDragState.activeDroppableId.mockReturnValue(null);
         mockDragState.sourceDroppableId.mockReturnValue(null);
       });
@@ -618,7 +607,7 @@ describe('KeyboardDragHandler', () => {
       const sourceFocus = vi.spyOn(sourceFirst, 'focus');
       const destinationFocus = vi.spyOn(destinationFirst, 'focus');
 
-      handler.complete();
+      session.drop();
       TestBed.tick();
 
       expect(destinationFocus).toHaveBeenCalled();
@@ -632,26 +621,27 @@ describe('KeyboardDragHandler', () => {
 
   describe('cancel', () => {
     it('should emit drag end event with cancelled=true', () => {
+      session.start();
       mockDragState.sourceIndex.mockReturnValue(1);
 
-      handler.cancel();
+      session.cancel();
 
-      expect(mockCallbacks.onDragEnd).toHaveBeenCalledWith(
+      expect(host.onDragEnd).toHaveBeenCalledWith(
         expect.objectContaining({
           draggableId: 'item-1',
           cancelled: true,
           destinationIndex: null,
         }),
       );
-      expect(mockKeyboardDrag.cancelKeyboardDrag).toHaveBeenCalled();
+      expect(mockDragState.cancelDrag).toHaveBeenCalled();
     });
   });
 
   describe('cancel focus fallback', () => {
     it('focuses the first source draggable when the cancelled item is not rendered', () => {
-      mockKeyboardDrag.isActive.mockReturnValue(true);
+      session.start();
       mockDragState.activeDroppableId.mockReturnValue('list-2');
-      mockKeyboardDrag.cancelKeyboardDrag.mockImplementation(() => {
+      mockDragState.cancelDrag.mockImplementation(() => {
         mockDragState.activeDroppableId.mockReturnValue(null);
         mockDragState.sourceDroppableId.mockReturnValue(null);
       });
@@ -671,7 +661,7 @@ describe('KeyboardDragHandler', () => {
       const sourceFocus = vi.spyOn(sourceFirst, 'focus');
       const hoveredFocus = vi.spyOn(hoveredFirst, 'focus');
 
-      handler.cancel();
+      session.cancel();
       TestBed.tick();
 
       // A cancelled item goes back to its source list, not the list it was hovering
@@ -684,14 +674,13 @@ describe('KeyboardDragHandler', () => {
 
   describe('cross-list movement', () => {
     beforeEach(() => {
-      handler.activate();
-      mockKeyboardDrag.isActive.mockReturnValue(true);
+      session.start();
     });
 
     it('should not move if no current droppable', () => {
       mockDragState.activeDroppableId.mockReturnValue(null);
 
-      handler.handleKey(new KeyboardEvent('keydown', { key: 'ArrowLeft' }));
+      session.handleKey(new KeyboardEvent('keydown', { key: 'ArrowLeft' }));
 
       expect(mockPositionCalculator.findAdjacentDroppable).not.toHaveBeenCalled();
     });
@@ -699,7 +688,7 @@ describe('KeyboardDragHandler', () => {
     it('should not move if no group name', () => {
       mockContext.groupName = null;
 
-      handler.handleKey(new KeyboardEvent('keydown', { key: 'ArrowLeft' }));
+      session.handleKey(new KeyboardEvent('keydown', { key: 'ArrowLeft' }));
 
       expect(mockPositionCalculator.findAdjacentDroppable).not.toHaveBeenCalled();
     });
@@ -707,7 +696,7 @@ describe('KeyboardDragHandler', () => {
     it('should not move if no adjacent droppable found', () => {
       mockPositionCalculator.findAdjacentDroppable.mockReturnValue(null);
 
-      handler.handleKey(new KeyboardEvent('keydown', { key: 'ArrowLeft' }));
+      session.handleKey(new KeyboardEvent('keydown', { key: 'ArrowLeft' }));
 
       expect(mockKeyboardDrag.moveToDroppable).not.toHaveBeenCalled();
     });
@@ -715,14 +704,10 @@ describe('KeyboardDragHandler', () => {
 
   describe('document listener lifecycle', () => {
     // The dragged element is hidden (display: none) during a keyboard drag, so keys must
-    // reach the handler through the document listener that activate() installs.
+    // reach the handler through the document listener that start() adds.
     const pressOnDocument = (key: string): void => {
       document.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
     };
-
-    beforeEach(() => {
-      mockKeyboardDrag.isActive.mockReturnValue(true);
-    });
 
     it('should not handle document keys before activation', () => {
       pressOnDocument('ArrowDown');
@@ -731,7 +716,7 @@ describe('KeyboardDragHandler', () => {
     });
 
     it('should handle document keys after activation', () => {
-      handler.activate();
+      session.start();
 
       pressOnDocument('ArrowDown');
 
@@ -739,8 +724,8 @@ describe('KeyboardDragHandler', () => {
     });
 
     it('should stop handling document keys after complete', () => {
-      handler.activate();
-      handler.complete();
+      session.start();
+      session.drop();
 
       pressOnDocument('ArrowDown');
 
@@ -748,38 +733,17 @@ describe('KeyboardDragHandler', () => {
     });
 
     it('should stop handling document keys after cancel', () => {
-      handler.activate();
-      handler.cancel();
+      session.start();
+      session.cancel();
 
       pressOnDocument('ArrowDown');
 
       expect(mockKeyboardDrag.moveDown).not.toHaveBeenCalled();
     });
 
-    it('should stop listening when its drag ended without it', () => {
-      const addListener = vi.spyOn(document, 'addEventListener');
-      const removeListener = vi.spyOn(document, 'removeEventListener');
-      try {
-        handler.activate();
-        const added = addListener.mock.calls.find(([type]) => type === 'keydown') ?? [];
-        // The keyboard drag state was reset elsewhere; another item's keyboard drag started
-        mockDragState.draggedItem.mockReturnValue({ height: 50 });
-
-        pressOnDocument('ArrowDown');
-        pressOnDocument('ArrowDown');
-
-        expect(mockKeyboardDrag.moveDown).not.toHaveBeenCalled();
-        expect(added).not.toEqual([]);
-        expect(removeListener).toHaveBeenCalledWith(...added);
-      } finally {
-        addListener.mockRestore();
-        removeListener.mockRestore();
-      }
-    });
-
     it('should stop handling document keys after destroy', () => {
-      handler.activate();
-      handler.destroy();
+      session.start();
+      session.destroy();
 
       pressOnDocument('ArrowDown');
 
@@ -813,12 +777,10 @@ describe('KeyboardDragHandler', () => {
     beforeEach(() => {
       page = document.body.appendChild(document.createElement('div'));
       page.appendChild(mockContext.element);
-      mockKeyboardDrag.isActive.mockReturnValue(true);
-      handler.activate();
+      session.start();
     });
 
     afterEach(() => {
-      handler.destroy();
       page.remove();
     });
 
@@ -832,7 +794,7 @@ describe('KeyboardDragHandler', () => {
       expect(mockKeyboardDrag.moveDown).not.toHaveBeenCalled();
       expect(mockKeyboardDrag.moveUp).not.toHaveBeenCalled();
       expect(mockPositionCalculator.findAdjacentDroppable).not.toHaveBeenCalled();
-      expect(mockCallbacks.onDragEnd).not.toHaveBeenCalled();
+      expect(host.onDragEnd).not.toHaveBeenCalled();
     });
 
     it('should leave what is typed into editable content or a shadow root to it', () => {
@@ -842,15 +804,13 @@ describe('KeyboardDragHandler', () => {
 
       expect(press(append('p', editor), ' ')).toBe(true);
       expect(press(shadowField, ' ')).toBe(true);
-      expect(mockCallbacks.onDragEnd).not.toHaveBeenCalled();
+      expect(host.onDragEnd).not.toHaveBeenCalled();
     });
 
     it('should cancel the drag with Escape pressed in a field', () => {
       expect(press(append('input'), 'Escape')).toBe(false);
 
-      expect(mockCallbacks.onDragEnd).toHaveBeenCalledWith(
-        expect.objectContaining({ cancelled: true }),
-      );
+      expect(host.onDragEnd).toHaveBeenCalledWith(expect.objectContaining({ cancelled: true }));
     });
 
     it('should take the keys pressed in an editor around the item', () => {
@@ -873,7 +833,8 @@ describe('KeyboardDragHandler', () => {
       expect(press(document.body, 'Escape')).toBe(false);
 
       const onKeydown = vi.fn();
-      handler.activate();
+      session = new KeyboardDragSession(services, host);
+      session.start();
       document.body.addEventListener('keydown', onKeydown);
       press(page, 'Escape');
       document.body.removeEventListener('keydown', onKeydown);
@@ -890,7 +851,7 @@ describe('KeyboardDragHandler', () => {
     const unregisters: (() => void)[] = [];
     let realPositionCalc: PositionCalculatorService;
     let realIndexCalc: DragIndexCalculatorService;
-    let localHandler: KeyboardDragHandler;
+    let localSession: KeyboardDragSession;
 
     function stubRect(el: HTMLElement, left: number): void {
       el.getBoundingClientRect = () =>
@@ -922,35 +883,27 @@ describe('KeyboardDragHandler', () => {
       realPositionCalc = TestBed.inject(PositionCalculatorService);
       realIndexCalc = TestBed.inject(DragIndexCalculatorService);
 
-      mockKeyboardDrag.isActive.mockReturnValue(true);
       // Large current target index so the clamp lands exactly on the list's item count.
       mockKeyboardDrag.targetIndex.mockReturnValue(100);
       mockDragState.activeDroppableId.mockReturnValue('source-list');
 
-      localHandler = new KeyboardDragHandler({
-        dragState: mockDragState,
-        keyboardDrag: mockKeyboardDrag,
-        positionCalculator: realPositionCalc,
-        dragIndexCalculator: realIndexCalc,
-        elementClone: mockElementClone,
-        overlayContainer: {
-          hasTemplatePreview: vi.fn().mockReturnValue(false),
-          warnIfNoPreview: vi.fn(),
+      localSession = new KeyboardDragSession(
+        {
+          ...services,
+          positionCalculator: realPositionCalc,
+          dragIndexCalculator: realIndexCalc,
         },
-        ngZone: TestBed.inject(NgZone),
-        envInjector: TestBed.inject(EnvironmentInjector),
-        callbacks: mockCallbacks,
-        getContext: () => ({ ...mockContext, groupName: 'test-group' }),
-      } as unknown as KeyboardDragDeps);
+        host,
+      );
 
       // Source list on the left so the target is the right-hand neighbour. The dragged item
       // starts in it.
       makeDroppable('source-list', 0).appendChild(mockContext.element);
-      localHandler.activate();
+      localSession.start();
     });
 
     afterEach(() => {
-      localHandler.destroy();
+      localSession.destroy();
       unregisters.forEach((unregister) => unregister());
       unregisters.length = 0;
       created.forEach((el) => el.remove());
@@ -972,7 +925,7 @@ describe('KeyboardDragHandler', () => {
       virtualScroll.appendChild(spacer);
       target.appendChild(virtualScroll);
 
-      localHandler.handleKey(new KeyboardEvent('keydown', { key: 'ArrowRight' }));
+      localSession.handleKey(new KeyboardEvent('keydown', { key: 'ArrowRight' }));
 
       expect(mockKeyboardDrag.moveToDroppable).toHaveBeenCalledWith('dynamic-list', 12, 12);
     });
@@ -996,7 +949,7 @@ describe('KeyboardDragHandler', () => {
         TestBed.inject(DroppableRegistryService).register(target, 'content-list', 'test-group'),
       );
 
-      localHandler.handleKey(new KeyboardEvent('keydown', { key: 'ArrowRight' }));
+      localSession.handleKey(new KeyboardEvent('keydown', { key: 'ArrowRight' }));
 
       expect(mockKeyboardDrag.moveToDroppable).toHaveBeenCalledWith('content-list', 20, 20);
     });

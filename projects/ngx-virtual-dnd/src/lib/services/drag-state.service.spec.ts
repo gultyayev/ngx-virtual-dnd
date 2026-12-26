@@ -872,16 +872,28 @@ describe('DragStateService', () => {
       });
     }
 
-    it('does not run the hook of a drag for the next one', () => {
-      const hook = vi.fn();
+    it('runs every hook of the drag', () => {
+      const calls: string[] = [];
       startPointerDrag();
-      service.onDragEnded(hook);
-      // A new drag replaces the state of one that never ended
-      startPointerDrag();
+      service.onDragEnded(() => calls.push('first'));
+      service.onDragEnded(() => calls.push('second'));
 
+      service.cancelDrag();
+
+      expect(calls).toEqual(['first', 'second']);
+    });
+
+    it('runs the hook when another drag replaces this one, not again for that one', () => {
+      const replaced = createMockDraggedItem();
+      const hook = vi.fn(() => expect(service.draggedItem()).toBe(replaced));
+      service.startDrag(replaced);
+      service.onDragEnded(hook);
+
+      startPointerDrag();
+      expect(hook).toHaveBeenCalledTimes(1);
       service.endDrag();
 
-      expect(hook).not.toHaveBeenCalled();
+      expect(hook).toHaveBeenCalledTimes(1);
     });
 
     it('keeps no hook registered while no drag is in progress', () => {

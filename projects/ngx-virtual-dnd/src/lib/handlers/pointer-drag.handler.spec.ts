@@ -2,12 +2,15 @@
 import { NgZone } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import type { Mock } from 'vitest';
-import { PointerDragHandler, PointerDragCallbacks, PointerDragDeps } from './pointer-drag.handler';
+import type { DragHost } from './drag-context';
+import { PointerDragHandler, PointerDragCallbacks } from './pointer-drag.handler';
 
 describe('PointerDragHandler', () => {
   let handler: PointerDragHandler;
   let mockCallbacks: PointerDragCallbacks;
+  /** What the draggable (`host`) says of itself */
   let mockContext: any;
+  let host: DragHost;
   let isDragging: boolean;
   let otherDragActive: boolean;
 
@@ -98,7 +101,6 @@ describe('PointerDragHandler', () => {
       onDragEnd: vi.fn(() => {
         isDragging = false;
       }),
-      onPendingChange: vi.fn(),
       isDragging: vi.fn(() => isDragging),
       isOtherDragActive: vi.fn(() => otherDragActive),
     };
@@ -113,11 +115,22 @@ describe('PointerDragHandler', () => {
       dragDelay: 0,
     };
 
+    host = {
+      element: mockContext.element,
+      draggableId: () => mockContext.draggableId,
+      groupName: () => mockContext.groupName,
+      disabled: () => mockContext.disabled,
+      dragHandle: () => mockContext.dragHandle,
+      dragThreshold: () => mockContext.dragThreshold,
+      dragDelay: () => mockContext.dragDelay,
+      setPending: vi.fn(),
+    } as unknown as DragHost;
+
     handler = new PointerDragHandler({
       ngZone: TestBed.inject(NgZone),
+      host,
       callbacks: mockCallbacks,
-      getContext: () => mockContext,
-    } as PointerDragDeps);
+    });
   });
 
   afterEach(() => {
@@ -160,7 +173,6 @@ describe('PointerDragHandler', () => {
 
       expect(listenedTypes(addSpy)).toContain('mousemove');
       expect(listenedTypes(addSpy)).toContain('mouseup');
-      expect(listenedTypes(addSpy)).toContain('keydown');
     });
 
     it('should add document listeners for touch events', () => {
@@ -439,7 +451,7 @@ describe('PointerDragHandler', () => {
 
         vi.advanceTimersByTime(200);
 
-        expect(mockCallbacks.onPendingChange).not.toHaveBeenCalledWith(true);
+        expect(host.setPending).not.toHaveBeenCalledWith(true);
         expect(handler.getStartPosition()).toBeNull();
       } finally {
         vi.useRealTimers();
@@ -484,7 +496,7 @@ describe('PointerDragHandler', () => {
       document.dispatchEvent(createMouseEvent('mousemove', 170, 220));
 
       expect(mockCallbacks.onDragStart).not.toHaveBeenCalled();
-      expect(mockCallbacks.onPendingChange).not.toHaveBeenCalledWith(true);
+      expect(host.setPending).not.toHaveBeenCalledWith(true);
     });
 
     it('should not mark the item pending after a repeated press is released', () => {
@@ -497,7 +509,7 @@ describe('PointerDragHandler', () => {
 
       vi.advanceTimersByTime(200);
 
-      expect(mockCallbacks.onPendingChange).not.toHaveBeenCalledWith(true);
+      expect(host.setPending).not.toHaveBeenCalledWith(true);
     });
 
     it('should emit pending change when delay fires', () => {
@@ -505,7 +517,7 @@ describe('PointerDragHandler', () => {
 
       vi.advanceTimersByTime(200);
 
-      expect(mockCallbacks.onPendingChange).toHaveBeenCalledWith(true);
+      expect(host.setPending).toHaveBeenCalledWith(true);
     });
 
     it('should start drag after delay fires and movement exceeds threshold', () => {
@@ -546,7 +558,7 @@ describe('PointerDragHandler', () => {
 
       vi.advanceTimersByTime(200);
 
-      expect(mockCallbacks.onPendingChange).not.toHaveBeenCalledWith(true);
+      expect(host.setPending).not.toHaveBeenCalledWith(true);
       expect(handler.getStartPosition()).toBeNull();
     });
 
@@ -555,13 +567,13 @@ describe('PointerDragHandler', () => {
       mockContext.dragDelay = 200;
       handler.onPointerDown(createMouseDown(150, 220), false);
       vi.advanceTimersByTime(200);
-      expect(mockCallbacks.onPendingChange).toHaveBeenLastCalledWith(true);
+      expect(host.setPending).toHaveBeenLastCalledWith(true);
       mockContext.disabled = true;
 
       document.dispatchEvent(createMouseEvent('mousemove', 160, 220));
 
       expect(mockCallbacks.onDragStart).not.toHaveBeenCalled();
-      expect(mockCallbacks.onPendingChange).toHaveBeenLastCalledWith(false);
+      expect(host.setPending).toHaveBeenLastCalledWith(false);
       expect(handler.getStartPosition()).toBeNull();
     });
 
@@ -593,18 +605,18 @@ describe('PointerDragHandler', () => {
       expect(mockCallbacks.onDragMove).toHaveBeenCalledWith({ x: 170, y: 230 });
     });
 
-    it('should not read the draggable context on moves once the drag has started', () => {
+    it('should not read the draggable on moves once the drag has started', () => {
       // Only the threshold (and whether the press still applies) matter, and only before the drag
-      const getContext = vi.fn(() => mockContext);
-      handler = new PointerDragHandler({
-        ngZone: TestBed.inject(NgZone),
-        callbacks: mockCallbacks,
-        getContext,
-      } as PointerDragDeps);
+      const reads = (['draggableId', 'disabled', 'dragThreshold'] as const).map((name) =>
+        vi.spyOn(host, name),
+      );
       handler.onPointerDown(createMouseDown(150, 220), false);
       document.dispatchEvent(createMouseEvent('mousemove', 160, 220));
       expect(mockCallbacks.onDragStart).toHaveBeenCalled();
-      getContext.mockClear();
+      reads.forEach((read) => {
+        expect(read).toHaveBeenCalled();
+        read.mockClear();
+      });
 
       for (let x = 170; x < 220; x += 10) {
         document.dispatchEvent(createMouseEvent('mousemove', x, 230));
@@ -612,7 +624,7 @@ describe('PointerDragHandler', () => {
 
       expect(mockCallbacks.onDragMove).toHaveBeenCalledTimes(6);
       expect(mockCallbacks.onDragMove).toHaveBeenLastCalledWith({ x: 210, y: 230 });
-      expect(getContext).not.toHaveBeenCalled();
+      reads.forEach((read) => expect(read).not.toHaveBeenCalled());
     });
 
     it('should call onDragMove on every move event (RAF coalescing is done by DragSchedulerService)', () => {
@@ -813,7 +825,6 @@ describe('PointerDragHandler', () => {
   describe('a drag end that throws', () => {
     it.each([
       ['pointer up', document, createMouseEvent('mouseup', 160, 220)],
-      ['Escape', document, new KeyboardEvent('keydown', { key: 'Escape' })],
       ['focus loss', window, new Event('blur')],
     ] as const)('still stops tracking after %s', (_, target, event) => {
       const failure = new Error('handler failed');
@@ -1029,62 +1040,6 @@ describe('PointerDragHandler', () => {
     });
   });
 
-  describe('escape key cancellation', () => {
-    it('should cancel drag on Escape key', () => {
-      handler.onPointerDown(createMouseDown(150, 220), false);
-
-      // Start drag
-      document.dispatchEvent(createMouseEvent('mousemove', 160, 220));
-
-      // Press Escape
-      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
-
-      expect(mockCallbacks.onDragEnd).toHaveBeenCalledWith(true);
-    });
-
-    it('should ignore non-Escape keys', () => {
-      handler.onPointerDown(createMouseDown(150, 220), false);
-
-      // Start drag
-      document.dispatchEvent(createMouseEvent('mousemove', 160, 220));
-
-      // Press a non-Escape key
-      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'a' }));
-
-      // Should not have called onDragEnd yet (only onDragStart)
-      expect(mockCallbacks.onDragEnd).not.toHaveBeenCalled();
-    });
-
-    /** Press Escape on the page's body. Returns whether it was left to the page. */
-    const pressEscapeOnPage = (): { listened: boolean; prevented: boolean } => {
-      const onKeydown = vi.fn();
-      document.body.addEventListener('keydown', onKeydown);
-      const event = new KeyboardEvent('keydown', {
-        key: 'Escape',
-        bubbles: true,
-        cancelable: true,
-      });
-      document.body.dispatchEvent(event);
-      document.body.removeEventListener('keydown', onKeydown);
-      return { listened: onKeydown.mock.calls.length > 0, prevented: event.defaultPrevented };
-    };
-
-    it('should keep the Escape that cancels the drag from a dialog around the list', () => {
-      handler.onPointerDown(createMouseDown(150, 220), false);
-      document.dispatchEvent(createMouseEvent('mousemove', 160, 220));
-
-      // The browser closes a dialog as the default action, a library in a listener of its own
-      expect(pressEscapeOnPage()).toEqual({ listened: false, prevented: true });
-      expect(mockCallbacks.onDragEnd).toHaveBeenCalledWith(true);
-    });
-
-    it('should leave Escape to the page while the press has not become a drag', () => {
-      handler.onPointerDown(createMouseDown(150, 220), false);
-
-      expect(pressEscapeOnPage()).toEqual({ listened: true, prevented: false });
-    });
-  });
-
   describe('focus loss', () => {
     const setVisibility = (state: DocumentVisibilityState): void => {
       Object.defineProperty(document, 'visibilityState', { value: state, configurable: true });
@@ -1163,7 +1118,6 @@ describe('PointerDragHandler', () => {
 
       expect(isRemoved(addSpy, 'mousemove')).toBe(true);
       expect(isRemoved(addSpy, 'mouseup')).toBe(true);
-      expect(isRemoved(addSpy, 'keydown')).toBe(true);
     });
 
     it('should reset start position', () => {
@@ -1176,7 +1130,7 @@ describe('PointerDragHandler', () => {
 
     it('should clear pending state', () => {
       handler.cleanup();
-      expect(mockCallbacks.onPendingChange).toHaveBeenCalledWith(false);
+      expect(host.setPending).toHaveBeenCalledWith(false);
     });
 
     it('should remove no listeners when no press added them', () => {
@@ -1196,17 +1150,6 @@ describe('PointerDragHandler', () => {
       handler.destroy();
 
       expect(abortSpy).not.toHaveBeenCalled();
-    });
-
-    it('should stop reading keys once removed', () => {
-      handler.onPointerDown(createMouseDown(150, 220), false);
-      handler.cleanup();
-      (mockCallbacks.isDragging as Mock).mockClear();
-
-      // The Escape listener asks whether a drag runs before anything else
-      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
-
-      expect(mockCallbacks.isDragging).not.toHaveBeenCalled();
     });
 
     it('should handle each event of a repeated press once', () => {
@@ -1271,7 +1214,7 @@ describe('PointerDragHandler', () => {
 
         vi.advanceTimersByTime(200);
 
-        expect(mockCallbacks.onPendingChange).not.toHaveBeenCalledWith(true);
+        expect(host.setPending).not.toHaveBeenCalledWith(true);
         expect(handler.getStartPosition()).toBeNull();
       } finally {
         vi.useRealTimers();
@@ -1298,7 +1241,7 @@ describe('PointerDragHandler', () => {
 
         vi.advanceTimersByTime(200);
 
-        expect(mockCallbacks.onPendingChange).not.toHaveBeenCalledWith(true);
+        expect(host.setPending).not.toHaveBeenCalledWith(true);
         expect(handler.getStartPosition()).toBeNull();
       } finally {
         vi.useRealTimers();

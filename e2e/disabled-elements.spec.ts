@@ -78,8 +78,8 @@ test.describe('Disabled Elements', () => {
       await demoPage.startDrag(sourceItem);
 
       // Move over the disabled List 2 droppable and release immediately — no RAF settle.
-      // The drop must resolve against the release position (the disabled list), which the
-      // synchronous pointer-up flush in #endDrag guarantees even if no frame was processed.
+      // The drop must resolve against the release position (the disabled list), even if no frame
+      // processed it: PointerDragSession.drop() does first.
       await page.mouse.move(targetX, targetY, { steps: 15 });
       await page.mouse.move(targetX, targetY);
       await page.mouse.up();

@@ -233,14 +233,12 @@ During the drag, `DragStateService` commits `cursorPosition`, `activeDroppable`
 and `placeholderIndex` together once per RAF tick, so mid-drag assertions
 (placeholder position/count) still lag the pointer by up to a frame.
 
-At release the picture is different: on a non-cancelled `mouseup`, `#endDrag`
-now flushes the last **delivered** pointer position synchronously (through
-`#updateDrag`) BEFORE stopping the scheduler, so the drop resolves against the
-release coordinates rather than the last RAF-processed frame. The old
-"queued position discarded at mouseup" race is gone — a plain
-`page.mouse.move(target)` immediately followed by `page.mouse.up()` lands on
-`target` with no RAF wait (see the disabled-destination test in
-`disabled-elements.spec.ts`).
+At release the picture is different: on a `mouseup`, `PointerDragSession.drop()`
+moves the drag to the last **delivered** pointer position before it ends it, so
+the drop resolves against the release coordinates rather than the last
+RAF-processed frame. A plain `page.mouse.move(target)` immediately followed by
+`page.mouse.up()` lands on `target` with no RAF wait (see the
+disabled-destination test in `disabled-elements.spec.ts`).
 
 The remaining gap is pointer-event **delivery**, not processing: under
 parallel/WebKit load the final `page.mouse.move()` can still be in flight when

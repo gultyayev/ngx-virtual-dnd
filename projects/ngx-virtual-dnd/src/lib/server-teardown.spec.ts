@@ -6,8 +6,8 @@ import {
   provideZonelessChangeDetection,
   signal,
 } from '@angular/core';
-import { KeyboardDragDeps, KeyboardDragHandler } from './handlers/keyboard-drag.handler';
-import { PointerDragDeps, PointerDragHandler } from './handlers/pointer-drag.handler';
+import type { DragHost, DragServices } from './handlers/drag-context';
+import { DragGestures } from './handlers/drag-gestures';
 import { bindScrollTopSignal, bindResizeObserverHeightSignal } from './utils/dom-signal-bindings';
 
 @NgModule({ providers: [provideZonelessChangeDetection()] })
@@ -28,26 +28,13 @@ describe('Server rendering (no global document)', () => {
     expect(typeof window).toBe('undefined');
   });
 
-  it('should let a pointer drag handler be destroyed', () => {
-    const handler = new PointerDragHandler({
-      ngZone,
-      callbacks: {
-        onDragStart: vi.fn(),
-        onDragMove: vi.fn(),
-        onDragEnd: vi.fn(),
-        onPendingChange: vi.fn(),
-        isDragging: () => false,
-      },
-      getContext: vi.fn(),
-    } as unknown as PointerDragDeps);
+  it('should let the gestures of a draggable be destroyed', () => {
+    const gestures = new DragGestures(
+      { ngZone } as unknown as DragServices,
+      { setPending: vi.fn() } as unknown as DragHost,
+    );
 
-    expect(() => handler.destroy()).not.toThrow();
-  });
-
-  it('should let a keyboard drag handler be destroyed', () => {
-    const handler = new KeyboardDragHandler({} as KeyboardDragDeps);
-
-    expect(() => handler.destroy()).not.toThrow();
+    expect(() => gestures.destroy()).not.toThrow();
   });
 
   describe('DOM signal bindings on an element without layout', () => {
