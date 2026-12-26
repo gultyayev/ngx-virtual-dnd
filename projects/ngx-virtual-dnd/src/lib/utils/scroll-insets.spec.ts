@@ -1,4 +1,5 @@
 import {
+  noteScrollPositions,
   readScrollInset,
   revealSideways,
   scrollAncestors,
@@ -289,6 +290,48 @@ describe('visible part of an element', () => {
     const list = box(document.body, 100, 200);
 
     expect(showsIn(list, new DOMRect(0, 200, 200, 50))).toBe(true);
+  });
+
+  describe('a list in a page that scrolls', () => {
+    const page = document.documentElement;
+
+    /** Rows of `rowsHeight` px in a list of 200 by 200px, in a panel 2000px down the page */
+    function listInPage(rowsHeight: number) {
+      const content = document.body.appendChild(document.createElement('div'));
+      created.push(content);
+      content.style.width = '5000px';
+      content.innerHTML = `
+        <div style="height: 2000px"></div>
+        <div>
+          <div style="height: 200px; width: 200px; overflow: auto">
+            <div style="height: ${rowsHeight}px"></div>
+          </div>
+        </div>
+        <div style="height: 2000px"></div>`;
+      const [above, panel] = Array.from(content.children) as HTMLElement[];
+      return { above, panel, list: panel.firstElementChild as HTMLElement };
+    }
+
+    afterEach(() => window.scrollTo(0, 0));
+
+    it('should tell a scroll of the user from one that keeps it in place', () => {
+      const { list, above } = listInPage(900);
+      window.scrollTo(0, 1800);
+      const rowsInList = noteScrollPositions(list, list);
+      const rowsInPage = noteScrollPositions(page, list);
+
+      // As the browser does for content that comes in above it (scroll anchoring)
+      above.style.height = '2080px';
+      window.scrollBy(0, 80);
+      expect([rowsInList(), rowsInPage()]).toEqual([true, true]);
+
+      window.scrollBy(0, 40);
+      expect([rowsInList(), rowsInPage()]).toEqual([false, false]);
+
+      window.scrollBy(0, -40);
+      list.scrollTop = 40;
+      expect(rowsInList()).toBe(false);
+    });
   });
 
   describe('revealSideways', () => {

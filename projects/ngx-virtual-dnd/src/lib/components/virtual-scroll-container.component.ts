@@ -41,6 +41,7 @@ import { createRowWindow } from '../rendering/row-window';
 import { refreshDragOnScrollInsetChange } from '../utils/scroll-insets-refresh';
 import {
   clipToScrollContainers,
+  revealDelta,
   revealRangeAround,
   scrollAncestors,
   validScrollInset,
@@ -257,9 +258,6 @@ export class VirtualScrollContainerComponent<T>
 
   /** Sticky rows outside the rendered range, out of the rows' flow (see #placeStickyRows) */
   #liftedRows = new Map<HTMLElement, ReturnType<typeof liftRow>>();
-
-  /** Whether #revealPlaceholder is scheduled to run again after the next render */
-  #revealAfterRenderPending = false;
 
   /** Template for rendering each item - passed as input instead of content child for reliability */
   itemTemplate = input.required<TemplateRef<VirtualScrollItemContext<T>>>();
@@ -655,10 +653,7 @@ export class VirtualScrollContainerComponent<T>
       placeholderHeight: () => this.placeholderHeight(),
     });
 
-    // Keyboard drag autoscroll: keep the placeholder visible. Arrow keys call
-    // #revealPlaceholder synchronously (through KeyboardDragService) so a drop right after a
-    // move never lands outside the rendered range; this effect re-runs it when item
-    // measurements or the viewport height change during the drag.
+    // Keyboard drag autoscroll: KeyboardDragService calls this to keep the placeholder visible
     effect((onCleanup) => {
       const droppableId = this.#effectiveDroppableId();
       if (!droppableId) return;
@@ -666,7 +661,6 @@ export class VirtualScrollContainerComponent<T>
       this.#keyboardDrag.registerRevealer(droppableId, reveal);
       onCleanup(() => this.#keyboardDrag.unregisterRevealer(droppableId, reveal));
     });
-    effect(() => this.#revealPlaceholder());
 
     // At drag end, keep a row dropped into this list in view. Every other list, and every drop
     // whose row stays in view, keeps its scroll position: the dropped row renders where the
@@ -677,27 +671,6 @@ export class VirtualScrollContainerComponent<T>
       this.#previousDraggedId = currentDraggedId;
       if (dragEnded) {
         untracked(() => this.#revealDroppedItem());
-      }
-    });
-
-    // Clamp scrollTop during drag if totalHeight ever shrinks.
-    // With the current fix, getTotalHeight no longer excludes the dragged item,
-    // so this is effectively a no-op. Kept as a safety net.
-    effect(() => {
-      const isDragging = this.#dragState.isDragging();
-      const totalHeight = this.totalHeight();
-      const element = this.#elementRef.nativeElement;
-
-      if (isDragging) {
-        const containerHeight = this.effectiveHeight();
-        const maxScroll = Math.max(0, totalHeight - containerHeight);
-        const currentScrollTop = element.scrollTop;
-
-        // Clamp scrollTop to valid range
-        if (currentScrollTop > maxScroll) {
-          element.scrollTop = maxScroll;
-          this.#scrollTop.set(maxScroll);
-        }
       }
     });
 
@@ -757,13 +730,8 @@ export class VirtualScrollContainerComponent<T>
   /**
    * Scroll so the placeholder is fully visible during a keyboard drag into this list.
    * Reads only signals and strategy offsets, so it works before the placeholder renders.
-   *
-   * A scroll down runs it once more after the next render (`isFollowUp`): before the placeholder
-   * renders after the last row, the content is one placeholder shorter, and the browser clamps
-   * the scroll to that shorter range. The follow-up re-applies the scroll once the rendered
-   * content is tall enough.
    */
-  #revealPlaceholder(isFollowUp = false): void {
+  #revealPlaceholder(): void {
     // Only apply when this droppable is active during keyboard drag
     if (!this.#dragState.isKeyboardDrag()) return;
     const activeDroppable = this.#dragState.activeDroppableId();
@@ -793,24 +761,8 @@ export class VirtualScrollContainerComponent<T>
     const viewportTop = currentScrollTop + hiddenTop;
     const viewportBottom = currentScrollTop + height - hiddenBottom;
 
-    // Check if target is fully visible
-    if (targetTop < viewportTop) {
-      // Target is above viewport - scroll up
-      const newScrollTop = Math.max(0, targetTop - hiddenTop);
-      element.scrollTop = newScrollTop;
-      this.#scrollTop.set(newScrollTop);
-    } else if (targetBottom > viewportBottom) {
-      // Target is below viewport - scroll down
-      const newScrollTop = targetBottom - height + hiddenBottom;
-      element.scrollTop = newScrollTop;
-      this.#scrollTop.set(newScrollTop);
-      if (!isFollowUp) {
-        // The follow-up reveals it through the containers around the list: until then the
-        // content can be one placeholder short
-        this.#revealPlaceholderAfterRender();
-        return;
-      }
-    }
+    const delta = revealDelta(targetTop - viewportTop, targetBottom - viewportBottom);
+    if (delta !== 0) this.scrollTo(currentScrollTop + delta);
 
     // The list scrolls the placeholder no further than its own scroll range: at its first slot,
     // a page's sticky header can still cover it. The containers around it reveal the rest.
@@ -841,19 +793,6 @@ export class VirtualScrollContainerComponent<T>
       return { hiddenTop, hiddenBottom };
     }
     return { hiddenTop: shown.top - rect.top, hiddenBottom: rect.top + height - shown.bottom };
-  }
-
-  /** Run #revealPlaceholder again, once, after the next render, when the scroll range includes the placeholder. */
-  #revealPlaceholderAfterRender(): void {
-    if (this.#revealAfterRenderPending) return;
-    this.#revealAfterRenderPending = true;
-    afterNextRender(
-      () => {
-        this.#revealAfterRenderPending = false;
-        this.#revealPlaceholder(true);
-      },
-      { injector: this.#injector },
-    );
   }
 
   /**

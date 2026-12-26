@@ -1,0 +1,287 @@
+import { Component, computed, inject, signal } from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { afterEach, beforeEach, expect } from 'vitest';
+import { DragPreviewComponent } from '../components/drag-preview.component';
+import { PlaceholderComponent } from '../components/placeholder.component';
+import { VirtualContentComponent } from '../components/virtual-content.component';
+import { VirtualSortableListComponent } from '../components/virtual-sortable-list.component';
+import { VirtualViewportComponent } from '../components/virtual-viewport.component';
+import { DraggableDirective } from '../directives/draggable.directive';
+import { DroppableDirective } from '../directives/droppable.directive';
+import { DroppableGroupDirective } from '../directives/droppable-group.directive';
+import { ScrollableDirective } from '../directives/scrollable.directive';
+import { VirtualForDirective } from '../directives/virtual-for.directive';
+import type { DropEvent } from '../models/drag-drop.models';
+import { reorderItems } from '../utils/drop-helpers';
+import { DragStateService } from './drag-state.service';
+import { KeyboardDragService } from './keyboard-drag.service';
+
+interface Row {
+  id: string;
+  height: number;
+}
+
+export const VIRTUAL_LISTS = [
+  'vdnd-sortable-list',
+  'vdnd-virtual-viewport',
+  'vdnd-virtual-content',
+  'vdndScrollable',
+];
+export const PLAIN_LISTS = ['rows that scroll themselves', 'rows in a page that scrolls'];
+
+/** A list of rows that shows 200px at once, in each way to build one, after a list of one item */
+@Component({
+  template: `
+    <div vdndGroup="g">
+      <ng-template #row let-row>
+        <div [vdndDraggable]="row.id" [style.height.px]="row.height"></div>
+      </ng-template>
+      <div vdndDroppable="other"><div vdndDraggable="guest" style="height: 50px"></div></div>
+      @switch (kind()) {
+        @case ('vdnd-sortable-list') {
+          <vdnd-sortable-list
+            droppableId="list"
+            group="g"
+            [items]="rows()"
+            [itemHeight]="estimate()"
+            [dynamicItemHeight]="measured()"
+            [containerHeight]="height()"
+            [scrollInsetTop]="covered()"
+            [itemIdFn]="idOf"
+            [itemTemplate]="row"
+            (drop)="onDrop($event)"
+          />
+        }
+        @case ('vdnd-virtual-viewport') {
+          <vdnd-virtual-viewport
+            vdndDroppable="list"
+            (drop)="onDrop($event)"
+            [style.height.px]="height()"
+            [itemHeight]="estimate()"
+            [dynamicItemHeight]="measured()"
+            [scrollInsetTop]="covered()"
+          >
+            <ng-container *vdndVirtualFor="let row of rows(); trackBy: trackBy">
+              <div [vdndDraggable]="row.id" [style.height.px]="row.height"></div>
+            </ng-container>
+          </vdnd-virtual-viewport>
+        }
+        @case ('vdnd-virtual-content') {
+          <div
+            vdndScrollable
+            style="overflow: auto"
+            [style.height.px]="height()"
+            [scrollInsetTop]="covered()"
+          >
+            <vdnd-virtual-content
+              vdndDroppable="list"
+              (drop)="onDrop($event)"
+              [itemHeight]="estimate()"
+              [dynamicItemHeight]="measured()"
+            >
+              <ng-container *vdndVirtualFor="let row of rows(); trackBy: trackBy">
+                <div [vdndDraggable]="row.id" [style.height.px]="row.height"></div>
+              </ng-container>
+            </vdnd-virtual-content>
+          </div>
+        }
+        @case ('vdndScrollable') {
+          <div
+            vdndScrollable
+            vdndDroppable="list"
+            (drop)="onDrop($event)"
+            style="overflow: auto"
+            [style.height.px]="height()"
+            [scrollInsetTop]="covered()"
+          >
+            <ng-container
+              *vdndVirtualFor="
+                let row of rows();
+                trackBy: trackBy;
+                itemHeight: estimate();
+                dynamicItemHeight: measured()
+              "
+            >
+              <div [vdndDraggable]="row.id" [style.height.px]="row.height"></div>
+            </ng-container>
+          </div>
+        }
+        @case ('rows that scroll themselves') {
+          <div
+            vdndDroppable="list"
+            (drop)="onDrop($event)"
+            style="overflow: auto"
+            [style.height.px]="height()"
+          >
+            @for (row of rows(); track row.id) {
+              <div
+                [vdndDraggable]="row.id"
+                [style.height.px]="row.height"
+                [style.margin-bottom.px]="gap()"
+              ></div>
+            }
+          </div>
+        }
+        @case ('rows in a page that scrolls') {
+          <div vdndScrollable style="overflow: auto" [style.height.px]="height()">
+            <div vdndDroppable="list" (drop)="onDrop($event)">
+              @for (row of rows(); track row.id) {
+                @if (placeholderIndex() === $index) {
+                  <vdnd-placeholder [height]="slotHeight()" [style.margin-bottom.px]="gap()" />
+                }
+                <div
+                  [vdndDraggable]="row.id"
+                  [style.height.px]="row.height"
+                  [style.margin-bottom.px]="gap()"
+                ></div>
+              }
+              @if (placeholderIndex() === rows().length) {
+                <vdnd-placeholder [height]="slotHeight()" [style.margin-bottom.px]="gap()" />
+              }
+            </div>
+          </div>
+        }
+      }
+    </div>
+    <vdnd-drag-preview />
+  `,
+  imports: [
+    DragPreviewComponent,
+    DraggableDirective,
+    DroppableDirective,
+    DroppableGroupDirective,
+    PlaceholderComponent,
+    ScrollableDirective,
+    VirtualContentComponent,
+    VirtualForDirective,
+    VirtualSortableListComponent,
+    VirtualViewportComponent,
+  ],
+})
+class ListOfRows {
+  readonly #dragState = inject(DragStateService);
+  readonly placeholderIndex = computed(() =>
+    this.#dragState.activeDroppableId() === 'list' ? this.#dragState.placeholderIndex() : null,
+  );
+  readonly slotHeight = computed(() => this.#dragState.draggedItem()?.height ?? 0);
+  readonly kind = signal('');
+  readonly rows = signal<Row[]>([]);
+  readonly height = signal(200);
+  readonly estimate = signal(50);
+  readonly measured = signal(false);
+  readonly covered = signal(0);
+  readonly gap = signal(0);
+  readonly idOf = (row: Row): string => row.id;
+  readonly onDrop = (event: DropEvent): void => reorderItems(event, this.rows);
+  readonly trackBy = (_index: number, row: Row): string => row.id;
+}
+
+/**
+ * What the specs of a keyboard drag in each kind of list share: call it in a `describe` to render
+ * a list of rows for each test, press keys and look at where its slot shows.
+ */
+export function useListOfRows() {
+  let fixture: ComponentFixture<ListOfRows>;
+  let service: KeyboardDragService;
+
+  beforeEach(() => {
+    service = TestBed.inject(KeyboardDragService);
+  });
+
+  afterEach(() => {
+    TestBed.inject(DragStateService).cancelDrag();
+    fixture.destroy();
+  });
+
+  const press = (key: string, target: EventTarget = document): number | null => {
+    target.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+    return service.targetIndex();
+  };
+
+  const list = (): HTMLElement => fixture.nativeElement.querySelector('[data-droppable-id="list"]');
+
+  /** The element its rows scroll in. */
+  const scroller = (): HTMLElement =>
+    list().querySelector<HTMLElement>('.vdnd-virtual-scroll') ??
+    list().closest<HTMLElement>('.vdnd-scrollable') ??
+    list();
+
+  /** Where an element starts and ends below the top edge of the view, rounded. */
+  const placeOf = (element: Element | null): { top: number; bottom: number } | null => {
+    if (!element) return null;
+    const { top, bottom } = element.getBoundingClientRect();
+    const viewTop = scroller().getBoundingClientRect().top;
+    return { top: Math.round(top - viewTop), bottom: Math.round(bottom - viewTop) };
+  };
+
+  /** Where the preview shows: over the slot, and not at all while that is out of view. */
+  const preview = () => placeOf(document.querySelector('.vdnd-drag-preview'));
+
+  /** Where the placeholder is, or the preview in rows that scroll themselves, which have none. */
+  const slot = () =>
+    placeOf(list().querySelector('.vdnd-drag-placeholder, .vdnd-placeholder')) ?? preview();
+
+  /** Expect all of the slot in view, and the preview on it. */
+  const expectSlotInView = (when = ''): void => {
+    const shown = slot();
+    expect(shown, when).not.toBeNull();
+    expect(shown!.top, when).toBeGreaterThanOrEqual(0);
+    expect(shown!.bottom, when).toBeLessThanOrEqual(scroller().clientHeight);
+    expect(preview(), when).toEqual(shown);
+  };
+
+  const nextFrame = async (): Promise<void> => {
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+    TestBed.tick();
+  };
+
+  /** Lets the browser scroll, render and report sizes, until two more frames change nothing. */
+  const settle = async (): Promise<void> => {
+    let shown = '';
+    for (let frame = 0, same = 0; same < 2 && frame < 20; frame++) {
+      await nextFrame();
+      const before = shown;
+      const { scrollTop, scrollHeight } = scroller();
+      shown = JSON.stringify([scrollTop, scrollHeight, slot(), preview()]);
+      same = shown === before ? same + 1 : 0;
+    }
+  };
+
+  /** Render a list with rows of these heights, or 20 rows of 50px. */
+  const render = async (kind: string, heights?: number[]): Promise<ListOfRows> => {
+    fixture = TestBed.createComponent(ListOfRows);
+    const host = fixture.componentInstance;
+    host.kind.set(kind);
+    host.rows.set((heights ?? Array(20).fill(50)).map((height, i) => ({ id: `row-${i}`, height })));
+    host.measured.set(heights !== undefined);
+    fixture.autoDetectChanges();
+    await settle();
+    return host;
+  };
+
+  const pickUpItem = async (id: string): Promise<void> => {
+    press(' ', fixture.nativeElement.querySelector(`[data-draggable-id="${id}"]`));
+    await settle();
+  };
+
+  /** Render the list and pick up its first row. */
+  const pickUp = async (kind: string, heights?: number[]): Promise<ListOfRows> => {
+    const host = await render(kind, heights);
+    await pickUpItem('row-0');
+    return host;
+  };
+
+  return {
+    expectSlotInView,
+    moveToIndex: (index: number) => service.moveToIndex(index),
+    nextFrame,
+    pickUp,
+    pickUpItem,
+    press,
+    render,
+    scroller,
+    settle,
+    slot,
+    targetIndex: (): number | null => service.targetIndex(),
+  };
+}

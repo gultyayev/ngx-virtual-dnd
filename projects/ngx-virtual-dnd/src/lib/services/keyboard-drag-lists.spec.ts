@@ -1,0 +1,162 @@
+import { PLAIN_LISTS, useListOfRows, VIRTUAL_LISTS } from './keyboard-drag-lists.harness';
+
+describe('KeyboardDragService (in each kind of list)', () => {
+  const {
+    expectSlotInView,
+    moveToIndex,
+    nextFrame,
+    pickUp,
+    pickUpItem,
+    press,
+    render,
+    scroller,
+    settle,
+    slot,
+    targetIndex,
+  } = useListOfRows();
+
+  // Rows of 80, 20 and 110px, estimated at 50px until they render
+  const uneven = Array.from({ length: 60 }, (_, i) => [80, 20, 110][i % 3]);
+
+  it.each(VIRTUAL_LISTS)(
+    'shows the slot in %s, whose rows get measured on the way',
+    async (kind) => {
+      await pickUp(kind, uneven);
+
+      for (const index of [59, 55, 30, 0, 12]) {
+        moveToIndex(index);
+        await settle();
+        expectSlotInView(`slot ${index}`);
+      }
+    },
+  );
+
+  it.each([...VIRTUAL_LISTS, ...PLAIN_LISTS])(
+    'keeps the slot in view while the items of %s change',
+    async (kind) => {
+      const { rows } = await pickUp(kind, uneven);
+      moveToIndex(55);
+      await settle();
+
+      // Near its end, where the list gets shorter than it is scrolled
+      rows.update((items) => items.filter((_, i) => i === 0 || i > 20));
+      await settle();
+      expectSlotInView('items above it left');
+
+      rows.update((items) => {
+        const after = targetIndex()! + 1;
+        return [items[after], ...items.filter((_, i) => i !== after)];
+      });
+      await settle();
+      expectSlotInView('the item after it moved to the top');
+
+      // Sorted the other way round: the slot goes to the end, for which rows that scroll themselves
+      // have no room without a placeholder
+      rows.update((items) => [...items].reverse());
+      await settle();
+      expect(targetIndex()).toBe(39);
+      expect(scroller().scrollTop).toBe(scroller().scrollHeight - scroller().clientHeight);
+    },
+  );
+
+  it.each([...VIRTUAL_LISTS, ...PLAIN_LISTS])(
+    'keeps the slot in view when %s gets shorter',
+    async (kind) => {
+      const { height } = await pickUp(kind);
+      moveToIndex(10);
+      await settle();
+      expect(slot()!.top).toBe(150);
+
+      height.set(120);
+      await settle();
+
+      expectSlotInView();
+    },
+  );
+
+  it.each([...VIRTUAL_LISTS, ...PLAIN_LISTS])(
+    'keeps the top of an item taller than %s in view',
+    async (kind) => {
+      await render(
+        kind,
+        Array.from({ length: 20 }, (_, i) => (i === 2 ? 300 : 50)),
+      );
+      await pickUpItem('row-2');
+      expect(slot()!.top).toBe(0);
+
+      for (const key of ['ArrowDown', 'ArrowDown', 'ArrowUp']) {
+        press(key);
+        // From the first frame on: it does not go back and forth
+        for (let i = 0; i < 4; i++) {
+          await nextFrame();
+          expect(slot()?.top, `${key}, frame ${i}`).toBe(0);
+        }
+      }
+    },
+  );
+
+  it.each([...VIRTUAL_LISTS, ...PLAIN_LISTS])(
+    'stays where the user scrolls %s to',
+    async (kind) => {
+      const { rows, covered } = await pickUp(kind, uneven);
+      press('ArrowDown');
+      await settle();
+
+      scroller().scrollTop = 1500;
+      await settle();
+      expect(scroller().scrollTop).toBe(1500);
+
+      // Nor does a live update or a header that comes in bring the slot back
+      rows.update((items) => [{ id: 'new', height: 50 }, ...items]);
+      covered.set(40);
+      await settle();
+      expect(scroller().scrollTop).toBeGreaterThanOrEqual(1500);
+    },
+  );
+
+  // The browser scrolls the page with it (scroll anchoring), which is no scroll of the user
+  it.each([...VIRTUAL_LISTS, ...PLAIN_LISTS])(
+    'keeps the slot in view after a banner came in above %s',
+    async (kind) => {
+      const banner = document.body.insertBefore(
+        document.createElement('div'),
+        document.body.firstChild,
+      );
+      onTestFinished(() => {
+        banner.remove();
+        document.body.style.height = '';
+        window.scrollTo(0, 0);
+      });
+      banner.style.height = '1500px';
+      document.body.style.height = '5000px';
+      const { rows } = await pickUp(kind);
+      window.scrollBy(0, banner.getBoundingClientRect().bottom);
+      moveToIndex(15);
+      await settle();
+
+      const before = window.scrollY;
+      banner.style.height = '1580px';
+      await settle();
+      expect(window.scrollY).toBe(before + 80);
+
+      rows.update(([first, ...others]) => [
+        first,
+        ...Array.from({ length: 12 }, (_, i) => ({ id: `new-${i}`, height: 50 })),
+        ...others,
+      ]);
+      await settle();
+      expect(targetIndex()).toBe(27);
+      expectSlotInView();
+    },
+  );
+
+  it.each([...VIRTUAL_LISTS, ...PLAIN_LISTS])('starts with the whole slot in %s', async (kind) => {
+    await render(kind);
+    scroller().scrollTop = 20;
+    await settle();
+
+    await pickUpItem('row-0');
+
+    expect(scroller().scrollTop).toBe(0);
+  });
+});

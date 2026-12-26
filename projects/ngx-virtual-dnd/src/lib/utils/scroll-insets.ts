@@ -197,7 +197,7 @@ const CLIPPING_OVERFLOW = new Set(['hidden', 'clip', 'auto', 'scroll', 'overlay'
  * `absolute` those up to the nearest positioned one (a transform, which holds such an element too,
  * is not looked at).
  */
-function overflowClippers(element: Element): Element[] {
+export function overflowClippers(element: Element): Element[] {
   const { documentElement, body } = element.ownerDocument;
   const clippers: Element[] = [];
   let outOfStatic = false;
@@ -279,11 +279,19 @@ function shownUncoveredRect(container: Element): DOMRect | null {
 }
 
 /**
+ * How far to scroll (px) so a range shows that starts `top` px below the top of a view and ends
+ * `bottom` px below its bottom: no further than it takes. A range that doesn't fit shows its top.
+ */
+export function revealDelta(top: number, bottom: number): number {
+  return top < 0 ? top : bottom > 0 ? Math.min(top, bottom) : 0;
+}
+
+/**
  * Scroll the containers around `element` (itself included), nearest first and the page last, so
  * the vertical range `top`..`bottom` (viewport px) shows in the part of each nothing pinned over
  * its edges covers (see `uncoveredRect`), and of the scroll containers around it as far as they
- * can't scroll it there themselves (a header over it in one that doesn't scroll). A container
- * whose uncovered part is shorter than the range is left as it is.
+ * can't scroll it there themselves (a header over it in one that doesn't scroll). A range longer
+ * than that part shows its top (see `revealDelta`).
  */
 export function revealRange(element: Element, top: number, bottom: number): void {
   for (
@@ -295,7 +303,7 @@ export function revealRange(element: Element, top: number, bottom: number): void
       continue;
     }
     const own = shownUncoveredRect(container);
-    if (!own || own.height < bottom - top) {
+    if (!own) {
       continue;
     }
     // Clear of what each scroll container around it covers, as far as that one can't scroll the
@@ -320,7 +328,7 @@ export function revealRange(element: Element, top: number, bottom: number): void
       shownTop = own.top;
       shownBottom = own.bottom;
     }
-    const delta = top < shownTop ? top - shownTop : bottom > shownBottom ? bottom - shownBottom : 0;
+    const delta = revealDelta(top - shownTop, bottom - shownBottom);
     if (delta === 0) {
       continue;
     }
@@ -379,6 +387,29 @@ export function revealSideways(list: Element): void {
     left -= moved;
     right -= moved;
   }
+}
+
+/**
+ * Note where `scroller`, in which the rows of `list` scroll, and everything around it is scrolled
+ * to. The function returned tells whether nobody has scrolled the list since: all of it is still
+ * there, or at the end of a scroll range that got shorter, or the list still shows where it did,
+ * because the browser scrolled the page with what came in above it (scroll anchoring).
+ */
+export function noteScrollPositions(scroller: Element, list: Element): () => boolean {
+  const noted: [Element, number][] = [];
+  for (let current: Element | null = scroller; current; current = parentAcrossShadow(current)) {
+    noted.push([current, current.scrollTop]);
+  }
+  const { top } = list.getBoundingClientRect();
+  const scrollsList = scroller !== list && scroller.contains(list);
+
+  const isThere = ([element, scrollTop]: [Element, number]): boolean => {
+    const end = Math.max(0, element.scrollHeight - element.clientHeight);
+    return Math.abs(element.scrollTop - Math.min(scrollTop, end)) <= 1;
+  };
+  return () =>
+    noted.every(isThere) ||
+    (Math.abs(list.getBoundingClientRect().top - top) <= 1 && (scrollsList || isThere(noted[0])));
 }
 
 /**

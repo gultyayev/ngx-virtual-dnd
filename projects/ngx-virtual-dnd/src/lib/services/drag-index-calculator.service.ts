@@ -10,6 +10,7 @@ import { probePlaceholderIndex } from '../utils/placeholder-probe';
 import {
   ownUncoveredRect,
   readScrollInset,
+  revealDelta,
   revealRange,
   revealRangeAround,
   scrollAncestors,
@@ -259,13 +260,18 @@ export class DragIndexCalculatorService {
     return this.#getScrollGeometry(this.#resolveDroppable(droppableElement));
   }
 
+  /** The element a droppable's rows scroll in. */
+  getScrollElement(droppableElement: HTMLElement): HTMLElement {
+    return this.#resolveDroppable(droppableElement).scrollContainer;
+  }
+
   /**
    * Scroll a droppable's rows so the slot of `height` px at `index` (where the placeholder renders
    * before the item at that index) shows in full: inside the part of its scroll element that
    * shows (see `visibleRect`), below and above the content pinned over its edges. For lists that
-   * have no reveal of their own (`vdnd-virtual-scroll` has one), during a keyboard drag. The list
-   * itself doesn't scroll when less than the slot shows of it; the scroll containers around it
-   * then reveal the slot, and whatever of it the list's scroll range leaves hidden (see
+   * have no reveal of their own (`vdnd-virtual-scroll` has one), during a keyboard drag. When less
+   * than the slot shows of the list, the slot goes by the list's own edges; the scroll containers
+   * around it then reveal it there, and whatever of it the list's scroll range leaves hidden (see
    * `revealRangeAround`). A list without a registered strategy renders all its rows: see
    * #revealRenderedSlot.
    */
@@ -280,26 +286,22 @@ export class DragIndexCalculatorService {
     // Rows are placed relative to where the list starts in its scroll element (scrollTop below
     // has the space reserved above them subtracted), so offsets compare to it directly
     const { rect, scrollTop } = this.#getScrollGeometry(cache);
+    const { scrollContainer } = cache;
     const slotTop = strategy.getOffsetForIndex(index);
-    const slotBottom = slotTop + height;
-    const shown = visibleRect(cache.scrollContainer, rect);
+    const visible = visibleRect(scrollContainer, rect);
+    const fits = visible !== null && visible.height >= height;
+    const shown = fits ? visible : uncoveredRect(scrollContainer, rect);
     if (shown) {
-      const shownTop = scrollTop + (shown.top - rect.top);
-      const shownBottom = scrollTop + (shown.bottom - rect.top);
-      if (shownBottom - shownTop >= height) {
-        if (slotTop < shownTop) {
-          cache.scrollContainer.scrollTop += slotTop - shownTop;
-        } else if (slotBottom > shownBottom) {
-          cache.scrollContainer.scrollTop += slotBottom - shownBottom;
-        }
-      }
+      const slotY = rect.top + slotTop - scrollTop;
+      const delta = revealDelta(slotY - shown.top, slotY + height - shown.bottom);
+      if (delta !== 0) scrollContainer.scrollTop += delta;
     }
 
     // The list scrolls the slot no further than its own scroll range: at its first slot, a
     // page's sticky header can still cover it. The containers around it reveal the rest.
     const after = this.#getScrollGeometry(cache);
     const top = after.rect.top + slotTop - after.scrollTop;
-    revealRangeAround(cache.scrollContainer, top, top + height);
+    revealRangeAround(scrollContainer, top, top + height);
   }
 
   /**

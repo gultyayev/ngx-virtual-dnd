@@ -1354,12 +1354,5 @@ describe('KeyboardDragService', () => {
         50,
       );
     });
-
-    it('should leave the scroll alone while the slot stays', () => {
-      change('a b c d e');
-
-      expect(service.targetIndex()).toBe(2);
-      expect(revealSlot).not.toHaveBeenCalled();
-    });
   });
 });

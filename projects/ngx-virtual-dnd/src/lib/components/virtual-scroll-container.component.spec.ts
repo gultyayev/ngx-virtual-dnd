@@ -30,6 +30,7 @@ import { VDND_ANIMATION_CONFIG } from '../tokens/animation-config.token';
 import { DragPlaceholderComponent } from './drag-placeholder.component';
 import { DropAnimator } from '../utils/drop-animator';
 import { DragIndexCalculatorService } from '../services/drag-index-calculator.service';
+import { DroppableRegistryService } from '../services/droppable-registry.service';
 
 // Controlled ResizeObserver
 class MockResizeObserver {
@@ -910,38 +911,39 @@ describe('VirtualScrollContainerComponent', () => {
   });
 
   describe('keyboard drag autoscroll', () => {
-    /** Keyboard drag of `item-${sourceIndex}` inside this list (droppable 'list'). */
-    const startSameListKeyboardDrag = (sourceIndex: number): void => {
-      component.droppableId.set('list');
-      fixture.detectChanges();
+    let keyboardDrag: KeyboardDragService;
+    let unregister: () => void;
+
+    /** Keyboard drag of an item of `droppableId`, this list ('list') or another one. */
+    const startKeyboardDrag = (sourceIndex: number, droppableId = 'list'): void => {
       const item: DraggedItem = {
-        draggableId: `item-${sourceIndex}`,
-        droppableId: 'list',
+        draggableId: `${droppableId === 'list' ? 'item' : 'other'}-${sourceIndex}`,
+        droppableId,
         element: document.createElement('div'),
         height: 50,
         width: 200,
       };
-      // The placeholder starts in the item's own slot (placeholder index = source + 1)
-      dragStateService.startDrag(
-        item,
-        { x: 0, y: 0 },
-        { x: 0, y: 0 },
-        null,
-        'list',
-        null,
-        sourceIndex + 1,
-        sourceIndex,
-        true,
-      );
+      keyboardDrag.startKeyboardDrag(item, sourceIndex, 100, droppableId);
       fixture.detectChanges();
     };
 
+    beforeEach(() => {
+      keyboardDrag = TestBed.inject(KeyboardDragService);
+      component.droppableId.set('list');
+      const list: HTMLElement = fixture.nativeElement;
+      list.setAttribute('data-droppable-id', 'list');
+      unregister = TestBed.inject(DroppableRegistryService).register(list, 'list', 'g');
+      fixture.detectChanges();
+    });
+
+    afterEach(() => unregister());
+
     it('should keep the placeholder in view when moving down past the source', () => {
-      startSameListKeyboardDrag(0);
+      startKeyboardDrag(0);
 
       // Target 10 → placeholder index 11. Item 0's slot is excluded, so the placeholder
       // renders at [500, 550); the 300px viewport must end at its bottom edge.
-      dragStateService.setKeyboardTargetIndex(10);
+      keyboardDrag.moveToIndex(10);
       fixture.detectChanges();
 
       expect(virtualScrollComponent.getScrollTop()).toBe(550 - 300);
@@ -950,10 +952,10 @@ describe('VirtualScrollContainerComponent', () => {
 
     it('should keep the placeholder in view when moving up above the source', () => {
       virtualScrollComponent.scrollTo(2000);
-      startSameListKeyboardDrag(50);
+      startKeyboardDrag(50);
 
       // Target 10 (above the source) → placeholder index 10, rendered at [500, 550)
-      dragStateService.setKeyboardTargetIndex(10);
+      keyboardDrag.moveToIndex(10);
       fixture.detectChanges();
 
       expect(virtualScrollComponent.getScrollTop()).toBe(500);
@@ -970,10 +972,10 @@ describe('VirtualScrollContainerComponent', () => {
 
     it('should keep the placeholder above the space covered at the bottom', () => {
       component.scrollInsetBottom.set(30);
-      startSameListKeyboardDrag(0);
+      startKeyboardDrag(0);
 
       // Placeholder at [500, 550): the 270px left uncovered must end at its bottom edge
-      dragStateService.setKeyboardTargetIndex(10);
+      keyboardDrag.moveToIndex(10);
       fixture.detectChanges();
 
       expect(virtualScrollEl.scrollTop).toBe(550 - 270);
@@ -982,11 +984,11 @@ describe('VirtualScrollContainerComponent', () => {
     it('should keep the placeholder below the space covered at the top', () => {
       component.scrollInsetTop.set(40);
       virtualScrollComponent.scrollTo(2000);
-      startSameListKeyboardDrag(50);
+      startKeyboardDrag(50);
 
       // Placeholder at [500, 550) of the rows, which start below the 40px: it must start 40px
       // below the top edge
-      dragStateService.setKeyboardTargetIndex(10);
+      keyboardDrag.moveToIndex(10);
       fixture.detectChanges();
 
       expect(virtualScrollEl.scrollTop).toBe(40 + 500 - 40);
@@ -994,10 +996,10 @@ describe('VirtualScrollContainerComponent', () => {
 
     it.each([Number.NaN, -30])('should treat a bottom inset of %p as none', (inset) => {
       component.scrollInsetBottom.set(inset);
-      startSameListKeyboardDrag(0);
+      startKeyboardDrag(0);
 
       // Placeholder at [500, 550): the 300px viewport must end at its bottom edge
-      dragStateService.setKeyboardTargetIndex(10);
+      keyboardDrag.moveToIndex(10);
       fixture.detectChanges();
 
       expect(virtualScrollEl.scrollTop).toBe(550 - 300);
@@ -1007,10 +1009,10 @@ describe('VirtualScrollContainerComponent', () => {
     it.each([Number.NaN, -30])('should treat a top inset of %p as none', (inset) => {
       component.scrollInsetTop.set(inset);
       virtualScrollComponent.scrollTo(2000);
-      startSameListKeyboardDrag(50);
+      startKeyboardDrag(50);
 
       // Placeholder at [500, 550): the viewport must start at its top edge
-      dragStateService.setKeyboardTargetIndex(10);
+      keyboardDrag.moveToIndex(10);
       fixture.detectChanges();
 
       expect(virtualScrollEl.scrollTop).toBe(500);
@@ -1062,10 +1064,10 @@ describe('VirtualScrollContainerComponent', () => {
       it('should keep the placeholder below it', () => {
         page.setAttribute('data-scroll-inset-top', '160');
         virtualScrollComponent.scrollTo(2000);
-        startSameListKeyboardDrag(50);
+        startKeyboardDrag(50);
 
         // Placeholder at [500, 550): it must start 60px below the list's top edge
-        dragStateService.setKeyboardTargetIndex(10);
+        keyboardDrag.moveToIndex(10);
         fixture.detectChanges();
 
         expect(virtualScrollEl.scrollTop).toBe(500 - 60);
@@ -1074,9 +1076,9 @@ describe('VirtualScrollContainerComponent', () => {
       it('should keep the placeholder in its own uncovered part while all of it is covered', () => {
         page.setAttribute('data-scroll-inset-top', '400');
         virtualScrollComponent.scrollTo(2000);
-        startSameListKeyboardDrag(50);
+        startKeyboardDrag(50);
 
-        dragStateService.setKeyboardTargetIndex(10);
+        keyboardDrag.moveToIndex(10);
         fixture.detectChanges();
 
         expect(virtualScrollEl.scrollTop).toBe(500);
@@ -1084,22 +1086,7 @@ describe('VirtualScrollContainerComponent', () => {
     });
 
     it('should scroll on the arrow key itself, before change detection runs', () => {
-      component.droppableId.set('list');
-      fixture.detectChanges();
-      const keyboardDrag = TestBed.inject(KeyboardDragService);
-      keyboardDrag.startKeyboardDrag(
-        {
-          draggableId: 'item-0',
-          droppableId: 'list',
-          element: document.createElement('div'),
-          height: 50,
-          width: 200,
-        },
-        0,
-        100,
-        'list',
-      );
-      fixture.detectChanges();
+      startKeyboardDrag(0);
 
       // A drop can arrive before the next render, so each move must scroll right away.
       // Target 10 → placeholder at [500, 550) → the 300px viewport ends at 550.
@@ -1112,23 +1099,7 @@ describe('VirtualScrollContainerComponent', () => {
     });
 
     it('should scroll the list a keyboard drag moves into, before change detection runs', () => {
-      component.droppableId.set('list');
-      fixture.detectChanges();
-      const keyboardDrag = TestBed.inject(KeyboardDragService);
-      keyboardDrag.startKeyboardDrag(
-        {
-          draggableId: 'other-0',
-          droppableId: 'other',
-          element: document.createElement('div'),
-          height: 50,
-          width: 200,
-        },
-        0,
-        100,
-        'other',
-      );
-      dragStateService.setKeyboardTargetIndex(20);
-      fixture.detectChanges();
+      startKeyboardDrag(0, 'other');
 
       // Target 20 in another list → placeholder at [1000, 1050)
       keyboardDrag.moveToDroppable('list', 20, 100);
@@ -1139,26 +1110,9 @@ describe('VirtualScrollContainerComponent', () => {
     it('should reveal the placeholder again once it renders past the last row', async () => {
       const itemCount = 20;
       component.items.set(generateItems(itemCount));
-      component.droppableId.set('list');
       fixture.detectChanges();
       virtualScrollComponent.scrollTo(itemCount * 50 - 300);
-      fixture.detectChanges();
-
-      const keyboardDrag = TestBed.inject(KeyboardDragService);
-      keyboardDrag.startKeyboardDrag(
-        {
-          draggableId: 'other-0',
-          droppableId: 'other',
-          element: document.createElement('div'),
-          height: 50,
-          width: 200,
-        },
-        0,
-        100,
-        'other',
-      );
-      dragStateService.setKeyboardTargetIndex(itemCount);
-      fixture.detectChanges();
+      startKeyboardDrag(0, 'other');
 
       // Enter this list at its end: the placeholder goes after the last row, at [1000, 1050)
       keyboardDrag.moveToDroppable('list', itemCount, itemCount);
@@ -1171,8 +1125,6 @@ describe('VirtualScrollContainerComponent', () => {
     });
 
     it('should not scroll to the placeholder during a pointer drag', () => {
-      component.droppableId.set('list');
-      fixture.detectChanges();
       dragStateService.startDrag(
         {
           draggableId: 'item-0',
