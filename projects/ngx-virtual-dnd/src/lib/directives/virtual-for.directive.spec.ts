@@ -2402,11 +2402,13 @@ describe('VirtualForDirective (placeholder slot outside the rows of a vdnd-virtu
   selector: 'vdnd-test-shadow-list',
   encapsulation: ViewEncapsulation.ShadowDom,
   template: `
-    @if (open()) {
-      <ng-container *vdndVirtualFor="let item of items; trackBy: trackByFn; itemHeight: 50">
-        <div (animate.leave)="leaving().push($event)">{{ item }}</div>
-      </ng-container>
-    }
+    <section>
+      @if (open()) {
+        <ng-container *vdndVirtualFor="let item of items; trackBy: trackByFn; itemHeight: 50">
+          <div (animate.leave)="leaving().push($event)">{{ item }}</div>
+        </ng-container>
+      }
+    </section>
   `,
   imports: [VirtualForDirective],
 })
@@ -2455,7 +2457,7 @@ class ShadowListComponent {
         </ng-container>
       }
     </div>
-    <div class="shadow-rows" vdndScrollable style="position: relative">
+    <div class="shadow-rows" vdndScrollable>
       <vdnd-test-shadow-list [open]="open()" [leaving]="leaving" />
     </div>
   `,
@@ -2561,14 +2563,32 @@ describe('VirtualForDirective (removed with a leave animation)', () => {
     expect(list('.animated-rows').style.position).toBe('');
   });
 
+  it('scrolls rows in a shadow root with the scroll container around it', () => {
+    const scroller = list('.shadow-rows');
+    const rows = scroller.querySelector('vdnd-test-shadow-list')!.shadowRoot!;
+    const row = rows.querySelector('div:not(.vdnd-virtual-for-spacer)')!;
+    const { top } = row.getBoundingClientRect();
+
+    scroller.scrollTop = 30;
+
+    expect(row.getBoundingClientRect().top).toBe(top - 30);
+  });
+
   it('gives up the scroll range of rows in a shadow root when their leave animations end', async () => {
-    expect(list('.shadow-rows').scrollHeight).toBe(40 * 50);
+    const scroller = list('.shadow-rows');
+    expect(scroller.scrollHeight).toBe(40 * 50);
 
     host.open.set(false);
     fixture.detectChanges();
-    await endLeaveAnimations();
+    expect(scroller.style.position).toBe('relative');
+    // Only theirs, so that nothing leaves the page outside the shadow root
+    for (const event of host.leaving) {
+      if (event.target.getRootNode() instanceof ShadowRoot) event.animationComplete();
+    }
+    await nextAnimationFrame();
 
-    expect(list('.shadow-rows').scrollHeight).toBe(200);
+    expect(scroller.scrollHeight).toBe(200);
+    expect(scroller.style.position).toBe('');
   });
 
   // The scroll range ends below the last row's margin, which only the spacer reaches

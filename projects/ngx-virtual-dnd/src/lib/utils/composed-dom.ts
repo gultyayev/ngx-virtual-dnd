@@ -59,9 +59,9 @@ export function shadowRootsAround(node: Node): ShadowRoot[] {
   return roots;
 }
 
-/** The parent element of `element`, or its shadow host when it is at the top of a shadow tree. */
-export function parentAcrossShadow(element: Element): Element | null {
-  return element.parentElement ?? shadowHostOf(element);
+/** The parent element of `node`, or its shadow host when it is at the top of a shadow tree. */
+export function parentAcrossShadow(node: Node): Element | null {
+  return node.parentElement ?? shadowHostOf(node);
 }
 
 /**

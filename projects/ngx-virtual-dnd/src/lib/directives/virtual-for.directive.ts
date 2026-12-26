@@ -32,6 +32,7 @@ import type { VirtualScrollStrategy } from '../models/virtual-scroll-strategy';
 import { FixedHeightStrategy } from '../strategies/fixed-height.strategy';
 import { DynamicHeightStrategy } from '../strategies/dynamic-height.strategy';
 import { bindListStrategy, createHeightStrategy } from '../strategies/strategy-binding';
+import { parentAcrossShadow } from '../utils/composed-dom';
 import { injectShiftAnimator } from '../utils/shift-animator';
 import { onceRemoved } from '../utils/once-removed';
 import { createRowMeasurer } from '../rendering/row-measurer';
@@ -63,7 +64,7 @@ export interface VirtualForContext<T> {
 const positionedScrollContainers = new WeakMap<HTMLElement, { users: number; saved: string }>();
 
 /** Whether an element (in the page) is positioned: a containing block for absolute children. */
-function isPositioned(element: HTMLElement): boolean {
+function isPositioned(element: Element): boolean {
   const position = getComputedStyle(element).position;
   return position !== '' && position !== 'static';
 }
@@ -486,7 +487,7 @@ export class VirtualForDirective<T> implements OnInit, OnDestroy {
     if (!scrollElement.isConnected) return false;
     this.#hasPositionedScrollContainer = true;
 
-    let element = (this.#elementRef.nativeElement as Comment).parentElement;
+    let element = parentAcrossShadow(this.#elementRef.nativeElement as Comment);
     while (element) {
       if (element === scrollElement) {
         const positioned = positionedScrollContainers.get(scrollElement);
@@ -504,7 +505,7 @@ export class VirtualForDirective<T> implements OnInit, OnDestroy {
         break;
       }
       if (isPositioned(element)) break;
-      element = element.parentElement;
+      element = parentAcrossShadow(element);
     }
     return true;
   }
