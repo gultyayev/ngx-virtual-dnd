@@ -1765,6 +1765,40 @@ describe('VirtualScrollContainerComponent (item IDs)', () => {
     expect(renderedIndices()).toEqual([...Array.from({ length: 10 }, (_, i) => i), 500]);
   });
 
+  // The placeholder's gap pushes the rows below it down, the ones out of the rendered rows too
+  it.each([
+    ['another list', 'other-list', 'elsewhere-2', 2, 600],
+    ['this list', 'list', 'item-2', 3, 550],
+  ])(
+    'places a sticky item below the slot of a tall one dragged from %s',
+    async (_from, droppableId, draggableId, placeholderIndex, top) => {
+      host.dynamicItemHeight.set(true);
+      host.stickyItemIds.set(['item-18']);
+      render();
+      strategy().setMeasuredHeight('item-2', droppableId === 'list' ? 300 : 50);
+      const element = document.createElement('div');
+      dragState.startDrag(
+        { draggableId, droppableId, element, height: 300, width: 100 },
+        undefined,
+        undefined,
+        null,
+        'list',
+        null,
+        placeholderIndex,
+        2,
+      );
+      render();
+
+      await scrollTo(600);
+
+      const native = fixture.nativeElement as HTMLElement;
+      const row = native.querySelector('[data-index="18"]')!.getBoundingClientRect();
+      const list = native.querySelector('vdnd-virtual-scroll')!.getBoundingClientRect();
+      expect(renderedIndices()).not.toContain(17);
+      expect(row.top - list.top).toBe(top);
+    },
+  );
+
   it('follows a sticky item to its new index when the items change', () => {
     host.stickyItemIds.set(['item-500']);
     render();

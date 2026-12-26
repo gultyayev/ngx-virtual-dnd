@@ -991,6 +991,7 @@ export class VirtualScrollContainerComponent<T>
     // The automatic sticky row is already hidden by its draggable and takes no space.
     if (!this.#liftedRows.size && !this.stickyItemIds().length) return;
     const { start, end } = this.#rowWindow.range();
+    const gap = this.#rowWindow.gap();
     const strategy = this.#strategy();
     const lifted = new Map<HTMLElement, ReturnType<typeof liftRow>>();
     for (const { view } of this.#rowRenderer.rows) {
@@ -1003,9 +1004,11 @@ export class VirtualScrollContainerComponent<T>
       if (!element) continue;
       const row = this.#liftedRows.get(element) ?? liftRow(element.style);
       lifted.set(element, row);
-      // Relative to the content wrapper, which starts where the first rendered row does
-      const top = `${strategy.getOffsetForIndex(index) - strategy.getOffsetForIndex(start)}px`;
-      row.move(top);
+      // Relative to the content wrapper, which starts at the offset of the first rendered row. The
+      // offsets leave out the placeholder's gap, which pushes down every row from its index on.
+      const pushed = gap !== null && index >= gap.index ? gap.height : 0;
+      const offset = strategy.getOffsetForIndex(index) - strategy.getOffsetForIndex(start);
+      row.move(`${offset + pushed}px`);
     }
     for (const [element, row] of this.#liftedRows) {
       if (!lifted.has(element)) row.restore();
