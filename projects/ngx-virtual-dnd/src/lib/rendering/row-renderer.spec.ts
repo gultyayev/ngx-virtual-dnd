@@ -1,0 +1,98 @@
+import { Component, TemplateRef, viewChild, ViewContainerRef } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { RowRenderer } from './row-renderer';
+
+interface LabelContext {
+  $implicit: string;
+}
+
+@Component({
+  template: `
+    <ng-template #row let-label>
+      <div class="row">{{ label }}</div>
+    </ng-template>
+    <ng-container #outlet />
+  `,
+})
+class RowsHostComponent {
+  readonly template = viewChild.required<TemplateRef<LabelContext>>('row');
+  readonly outlet = viewChild.required('outlet', { read: ViewContainerRef });
+}
+
+describe('RowRenderer', () => {
+  let host: RowsHostComponent;
+  let root: HTMLElement;
+  let renderer: RowRenderer<LabelContext>;
+
+  const rows = (): HTMLElement[] => [...root.querySelectorAll<HTMLElement>('.row')];
+
+  /** Render a recycled row per key, which it shows */
+  const render = (keys: string[]): void => {
+    const entries = keys.map((key) => ({ key, context: { $implicit: key } }));
+    const options = { recycle: true, viewCheckPending: false };
+    renderer.render(host.outlet(), host.template(), entries, options);
+  };
+
+  beforeEach(() => {
+    const fixture = TestBed.createComponent(RowsHostComponent);
+    fixture.detectChanges();
+    host = fixture.componentInstance;
+    root = fixture.nativeElement;
+    renderer = new RowRenderer({ shiftAnimator: null, draggedElement: () => undefined });
+  });
+
+  it('keeps at most ten spare rows', () => {
+    const keys = Array.from({ length: 30 }, (_, i) => `k${i}`);
+    render(keys);
+    const rendered = rows();
+
+    render(keys.slice(0, 5));
+    render(keys);
+
+    // The five rows that stayed and the ten spare ones
+    expect(rows().length).toBe(30);
+    expect(rows().filter((row) => rendered.includes(row)).length).toBe(15);
+  });
+
+  it('gives each of the rows that share a key its own view back', () => {
+    render(['a', 'a', 'b']);
+    const rendered = rows();
+
+    render(['b', 'a', 'a']);
+
+    expect(rows().map((row) => rendered.indexOf(row))).toEqual([2, 0, 1]);
+  });
+
+  it('takes over the rows of a render that a failing row cut short', () => {
+    const outlet = host.outlet();
+    const create = outlet.createEmbeddedView.bind(outlet);
+    vi.spyOn(outlet, 'createEmbeddedView').mockImplementation(
+      (template: TemplateRef<unknown>, context?: unknown, options?: unknown) => {
+        if ((context as LabelContext).$implicit === 'bad') throw new Error('bad row');
+        return create(template, context, options as number);
+      },
+    );
+    render(['b']);
+    const texts = (): (string | null)[] => rows().map((row) => row.textContent);
+
+    expect(() => render(['a', 'bad', 'b'])).toThrow('bad row');
+    expect(texts()).toEqual(['a', 'b']);
+
+    render(['b', 'c']);
+    expect(texts()).toEqual(['b', 'c']);
+  });
+
+  it('leaves a placeholder that is in its slot where it is', () => {
+    render(['a', 'b', 'c']);
+    const placeholder = document.createElement('div');
+    renderer.placeBefore(host.outlet(), 1, placeholder);
+    expect(rows()[0].nextElementSibling).toBe(placeholder);
+    expect(rows()[1].previousElementSibling).toBe(placeholder);
+
+    const changes = new MutationObserver(() => undefined);
+    changes.observe(root, { childList: true, subtree: true });
+    renderer.placeBefore(host.outlet(), 1, placeholder);
+
+    expect(changes.takeRecords()).toEqual([]);
+  });
+});

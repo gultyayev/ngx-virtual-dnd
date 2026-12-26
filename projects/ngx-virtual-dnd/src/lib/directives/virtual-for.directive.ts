@@ -32,8 +32,8 @@ import { DynamicHeightStrategy } from '../strategies/dynamic-height.strategy';
 import { bindListStrategy, createHeightStrategy } from '../strategies/strategy-binding';
 import { VDND_ANIMATION_CONFIG } from '../tokens/animation-config.token';
 import { ShiftAnimationEntry, ShiftAnimator } from '../utils/shift-animator';
-import { createRowWindow } from '../rendering/row-window';
-import { RenderEntry, VirtualForRowRenderer } from '../rendering/virtual-for-row-renderer';
+import { createRowWindow, PlaceholderGap } from '../rendering/row-window';
+import { rootElements, RowEntry, RowRenderer } from '../rendering/row-renderer';
 import { hasViewportChanges } from '../utils/viewport-changes';
 
 /**
@@ -63,9 +63,6 @@ function isPositioned(element: HTMLElement): boolean {
   const position = getComputedStyle(element).position;
   return position !== '' && position !== 'static';
 }
-
-/** Render-queue key of the placeholder entry */
-const PLACEHOLDER_KEY = '__placeholder__';
 
 /**
  * A structural directive for virtual scrolling within custom scroll containers.
@@ -145,25 +142,21 @@ export class VirtualForDirective<T> implements OnInit, OnDestroy {
   /** Whether we're inside a viewport component (use wrapper positioning) */
   readonly #useViewportPositioning = this.#viewport !== null;
 
-  /** The rows (see VirtualForRowRenderer) */
-  readonly #rowRenderer = new VirtualForRowRenderer<T>({
-    viewContainer: this.#viewContainer,
-    template: this.#templateRef,
-    positionRows: !this.#useViewportPositioning,
+  /** The rows, which it always recycles */
+  readonly #rowRenderer = new RowRenderer<VirtualForContext<T>>({
     shiftAnimator: this.#shiftAnimator,
     draggedElement: () => this.#dragState.draggedItem()?.element,
-    observe: (view, key) => this.#observeViewElements(view, key),
-    unobserve: (view) => this.#unobserveViewElements(view),
+    rowLeaves: (view) => this.#stopMeasuringRow(view),
   });
+
+  /** The offset each row element was last positioned at (see #layoutRows) */
+  readonly #positionedAt = new WeakMap<HTMLElement, number>();
 
   /** Single spacer element for scroll height */
   #spacer: HTMLDivElement | null = null;
 
   /** Placeholder element for drag operations */
   #placeholder: HTMLDivElement | null = null;
-
-  /** Whether placeholder is currently in the DOM */
-  #placeholderInDom = false;
 
   /** Whether this directive counts as a user of the position it set on the scroll container */
   #usesScrollContainerPosition = false;
@@ -278,7 +271,7 @@ export class VirtualForDirective<T> implements OnInit, OnDestroy {
 
   /**
    * Which rows to render and the gap the placeholder opens among them. Without a viewport,
-   * `layoutRows` moves the absolutely positioned rows by the gap; with one, the placeholder pushes
+   * #layoutRows moves the absolutely positioned rows by the gap; with one, the placeholder pushes
    * them in the flow.
    */
   readonly #rowWindow = createRowWindow({
@@ -458,7 +451,10 @@ export class VirtualForDirective<T> implements OnInit, OnDestroy {
   ngOnDestroy(): void {
     this.#viewportChangeCleanup?.();
     this.#inFlowViewport?.setPlaceholderGap(0);
-    this.#rowRenderer.destroy();
+    this.#rowRenderer.destroyPool();
+    for (const { view } of this.#rowRenderer.rows) {
+      view.destroy();
+    }
 
     // Clean up spacer element (only if we created one)
     this.#spacer?.remove();
@@ -485,17 +481,12 @@ export class VirtualForDirective<T> implements OnInit, OnDestroy {
     });
   }
 
-  /** Rendered item root elements (keyed by trackBy key) plus the placeholder. */
+  /** The rendered rows' elements and the placeholder. */
   *#shiftAnimationEntries(): Iterable<ShiftAnimationEntry> {
-    for (const [key, view] of this.#rowRenderer.views) {
-      for (const node of view.rootNodes) {
-        if (node instanceof HTMLElement) {
-          yield [key, node];
-        }
-      }
-    }
-    if (this.#placeholder && this.#placeholderInDom) {
-      yield [PLACEHOLDER_KEY, this.#placeholder];
+    yield* this.#rowRenderer.shiftEntries();
+    const placeholder = this.#placeholder;
+    if (placeholder?.isConnected) {
+      yield [placeholder, placeholder];
     }
   }
 
@@ -600,8 +591,8 @@ export class VirtualForDirective<T> implements OnInit, OnDestroy {
   /** Create the ResizeObserver and observe the items already rendered. */
   #startMeasuring(): void {
     this.#setupResizeObserver();
-    for (const [key, view] of this.#rowRenderer.views) {
-      this.#observeViewElements(view, key);
+    for (const { key, view } of this.#rowRenderer.rows) {
+      this.#measureRow(key, rootElements(view));
     }
   }
 
@@ -633,38 +624,25 @@ export class VirtualForDirective<T> implements OnInit, OnDestroy {
     });
   }
 
-  /**
-   * Observe an element's root nodes for height changes.
-   */
-  #observeViewElements(view: EmbeddedViewRef<VirtualForContext<T>>, key: unknown): void {
+  /** Observe a row's root elements for height changes, as the row with this key. */
+  #measureRow(key: unknown, elements: readonly HTMLElement[]): void {
     if (!this.#resizeObserver) return;
 
-    for (const node of view.rootNodes) {
-      if (node instanceof HTMLElement) {
-        const existingKey = this.#observedElements.get(node);
-        if (Object.is(existingKey, key)) {
-          continue;
-        }
-        if (existingKey !== undefined) {
-          this.#resizeObserver.unobserve(node);
-        }
-        this.#observedElements.set(node, key);
-        this.#resizeObserver.observe(node, { box: 'border-box' });
-      }
+    for (const element of elements) {
+      // An observed element has this key: a row that leaves stops being observed
+      if (this.#observedElements.has(element)) continue;
+      this.#observedElements.set(element, key);
+      this.#resizeObserver.observe(element, { box: 'border-box' });
     }
   }
 
-  /**
-   * Stop observing an element's root nodes.
-   */
-  #unobserveViewElements(view: EmbeddedViewRef<VirtualForContext<T>>): void {
+  /** Stop observing the root elements of a row that leaves. */
+  #stopMeasuringRow(view: EmbeddedViewRef<VirtualForContext<T>>): void {
     if (!this.#resizeObserver) return;
 
-    for (const node of view.rootNodes) {
-      if (node instanceof HTMLElement) {
-        this.#observedElements.delete(node);
-        this.#resizeObserver.unobserve(node);
-      }
+    for (const element of rootElements(view)) {
+      this.#observedElements.delete(element);
+      this.#resizeObserver.unobserve(element);
     }
   }
 
@@ -705,7 +683,7 @@ export class VirtualForDirective<T> implements OnInit, OnDestroy {
     // Everything the rows and the placeholder are rendered from. While none of it changed there
     // is nothing to reconcile: a scroll within the rendered range (most scroll events), and the
     // effect's run after #renderNow rendered a change in its scroll event. The rows are still
-    // positioned and measured, which costs nothing for rows that are (see layoutRows).
+    // positioned and measured, which costs nothing for rows that are (see #layoutRows).
     const rendered: readonly unknown[] = [
       items,
       start,
@@ -722,7 +700,7 @@ export class VirtualForDirective<T> implements OnInit, OnDestroy {
     ];
     const previous = this.#rendered;
     if (previous && rendered.every((value, i) => Object.is(value, previous[i]))) {
-      this.#rowRenderer.layoutRows(strategy, gap);
+      this.#layoutRows(strategy, gap);
       return;
     }
     this.#rendered = rendered;
@@ -733,29 +711,68 @@ export class VirtualForDirective<T> implements OnInit, OnDestroy {
     // Notify viewport of render start index for wrapper positioning
     this.#notifyViewportRenderStart(start);
 
-    // 1. Build the list of items to render
-    const itemsToRender = this.#calculateItemsToRender({
+    // 1. Build the list of rows to render
+    const { rows, placeholderSlot } = this.#calculateRowsToRender({
       items,
       start,
       end,
-      showPlaceholder,
       placeholderIndex,
       shouldKeepDragged,
       draggedIndex,
     });
 
     // Remove placeholder from DOM if not needed
-    if (!showPlaceholder && this.#placeholderInDom && this.#placeholder) {
-      this.#placeholder.remove();
-      this.#placeholderInDom = false;
+    if (!showPlaceholder) {
+      this.#placeholder?.remove();
     }
 
-    // 2. Reconcile views with the DOM. Without a viewport, the rows at or after the placeholder
-    // move down by its height (with a viewport, the placeholder pushes them in the flow).
-    const placeholderDomPosition = this.#rowRenderer.render(itemsToRender, strategy, gap);
+    // 2. Reconcile views with the DOM
+    this.#rowRenderer.render(this.#viewContainer, this.#templateRef, rows, {
+      recycle: true,
+      viewCheckPending: false,
+    });
+    this.#layoutRows(strategy, gap);
 
     // 3. Position placeholder in DOM
-    this.#positionPlaceholder(showPlaceholder, placeholderDomPosition, strategy, placeholderIndex);
+    if (showPlaceholder) {
+      this.#positionPlaceholder(placeholderSlot, strategy, placeholderIndex);
+    }
+  }
+
+  /**
+   * Position and measure the rendered rows: all #updateViews leaves to do when nothing it renders
+   * them from changed (a scroll within the rendered range). Without a viewport, each row is
+   * positioned absolutely at its offset, and those at or after the gap move down by its height
+   * (with a viewport, the placeholder pushes them in the flow). Run after the rows are checked,
+   * which creates the root nodes of a row whose root is in a control flow block (`@if`), or
+   * replaces them.
+   */
+  #layoutRows(strategy: VirtualScrollStrategy, gap: PlaceholderGap | null): void {
+    for (const { key, view } of this.#rowRenderer.rows) {
+      if (view.destroyed) continue;
+      const elements = rootElements(view);
+      if (!this.#useViewportPositioning) {
+        const { index } = view.context;
+        const offset = strategy.getOffsetForIndex(index);
+        this.#positionRow(elements, gap && index >= gap.index ? offset + gap.height : offset);
+      }
+      this.#measureRow(key, elements);
+    }
+  }
+
+  /**
+   * Position a row's root elements absolutely, unless they are at that offset already: a row
+   * keeps its offset through most renders.
+   */
+  #positionRow(elements: readonly HTMLElement[], offset: number): void {
+    for (const element of elements) {
+      if (this.#positionedAt.get(element) === offset) continue;
+      this.#positionedAt.set(element, offset);
+      element.style.position = 'absolute';
+      element.style.top = `${offset}px`;
+      element.style.left = '0';
+      element.style.right = '0';
+    }
   }
 
   /**
@@ -768,151 +785,89 @@ export class VirtualForDirective<T> implements OnInit, OnDestroy {
   }
 
   /**
-   * Calculate the list of items to render, including placeholder positioning
-   * and keeping the dragged item alive when scrolled out of range.
+   * Calculate the rows to render, and the row the placeholder goes before (their count: after the
+   * last one, -1: none). The dragged item keeps its row when scrolled out of range.
    */
-  #calculateItemsToRender(params: {
+  #calculateRowsToRender(params: {
     items: T[];
     start: number;
     end: number;
-    showPlaceholder: boolean;
     placeholderIndex: number;
     shouldKeepDragged: boolean;
     draggedIndex: number;
-  }): RenderEntry<T>[] {
-    const {
-      items,
-      start,
-      end,
-      showPlaceholder,
-      placeholderIndex,
-      shouldKeepDragged,
-      draggedIndex,
-    } = params;
+  }): { rows: RowEntry<VirtualForContext<T>>[]; placeholderSlot: number } {
+    const { items, start, end, placeholderIndex, shouldKeepDragged, draggedIndex } = params;
     const trackByFn = this.vdndVirtualForTrackBy();
-    const itemsToRender: RenderEntry<T>[] = [];
-    const placeholder: RenderEntry<T> | null =
-      showPlaceholder && placeholderIndex >= 0
-        ? {
-            type: 'placeholder',
-            key: PLACEHOLDER_KEY,
-            context: null,
-            visualIndex: placeholderIndex,
-          }
-        : null;
+    const count = items.length;
+    const lastInRange = Math.min(end, count - 1);
+    const rows: RowEntry<VirtualForContext<T>>[] = [];
+    const keys = new Set<unknown>();
+    const addRow = (key: unknown, index: number, first: boolean, last: boolean): void => {
+      rows.push({ key, context: { $implicit: items[index], index, first, last, count } });
+    };
 
     // The placeholder goes where the whole list has it: before the item at its index, before the
     // rows when its slot is above them and after them when below. A slot that a jump moved out of
     // the range never leaves it among the rows: with a viewport, it would push them out of place.
-    if (placeholder && placeholderIndex < start) {
-      itemsToRender.push(placeholder);
-    }
-
-    // Build render list for visible range
-    for (let i = start; i <= end && i < items.length; i++) {
-      // Insert placeholder before item at placeholderIndex
-      if (placeholder && placeholderIndex === i) {
-        itemsToRender.push(placeholder);
+    let placeholderSlot = placeholderIndex >= 0 && placeholderIndex < start ? 0 : -1;
+    for (let i = start; i <= lastInRange; i++) {
+      if (i === placeholderIndex) {
+        placeholderSlot = rows.length;
       }
-
-      const item = items[i];
-      itemsToRender.push({
-        type: 'item',
-        key: trackByFn(i, item),
-        context: {
-          $implicit: item,
-          index: i,
-          first: i === start,
-          last: i === end || i === items.length - 1,
-          count: items.length,
-        },
-        visualIndex: i,
-      });
+      const key = trackByFn(i, items[i]);
+      if (keys.has(key)) {
+        this.#warnDuplicateTrackByKey(key);
+        continue;
+      }
+      keys.add(key);
+      addRow(key, i, i === start, i === lastInRange);
     }
-
-    // After the rows: a slot below them or past the last item
-    if (placeholder && placeholderIndex > Math.min(end, items.length - 1)) {
-      itemsToRender.push(placeholder);
+    if (placeholderIndex > lastInRange) {
+      placeholderSlot = rows.length;
     }
 
     // Keep dragged item view alive when scrolled out of range
     if (shouldKeepDragged && (draggedIndex < start || draggedIndex > end)) {
-      const draggedItem = items[draggedIndex];
-      const draggedKey = trackByFn(draggedIndex, draggedItem);
-      const alreadyRendered = itemsToRender.some(
-        (entry) => entry.type === 'item' && entry.key === draggedKey,
-      );
-      if (!alreadyRendered) {
-        itemsToRender.push({
-          type: 'item',
-          key: draggedKey,
-          context: {
-            $implicit: draggedItem,
-            index: draggedIndex,
-            first: draggedIndex === 0,
-            last: draggedIndex === items.length - 1,
-            count: items.length,
-          },
-          visualIndex: draggedIndex,
-        });
+      const key = trackByFn(draggedIndex, items[draggedIndex]);
+      if (!keys.has(key)) {
+        addRow(key, draggedIndex, draggedIndex === 0, draggedIndex === count - 1);
       }
     }
 
-    return itemsToRender;
+    return { rows, placeholderSlot };
   }
 
-  /**
-   * Position the placeholder element in the DOM at the correct index.
-   */
+  /** Only the first item with a key renders, with a warning in dev mode. */
+  #warnDuplicateTrackByKey(key: unknown): void {
+    if (isDevMode()) {
+      console.warn(
+        `[ngx-virtual-dnd] Duplicate trackBy key detected in vdndVirtualFor: ${String(key)}. ` +
+          'Skipping duplicate item to avoid view reconciliation errors.',
+      );
+    }
+  }
+
+  /** Put the placeholder before the row at `slot` (see #calculateRowsToRender), in its gap. */
   #positionPlaceholder(
-    showPlaceholder: boolean,
-    placeholderDomPosition: number,
+    slot: number,
     strategy: VirtualScrollStrategy,
     placeholderIndex: number,
   ): void {
-    if (!showPlaceholder || !this.#placeholder) {
+    const placeholder = this.#placeholder;
+    if (!placeholder) {
       return;
     }
 
     // Use the dragged item's height if available, otherwise use strategy height
-    this.#placeholder.style.height = `${this.#placeholderHeight(strategy, placeholderIndex)}px`;
+    placeholder.style.height = `${this.#placeholderHeight(strategy, placeholderIndex)}px`;
     // Without a viewport, place it in the gap the rows leave at its index. Also while the index
     // is outside the rendered range, so a placeholder left in the DOM never covers a row.
     if (!this.#useViewportPositioning && placeholderIndex >= 0) {
-      this.#placeholder.style.top = `${strategy.getOffsetForIndex(placeholderIndex)}px`;
+      placeholder.style.top = `${strategy.getOffsetForIndex(placeholderIndex)}px`;
     }
 
-    if (placeholderDomPosition < 0) {
-      return;
-    }
-
-    const container = this.#viewContainer.element.nativeElement.parentElement;
-    if (!container) return;
-
-    // The placeholder goes immediately before the item view at placeholderDomPosition
-    // (the reconcile pass counts item views only, so this index maps directly to a
-    // ViewContainerRef view). Reading the reference node from that view avoids
-    // re-querying and filtering container.children on every placeholder move.
-    const insertBeforeEl = this.#rowRenderer.firstElementOf(placeholderDomPosition);
-
-    if (!this.#placeholderInDom) {
-      // First insertion
-      if (insertBeforeEl) {
-        container.insertBefore(this.#placeholder, insertBeforeEl);
-      } else {
-        container.appendChild(this.#placeholder);
-      }
-      this.#placeholderInDom = true;
-    } else {
-      // Move to correct position if needed
-      const currentNextSibling = this.#placeholder.nextElementSibling;
-      if (insertBeforeEl !== currentNextSibling) {
-        if (insertBeforeEl) {
-          container.insertBefore(this.#placeholder, insertBeforeEl);
-        } else {
-          container.appendChild(this.#placeholder);
-        }
-      }
+    if (slot >= 0) {
+      this.#rowRenderer.placeBefore(this.#viewContainer, slot, placeholder);
     }
   }
 

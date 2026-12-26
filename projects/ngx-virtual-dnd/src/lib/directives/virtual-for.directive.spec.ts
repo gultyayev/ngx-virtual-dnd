@@ -3,6 +3,9 @@ import {
   ApplicationRef,
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
+  Directive,
+  inject,
   PLATFORM_ID,
   signal,
 } from '@angular/core';
@@ -854,7 +857,7 @@ class RecordingResizeObserver {
 @Component({
   template: `
     <vdnd-virtual-viewport [itemHeight]="50" [dynamicItemHeight]="dynamic()" style="height: 200px;">
-      <ng-container *vdndVirtualFor="let item of items; trackBy: trackByFn">
+      <ng-container *vdndVirtualFor="let item of items(); trackBy: trackByFn">
         <div class="item" [attr.data-id]="item.key">{{ item.key }}</div>
       </ng-container>
     </vdnd-virtual-viewport>
@@ -863,7 +866,7 @@ class RecordingResizeObserver {
 })
 class ToggleDynamicHeightHostComponent {
   readonly dynamic = signal(false);
-  readonly items = Array.from({ length: 3 }, (_, i) => ({ key: `key-${i}` }));
+  readonly items = signal(Array.from({ length: 3 }, (_, i) => ({ key: `key-${i}` })));
   readonly trackByFn = (_index: number, item: { key: string }): string => item.key;
 }
 
@@ -959,6 +962,17 @@ describe('VirtualForDirective (dynamicItemHeight toggled at runtime)', () => {
 
     expect(observer.disconnected).toBe(true);
     expect(RecordingResizeObserver.measuringRows()).toEqual([]);
+  });
+
+  it('should stop measuring an item that leaves the list', () => {
+    setDynamic(true);
+    const [observer] = RecordingResizeObserver.measuringRows();
+
+    fixture.componentInstance.items.update((items) => items.slice(1));
+    fixture.detectChanges();
+
+    expect(renderedItems().length).toBe(2);
+    expect([...observer.observed]).toEqual(renderedItems());
   });
 
   it('should measure every rendered item again when dynamic heights are turned back on', () => {
@@ -1136,6 +1150,15 @@ describe('VirtualForDirective (shift animation)', () => {
     // k1 leaves the list: its view is pooled and may be reused for another item
     component.items.set(component.items().filter((item) => item.key !== 'k1'));
     render();
+
+    expect(k1Animation.cancel).toHaveBeenCalled();
+  });
+
+  it('stops the slides with the list, whose rows a leave animation may still show', () => {
+    movePlaceholder(3);
+    const k1Animation = animationsByKey.get('k1')![0];
+
+    fixture.destroy();
 
     expect(k1Animation.cancel).toHaveBeenCalled();
   });
@@ -1338,9 +1361,27 @@ describe('VirtualForDirective (change detection scope)', () => {
       .queryAll(By.css('.item'))
       .map((el) => (el.nativeElement as HTMLElement).getAttribute('data-id') ?? '');
 
+  const rows = (): HTMLElement[] =>
+    fixture.debugElement.queryAll(By.css('.item')).map((el) => el.nativeElement as HTMLElement);
+
   const resetCounts = (): void => {
     host.hostRenders = 0;
     host.rowRenders.length = 0;
+  };
+
+  /** Drag the first item, with the placeholder after it */
+  const startDrag = (draggableId: string, element: HTMLElement): void => {
+    dragState.startDrag(
+      { draggableId, droppableId: 'list', element, height: 50, width: 100 },
+      { x: 0, y: 0 },
+      { x: 0, y: 0 },
+      null,
+      'list',
+      END_OF_LIST,
+      1,
+      0,
+    );
+    appRef.tick();
   };
 
   beforeEach(() => {
@@ -1376,23 +1417,7 @@ describe('VirtualForDirective (change detection scope)', () => {
   });
 
   it('re-renders neither the host nor any row when only the placeholder moves', () => {
-    dragState.startDrag(
-      {
-        draggableId: 'k0',
-        droppableId: 'list',
-        element: document.createElement('div'),
-        height: 50,
-        width: 100,
-      },
-      { x: 0, y: 0 },
-      { x: 0, y: 0 },
-      null,
-      'list',
-      END_OF_LIST,
-      1,
-      0,
-    );
-    appRef.tick();
+    startDrag('k0', document.createElement('div'));
     resetCounts();
 
     movePlaceholder(3);
@@ -1418,37 +1443,30 @@ describe('VirtualForDirective (change detection scope)', () => {
     host.scrollTop.set(200);
     appRef.tick();
 
-    const rows = fixture.debugElement
-      .queryAll(By.css('.item'))
-      .map((el) => el.nativeElement as HTMLElement);
-    expect(rows.map((row) => row.getAttribute('data-index'))).toEqual(
+    expect(rows().map((row) => row.getAttribute('data-index'))).toEqual(
       Array.from({ length: 11 }, (_, i) => `${i + 1}`),
     );
-    expect(rows.map((row) => row.textContent?.trim())).toEqual(renderedIds());
+    expect(rows().map((row) => row.textContent?.trim())).toEqual(renderedIds());
+  });
+
+  it('keeps the row of the dragged item when it scrolls out of range', () => {
+    const dragged = rows()[0];
+    startDrag('k0', dragged);
+
+    // First row in view 25: rows 22-29
+    host.scrollTop.set(1250);
+    appRef.tick();
+
+    expect(renderedIds()).toContain('k22');
+    expect(renderedIds()).not.toContain('k1');
+    expect(rows()).toContain(dragged);
+    expect(dragged.getAttribute('data-id')).toBe('k0');
   });
 
   it('does not recycle the row that holds the dragged element', () => {
-    const rows = (): HTMLElement[] =>
-      fixture.debugElement.queryAll(By.css('.item')).map((el) => el.nativeElement as HTMLElement);
     const dragged = rows()[0];
     // The drag's ID is not the row's track key, so the list does not keep the row rendered
-    dragState.startDrag(
-      {
-        draggableId: 'row-of-k0',
-        droppableId: 'list',
-        element: dragged,
-        height: 50,
-        width: 100,
-      },
-      { x: 0, y: 0 },
-      { x: 0, y: 0 },
-      null,
-      'list',
-      END_OF_LIST,
-      1,
-      0,
-    );
-    appRef.tick();
+    startDrag('row-of-k0', dragged);
 
     // First row in view 25: rows 22-29. k0 leaves the range
     host.scrollTop.set(1250);
@@ -1486,6 +1504,17 @@ describe('VirtualForDirective (change detection scope)', () => {
   });
 });
 
+/** Counts the rows that exist, pooled ones included */
+@Directive({ selector: '[vdndTestLiveRow]' })
+class LiveRowDirective {
+  static count = 0;
+
+  constructor() {
+    LiveRowDirective.count++;
+    inject(DestroyRef).onDestroy(() => LiveRowDirective.count--);
+  }
+}
+
 /** Draggable rows, counting each check of a row and of this host's template */
 @Component({
   template: `
@@ -1496,6 +1525,7 @@ describe('VirtualForDirective (change detection scope)', () => {
       >
         <div
           class="item"
+          vdndTestLiveRow
           [vdndDraggable]="item.key"
           vdndDraggableGroup="g"
           [vdndDraggableData]="item"
@@ -1505,7 +1535,7 @@ describe('VirtualForDirective (change detection scope)', () => {
       </ng-container>
     </div>
   `,
-  imports: [VirtualForDirective, DraggableDirective],
+  imports: [VirtualForDirective, DraggableDirective, LiveRowDirective],
   changeDetection: ChangeDetectionStrategy.OnPush,
   providers: [{ provide: VDND_SCROLL_CONTAINER, useExisting: DraggableRowsHostComponent }],
 })
@@ -1542,6 +1572,7 @@ describe('VirtualForDirective (recycled draggable rows)', () => {
     Array.from({ length: to - from + 1 }, (_, i) => `k${from + i}`);
 
   beforeEach(() => {
+    LiveRowDirective.count = 0;
     globalThis.ResizeObserver = MockResizeObserver as unknown as typeof ResizeObserver;
     TestBed.configureTestingModule({ imports: [DraggableRowsHostComponent] });
     fixture = TestBed.createComponent(DraggableRowsHostComponent);
@@ -1579,6 +1610,20 @@ describe('VirtualForDirective (recycled draggable rows)', () => {
       );
       expect(host.hostRenders).toBe(0);
     }
+  });
+
+  it('destroys its rows with the list, pooled ones included', () => {
+    // First row in view 10: rows 7-17. Then the end of the list: rows 993-999, four views pooled
+    host.scrollTop.set(500);
+    appRef.tick();
+    host.scrollTop.set(49_800);
+    appRef.tick();
+    expect(fixture.debugElement.queryAll(By.css('.item')).length).toBe(7);
+    expect(LiveRowDirective.count).toBe(11);
+
+    fixture.destroy();
+
+    expect(LiveRowDirective.count).toBe(0);
   });
 });
 
@@ -2165,16 +2210,16 @@ describe('VirtualForDirective (row root in a control flow block)', () => {
   `,
   imports: [VirtualViewportComponent, VirtualForDirective],
 })
-class SlotAboveRowsHostComponent {
+class SlotOutsideRowsHostComponent {
   readonly items = Array.from({ length: 60 }, (_, i) => `k${i}`);
   readonly overscan = signal(3);
   readonly trackBy = (_index: number, item: string): string => item;
 }
 
 // In a vdnd-virtual-viewport the placeholder is laid out in flow among the rows: with its slot
-// above them, it pushes every rendered row down by its height
-describe('VirtualForDirective (placeholder slot above the rows of a vdnd-virtual-viewport)', () => {
-  let fixture: ComponentFixture<SlotAboveRowsHostComponent>;
+// above them, it pushes every rendered row down by its height, and with its slot below them, none
+describe('VirtualForDirective (placeholder slot outside the rows of a vdnd-virtual-viewport)', () => {
+  let fixture: ComponentFixture<SlotOutsideRowsHostComponent>;
   let dragState: DragStateService;
   let viewport: HTMLElement;
   const originalResizeObserver = globalThis.ResizeObserver;
@@ -2199,8 +2244,8 @@ describe('VirtualForDirective (placeholder slot above the rows of a vdnd-virtual
     return 'nothing';
   };
 
-  /** Hold an item of another list, `height` px tall, over this one at index 2 */
-  const holdItemFromAnotherList = (height: number): void => {
+  /** Hold an item of another list, `height` px tall, over this one at `index` */
+  const holdItemFromAnotherList = (height: number, index = 2): void => {
     const element = document.createElement('div');
     dragState.startDrag(
       { draggableId: 'other', droppableId: 'other', element, height, width: 100 },
@@ -2209,7 +2254,7 @@ describe('VirtualForDirective (placeholder slot above the rows of a vdnd-virtual
       null,
       'list',
       END_OF_LIST,
-      2,
+      index,
       null,
     );
     render();
@@ -2225,9 +2270,9 @@ describe('VirtualForDirective (placeholder slot above the rows of a vdnd-virtual
     globalThis.ResizeObserver = MockResizeObserver as unknown as typeof ResizeObserver;
     // A 300px viewport: 6 rows of 50px
     vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(300);
-    TestBed.configureTestingModule({ imports: [SlotAboveRowsHostComponent] });
+    TestBed.configureTestingModule({ imports: [SlotOutsideRowsHostComponent] });
     dragState = TestBed.inject(DragStateService);
-    fixture = TestBed.createComponent(SlotAboveRowsHostComponent);
+    fixture = TestBed.createComponent(SlotOutsideRowsHostComponent);
     render();
     viewport = fixture.debugElement.query(By.directive(VirtualViewportComponent)).nativeElement;
   });
@@ -2266,5 +2311,30 @@ describe('VirtualForDirective (placeholder slot above the rows of a vdnd-virtual
     scrollTo(2950);
 
     expect([whatCovers(2950), whatCovers(3249)]).toEqual(['k54', 'k59']);
+  });
+
+  it('renders the rows at the top edge when a jump up leaves the slot below them', () => {
+    scrollTo(1500);
+    holdItemFromAnotherList(50, 32);
+
+    scrollTo(0);
+
+    expect([whatCovers(0), whatCovers(50)]).toEqual(['k0', 'k1']);
+  });
+
+  it('renders the row at the top edge when the slot moves from below the rows to above them', () => {
+    scrollTo(1500);
+    holdItemFromAnotherList(50, 50);
+    expect(whatCovers(1500)).toBe('k30');
+
+    dragState.updateDragPosition({
+      cursorPosition: { x: 0, y: 0 },
+      activeDroppableId: 'list',
+      placeholderId: END_OF_LIST,
+      placeholderIndex: 2,
+    });
+    render();
+
+    expect(whatCovers(1500)).toBe('k29');
   });
 });

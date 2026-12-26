@@ -14,6 +14,7 @@ import {
   inject,
   Injector,
   input,
+  isDevMode,
   NgZone,
   OnChanges,
   OnDestroy,
@@ -38,7 +39,7 @@ import { bindListStrategy, createHeightStrategy } from '../strategies/strategy-b
 import { mapByAttribute } from '../utils/attribute-selectors';
 import { VDND_ANIMATION_CONFIG } from '../tokens/animation-config.token';
 import { ShiftAnimationEntry, ShiftAnimator } from '../utils/shift-animator';
-import { ComponentRowRenderer, RenderedEntry } from '../rendering/component-row-renderer';
+import { RowEntry, RowRenderer } from '../rendering/row-renderer';
 import { createRowWindow } from '../rendering/row-window';
 import { refreshDragOnScrollInsetChange } from '../utils/scroll-insets-refresh';
 import {
@@ -88,6 +89,15 @@ export interface VirtualScrollItemContext<T> {
   index: number;
   /** Whether this item is "sticky" (always rendered) */
   isSticky: boolean;
+}
+
+/** An entry of the rendered list: an item's row, or the placeholder. */
+interface RenderedEntry<T> {
+  type: 'item' | 'placeholder';
+  data: T | null;
+  index: number;
+  isSticky: boolean;
+  isDragging: boolean;
 }
 
 /**
@@ -219,13 +229,21 @@ export class VirtualScrollContainerComponent<T>
   /** Where the row renderer inserts the rows (cannot use ES private with viewChild) */
   private readonly rowOutlet = viewChild('rows', { read: ViewContainerRef });
 
-  /** The rows of the item template (see ComponentRowRenderer) */
-  readonly #rowRenderer = new ComponentRowRenderer<T>({
-    trackItem: (index, item) => this.trackEntry(index, { type: 'item', data: item, index }),
-    itemId: (item) => this.itemIdFn()(item),
-    draggedItem: () => this.#dragState.draggedItem(),
+  /** The rows of the item template */
+  readonly #rowRenderer = new RowRenderer<VirtualScrollItemContext<T>>({
     shiftAnimator: this.#shiftAnimator,
+    draggedElement: () => this.#dragState.draggedItem()?.element,
+    showsDraggedItem: ({ $implicit }) => {
+      const draggedId = this.draggedItemId();
+      return draggedId !== null && this.itemIdFn()($implicit) === draggedId;
+    },
   });
+
+  /** The track function that gave the rendered rows their keys */
+  #renderedTrackBy: unknown = null;
+
+  /** Whether duplicate track keys were reported (once per list) */
+  #warnedDuplicateKeys = false;
 
   /**
    * Set while this component's view is about to be checked in the current change detection pass:
@@ -579,9 +597,12 @@ export class VirtualScrollContainerComponent<T>
     return result;
   });
 
-  /** Track keys of #renderedRows, in order */
-  readonly #rowKeys = computed(() =>
-    this.#renderedRows().map((entry, i) => this.trackEntry(i, entry)),
+  /** #renderedRows for the row renderer: their track keys and what the item template shows */
+  readonly #rowEntries = computed(() =>
+    this.#renderedRows().map((entry, i): RowEntry<VirtualScrollItemContext<T>> => ({
+      key: this.trackEntry(i, entry),
+      context: { $implicit: entry.data as T, index: entry.index, isSticky: entry.isSticky },
+    })),
   );
 
   /**
@@ -906,8 +927,7 @@ export class VirtualScrollContainerComponent<T>
     if (!outlet || !wrapper) return;
 
     const template = this.itemTemplate() ?? null;
-    const entries = this.#renderedRows();
-    const keys = this.#rowKeys();
+    const entries = this.#rowEntries();
     const trackBy = this.effectiveTrackByFn();
     const recycle = this.recycleRows();
     const transform = this.contentTransform();
@@ -927,19 +947,38 @@ export class VirtualScrollContainerComponent<T>
         wrapper.style.paddingBottom = padding;
         this.#contentPaddingSet = padding;
       }
-      this.#rowRenderer.render(
-        outlet,
-        template,
-        entries,
-        keys,
-        trackBy,
-        recycle,
-        this.#viewCheckPending,
-      );
+      // A new track function gives the rendered rows new keys; they keep their views (as with @for)
+      if (trackBy !== this.#renderedTrackBy) {
+        this.#renderedTrackBy = trackBy;
+        this.#rowRenderer.rekey(({ $implicit, index }) =>
+          this.trackEntry(index, { type: 'item', data: $implicit, index }),
+        );
+      }
+      this.#warnDuplicateKeys(entries);
+      // When this component's view is checked later in this pass, that check renders every row
+      const viewCheckPending = this.#viewCheckPending;
+      this.#rowRenderer.render(outlet, template, entries, { recycle, viewCheckPending });
       this.#updateMeasuredRows();
       this.#placeStickyRows();
       this.#renderPlaceholder(outlet, slot, placeholderHeight);
     });
+  }
+
+  /** Items sharing a track key still render (a view each), but drag and drop needs unique IDs. */
+  #warnDuplicateKeys(entries: readonly RowEntry<VirtualScrollItemContext<T>>[]): void {
+    if (this.#warnedDuplicateKeys || !isDevMode()) return;
+    const seen = new Set<unknown>();
+    for (const { key } of entries) {
+      if (seen.has(key)) {
+        this.#warnedDuplicateKeys = true;
+        console.warn(
+          `[ngx-virtual-dnd] vdnd-virtual-scroll rendered two items with the track key ` +
+            `${String(key)}. Give every item a unique ID (itemIdFn, or trackByFn).`,
+        );
+        return;
+      }
+      seen.add(key);
+    }
   }
 
   /**
@@ -994,15 +1033,7 @@ export class VirtualScrollContainerComponent<T>
       this.#placeholderHeightSet = height;
     }
 
-    // Rows are inserted before the outlet's anchor, so the anchor follows the last of them
-    const anchor: Node = outlet.element.nativeElement;
-    const parent = anchor.parentNode;
-    const element = this.#placeholderElement();
-    if (!parent || !element) return;
-    const before = this.#rowRenderer.firstNodeOfRows(slot, parent) ?? anchor;
-    if (element.nextSibling !== before) {
-      parent.insertBefore(element, before);
-    }
+    this.#rowRenderer.placeBefore(outlet, slot, this.#placeholder.location.nativeElement);
   }
 
   #placeholderElement(): HTMLElement | null {
@@ -1111,19 +1142,10 @@ export class VirtualScrollContainerComponent<T>
     );
   }
 
-  /**
-   * Rendered item roots, keyed by the row's track key (a recycled view renders another item, so
-   * its element is no identity), and the placeholder.
-   */
+  /** The rendered rows' elements and the placeholder. */
   *#shiftAnimationEntries(): Iterable<ShiftAnimationEntry> {
     if (this.rowOutlet()) {
-      for (const row of this.#rowRenderer.rows) {
-        for (const node of row.view.rootNodes) {
-          if (node instanceof HTMLElement) {
-            yield [row.key, node];
-          }
-        }
-      }
+      yield* this.#rowRenderer.shiftEntries();
       const placeholder = this.#placeholderElement();
       if (placeholder?.isConnected) {
         yield [placeholder, placeholder];
