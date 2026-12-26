@@ -32,6 +32,7 @@ import { DynamicHeightStrategy } from '../strategies/dynamic-height.strategy';
 import { bindListStrategy, createHeightStrategy } from '../strategies/strategy-binding';
 import { VDND_ANIMATION_CONFIG } from '../tokens/animation-config.token';
 import { ShiftAnimationEntry, ShiftAnimator } from '../utils/shift-animator';
+import { createRowWindow } from '../rendering/row-window';
 import { RenderEntry, VirtualForRowRenderer } from '../rendering/virtual-for-row-renderer';
 import { hasViewportChanges } from '../utils/viewport-changes';
 
@@ -261,108 +262,34 @@ export class VirtualForDirective<T> implements OnInit, OnDestroy {
 
   // ========== Computed Values ==========
 
-  /** First visible item index */
-  readonly #firstVisibleIndex = computed(() => {
-    const strategy = this.#strategy();
-    // Read version to subscribe to dynamic height changes
-    strategy.version();
-    return strategy.getFirstVisibleIndex(this.#toStrategyOffset(this.#rowsScrollTop()));
-  });
-
   /**
-   * The gap the placeholder opens among the rows: the rows at or after `index` move down by
-   * `height` from their strategy offsets, the gap starting at `offset`. Without a viewport
-   * `layoutRows` moves the absolutely positioned rows; with one the placeholder pushes them in the
-   * flow, before them all when its slot is above them. The range math counts it either way. Null
-   * with no placeholder.
-   */
-  readonly #gap = computed(() => {
-    const index = this.#placeholderIndex();
-    if (index < 0) return null;
-    const strategy = this.#strategy();
-    strategy.version();
-    return {
-      index,
-      offset: strategy.getOffsetForIndex(index),
-      height: this.#placeholderHeight(strategy, index),
-    };
-  });
-
-  /**
-   * The height the placeholder adds to the rows: its gap, unless it fills the slot of the dragged
-   * item, which the strategy excludes (a drag within this list)
-   */
-  readonly #placeholderRoom = computed(() =>
-    this.#excludedDraggedIndex() < 0 ? (this.#gap()?.height ?? 0) : 0,
-  );
-
-  /** Height of all the rows, with the room the placeholder adds */
-  readonly #rowsHeight = computed(() => {
-    const strategy = this.#strategy();
-    strategy.version();
-    return strategy.getTotalHeight(this.vdndVirtualForOf().length) + this.#placeholderRoom();
-  });
-
-  /**
-   * Map a position among the rendered rows to the strategy's offsets, which leave out the gap:
-   * past the gap, subtract its height; inside it, the gap's start (the row after it comes next).
-   */
-  #toStrategyOffset(position: number): number {
-    const gap = this.#gap();
-    if (!gap || position <= gap.offset) return position;
-    return Math.max(gap.offset, position - gap.height);
-  }
-
-  /**
-   * How far the rows are scrolled. A vdnd-virtual-viewport's rows start rowsOffset() px down its
-   * scroll area (its content offset or top scroll inset), but its scrollTop() is the raw position,
-   * so subtract the offset here. vdnd-virtual-content's scrollTop() already excludes its offset.
-   *
-   * Never so far that the rows end above the bottom of the scroll container. Items that shrink to
-   * end above the scroll position (a filter) leave it past the end until the browser lays the
-   * shorter list out and clamps it, and the scroll event of that clamp comes a frame later:
-   * rendered for the old position, that frame shows no row. Scrolled into content after the rows
-   * (a footer), the rows in view are the last ones either way.
+   * The scroll position from where the rows start. A vdnd-virtual-viewport's rows start
+   * rowsOffset() px down its scroll area (its content offset or top scroll inset), but its
+   * scrollTop() is the raw position, so subtract the offset here. vdnd-virtual-content's
+   * scrollTop() already excludes its offset.
    */
   #rowsScrollTop(): number {
     const scrollTop = this.#scrollContainer.scrollTop();
     const viewport = this.#offsetRowsViewport;
-    const rowsScrollTop =
-      viewport === null || viewport !== this.#viewport
-        ? scrollTop
-        : Math.max(0, scrollTop - viewport.rowsOffset());
-    return Math.min(
-      rowsScrollTop,
-      Math.max(0, this.#rowsHeight() - this.#scrollContainer.containerHeight()),
-    );
+    return viewport === null || viewport !== this.#viewport
+      ? scrollTop
+      : scrollTop - viewport.rowsOffset();
   }
 
   /**
-   * Last visible item index: the item at the bottom edge, so a dragged item's closed-up slot in
-   * view leaves no row unrendered. The bottom edge moves by the gap only as far as the top edge
-   * does: a gap in view then renders the rows it pushes out of view too, which keeps the range
-   * (and every row) as it is while the placeholder moves within view.
+   * Which rows to render and the gap the placeholder opens among them. Without a viewport,
+   * `layoutRows` moves the absolutely positioned rows by the gap; with one, the placeholder pushes
+   * them in the flow.
    */
-  readonly #lastVisibleIndex = computed(() => {
-    const strategy = this.#strategy();
-    strategy.version();
-    const top = this.#rowsScrollTop();
-    const gapAbove = top - this.#toStrategyOffset(top);
-    const bottom = top + this.#scrollContainer.containerHeight();
-    return strategy.getFirstVisibleIndex(bottom - gapAbove);
-  });
-
-  /** Range of items to render */
-  readonly #renderRange = computed(() => {
-    const first = this.#firstVisibleIndex();
-    const last = this.#lastVisibleIndex();
-    const overscan = this.vdndVirtualForOverscan();
-    const total = this.vdndVirtualForOf().length;
-
-    const start = Math.max(0, first - overscan);
-    const end = Math.min(total - 1, Math.max(first, last) + overscan);
-
-    return { start, end };
+  readonly #rowWindow = createRowWindow({
+    strategy: this.#strategy,
+    itemCount: () => this.vdndVirtualForOf().length,
+    overscan: () => this.vdndVirtualForOverscan(),
+    scrollTop: () => this.#rowsScrollTop(),
+    viewportHeight: () => this.#scrollContainer.containerHeight(),
+    placeholderIndex: this.#placeholderIndex,
+    placeholderHeight: () => this.#placeholderHeight(this.#strategy(), this.#placeholderIndex()),
+    excludedIndex: () => this.#excludedDraggedIndex(),
   });
 
   /**
@@ -462,7 +389,7 @@ export class VirtualForDirective<T> implements OnInit, OnDestroy {
     // A rows' box in the page's flow grows by the room the placeholder makes, as the spacer does
     const inFlowViewport = this.#inFlowViewport;
     if (inFlowViewport) {
-      effect(() => inFlowViewport.setPlaceholderGap(this.#placeholderRoom()));
+      effect(() => inFlowViewport.setPlaceholderGap(this.#rowWindow.placeholderRoom()));
     }
 
     // A row dropped in from another list counts at the strategy's estimate until it is measured:
@@ -664,7 +591,7 @@ export class VirtualForDirective<T> implements OnInit, OnDestroy {
     // Must pass injector since we're outside constructor
     effect(
       () => {
-        spacer.style.height = `${this.#rowsHeight()}px`;
+        spacer.style.height = `${this.#rowWindow.rowsHeight()}px`;
       },
       { injector: this.#injector },
     );
@@ -760,7 +687,7 @@ export class VirtualForDirective<T> implements OnInit, OnDestroy {
    */
   #updateViews(): void {
     const items = this.vdndVirtualForOf();
-    const { start, end } = this.#renderRange();
+    const { start, end } = this.#rowWindow.range();
     const strategy = this.#strategy();
     strategy.version();
     const placeholderIndex = this.#placeholderIndex();
@@ -773,7 +700,7 @@ export class VirtualForDirective<T> implements OnInit, OnDestroy {
       this.#dragState.isDragging() && isSourceList ? this.#draggedItemIndex() : -1;
     const shouldKeepDragged = draggedIndex >= 0 && draggedIndex < items.length;
     const isDragging = this.#dragState.isDragging();
-    const gap = this.#gap();
+    const gap = this.#rowWindow.gap();
 
     // Everything the rows and the placeholder are rendered from. While none of it changed there
     // is nothing to reconcile: a scroll within the rendered range (most scroll events), and the

@@ -10,6 +10,7 @@ import type { VirtualScrollStrategy } from '../models/virtual-scroll-strategy';
 import type { ShiftAnimator } from '../utils/shift-animator';
 import { revealDropTargetIn } from '../utils/drop-animator';
 import { longestIncreasingRun, moveViewAfter } from './row-order';
+import type { PlaceholderGap } from './row-window';
 
 /**
  * Represents an item entry in the render queue for virtual scrolling.
@@ -88,7 +89,7 @@ export class VirtualForRowRenderer<T> {
   render(
     itemsToRender: RenderEntry<T>[],
     strategy: VirtualScrollStrategy,
-    gap: { index: number; height: number } | null,
+    gap: PlaceholderGap | null,
   ): number {
     const viewContainer = this.#host.viewContainer;
 
@@ -170,7 +171,7 @@ export class VirtualForRowRenderer<T> {
    * which creates the root nodes of a row whose root is in a control flow block (`@if`), or
    * replaces them.
    */
-  layoutRows(strategy: VirtualScrollStrategy, gap: { index: number; height: number } | null): void {
+  layoutRows(strategy: VirtualScrollStrategy, gap: PlaceholderGap | null): void {
     for (const { view, entry } of this.#renderedRows) {
       if (view.destroyed) continue;
       // Apply absolute positioning when not using viewport wrapper

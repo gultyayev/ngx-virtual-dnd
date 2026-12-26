@@ -1024,12 +1024,12 @@ describe('VirtualScrollContainerComponent', () => {
       component.scrollInsetTop.set(40);
       fixture.detectChanges();
 
-      // 40 + 10 rows down: row 10 is the first one at the top of the scroll area
-      virtualScrollComponent.scrollTo(540);
+      // 490px into the rows, which start below the inset: row 9 is at the top of the scroll area
+      virtualScrollComponent.scrollTo(530);
       fixture.detectChanges();
 
       expect(virtualScrollEl.querySelector('.item')?.getAttribute('data-draggable-id')).toBe(
-        'item-10',
+        'item-9',
       );
     });
 
