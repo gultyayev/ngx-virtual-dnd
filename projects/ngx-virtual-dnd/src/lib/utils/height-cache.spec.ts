@@ -145,6 +145,28 @@ describe('HeightCache', () => {
     });
   });
 
+  describe('the likely distance of two items', () => {
+    let cache: HeightCache;
+
+    beforeEach(() => {
+      cache = new HeightCache(ESTIMATED);
+      cache.setKeys(keysFor(10));
+      cache.setHeight('k0', 20);
+      cache.setHeight('k3', 40);
+    });
+
+    it('counts the ones not measured yet at the average of the measured ones', () => {
+      expect(cache.getLikelyDistance(2, 6)).toBe(30 + 40 + 30 + 30);
+      expect(new HeightCache(ESTIMATED).getLikelyDistance(2, 6)).toBe(4 * ESTIMATED);
+    });
+
+    it('leaves out an excluded one (same-list drag)', () => {
+      cache.setExcludedIndex(3);
+
+      expect(cache.getLikelyDistance(2, 6)).toBe(3 * 30);
+    });
+  });
+
   describe('keys', () => {
     it('keeps the offsets right when items are appended', () => {
       const cache = new HeightCache(ESTIMATED);

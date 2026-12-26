@@ -174,6 +174,18 @@ export class KeyboardDragHandler {
       case 'ArrowDown':
         this.#deps.keyboardDrag.moveDown();
         return true;
+      case 'PageUp':
+        this.#deps.keyboardDrag.movePageUp();
+        return true;
+      case 'PageDown':
+        this.#deps.keyboardDrag.movePageDown();
+        return true;
+      case 'Home':
+        this.#deps.keyboardDrag.moveToStart();
+        return true;
+      case 'End':
+        this.#deps.keyboardDrag.moveToEnd();
+        return true;
       case 'ArrowLeft':
         this.#moveToAdjacentDroppable('left');
         return true;

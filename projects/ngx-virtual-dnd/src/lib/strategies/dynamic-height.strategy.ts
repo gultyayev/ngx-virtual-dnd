@@ -48,6 +48,12 @@ export class DynamicHeightStrategy implements VirtualScrollStrategy {
     return this.#cache.getHeight(index);
   }
 
+  /** @internal */
+  getLikelyDistance(from: number, to: number): number {
+    this.#version();
+    return this.#cache.getLikelyDistance(from, to);
+  }
+
   setMeasuredHeight(key: unknown, height: number): void {
     const changed = this.#cache.setHeight(key, height);
     if (changed) {

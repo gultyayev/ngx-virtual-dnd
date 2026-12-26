@@ -74,6 +74,22 @@ describe('KeyboardDragService (in each kind of list)', () => {
     },
   );
 
+  // Rows that scroll themselves have no room there without a placeholder
+  it.each([...VIRTUAL_LISTS, 'rows in a page that scrolls'])(
+    'shows the slot at the end of %s to an item from another list',
+    async (kind) => {
+      await render(kind);
+      await pickUpItem('guest');
+      press('ArrowRight');
+      await settle();
+
+      expect(press('End')).toBe(20);
+      await settle();
+
+      expectSlotInView();
+    },
+  );
+
   it.each([...VIRTUAL_LISTS, ...PLAIN_LISTS])(
     'keeps the top of an item taller than %s in view',
     async (kind) => {

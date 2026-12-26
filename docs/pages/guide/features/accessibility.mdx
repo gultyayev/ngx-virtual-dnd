@@ -9,20 +9,22 @@ Every draggable can be moved with the keyboard, with nothing to enable. The exce
 
 ## Keyboard
 
-| Key                       | Not dragging                   | During a keyboard drag                                                            |
-| ------------------------- | ------------------------------ | --------------------------------------------------------------------------------- |
-| <kbd>Tab</kbd>            | Moves focus between draggables | Cancels the drag                                                                  |
-| <kbd>Space</kbd>          | Picks up the focused item      | Drops                                                                             |
-| <kbd>Enter</kbd>          | —                              | Drops                                                                             |
-| <kbd>↑</kbd> <kbd>↓</kbd> | —                              | Moves the target position                                                         |
-| <kbd>←</kbd> <kbd>→</kbd> | —                              | Switches lists in the same group in DOM order, skipping disabled and hidden lists |
-| <kbd>Escape</kbd>         | —                              | Cancels. Also cancels pointer drags.                                              |
+| Key                                     | Not dragging                   | During a keyboard drag                                                            |
+| --------------------------------------- | ------------------------------ | --------------------------------------------------------------------------------- |
+| <kbd>Tab</kbd>                          | Moves focus between draggables | Cancels the drag                                                                  |
+| <kbd>Space</kbd>                        | Picks up the focused item      | Drops                                                                             |
+| <kbd>Enter</kbd>                        | —                              | Drops                                                                             |
+| <kbd>↑</kbd> <kbd>↓</kbd>               | —                              | Moves the target position                                                         |
+| <kbd>Page Up</kbd> <kbd>Page Down</kbd> | —                              | Moves the target position by a page: as far as the list shows at once             |
+| <kbd>Home</kbd> <kbd>End</kbd>          | —                              | Moves the target position to the start or the end of the list                     |
+| <kbd>←</kbd> <kbd>→</kbd>               | —                              | Switches lists in the same group in DOM order, skipping disabled and hidden lists |
+| <kbd>Escape</kbd>                       | —                              | Cancels. Also cancels pointer drags.                                              |
 
 Right advances to the next list in DOM order. In right-to-left layouts, Left advances. CSS that changes the visual order leaves keyboard order unchanged.
 
-Each arrow key scrolls the list, and the scroll containers around it (a board also sideways), to show where the item will land, and moves the preview there. So the keyboard reaches every item in a virtual list, not just the rendered ones. If the user scrolls that place out of view, the list stays there and the preview hides, until the next key or until that place shows again. A layout shift that moves the list without scrolling, resizing it or changing the slot can leave the preview in its previous position until the next movement.
+Each key that moves the target scrolls the list, and the scroll containers around it (a board also sideways), to show where the item will land, and moves the preview there. So the keyboard reaches every item in a virtual list, not just the rendered ones. If the user scrolls that place out of view, the list stays there and the preview hides, until the next key or until that place shows again. A layout shift that moves the list without scrolling, resizing it or changing the slot can leave the preview in its previous position until the next movement.
 
-A held <kbd>Space</kbd> or <kbd>Enter</kbd> acts once: holding the key that picked an item up doesn't drop it, only a new press does. A held arrow key keeps moving the target.
+A held <kbd>Space</kbd> or <kbd>Enter</kbd> acts once: holding the key that picked an item up doesn't drop it, only a new press does. The keys that move the target repeat while held.
 
 The keys a drag uses don't reach the rest of the page: the <kbd>Escape</kbd> that cancels a drag leaves the dialog around the list open. While the focus is in a text field, a `select`, a checkbox or editable content outside the item, the keys go there instead, and only <kbd>Escape</kbd> acts on the drag.
 

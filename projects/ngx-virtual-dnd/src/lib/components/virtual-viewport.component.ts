@@ -104,13 +104,13 @@ import { createHeightStrategy } from '../strategies/strategy-binding';
     <div
       class="vdnd-viewport-spacer"
       [style.top.px]="rowsOffset()"
-      [style.height.px]="totalHeight() + rowsBottomSpace()"
+      [style.height.px]="totalHeight() + placeholderGap() + rowsBottomSpace()"
     ></div>
 
     <!-- Content wrapper with GPU-accelerated transform. The space reserved below the rows follows
-         the last one rendered, the placeholder after it too (it renders past the spacer's end).
-         Its transform is written, not bound: it moves with the rows, which *vdndVirtualFor
-         renders in the scroll event (see setRenderStartIndex). -->
+         the last one rendered, the placeholder after it too. Its transform is written, not bound:
+         it moves with the rows, which *vdndVirtualFor renders in the scroll event (see
+         setRenderStartIndex). -->
     <div
       #content
       class="vdnd-viewport-content"
@@ -220,6 +220,12 @@ export class VirtualViewportComponent implements VdndVirtualViewport, VdndScroll
     return `translateY(${offset}px)`;
   });
 
+  /**
+   * The gap the placeholder of an item dragged in from another list opens among the rows. The
+   * scroll range has room for it from the start, not only once the last rows render around it.
+   */
+  protected readonly placeholderGap = signal(0);
+
   // ========== VdndVirtualViewport Implementation ==========
 
   scrollTop(): number {
@@ -245,6 +251,11 @@ export class VirtualViewportComponent implements VdndVirtualViewport, VdndScroll
     this.#renderStartIndex.set(index);
     // Untracked: the directive calls this from its effect, which must not depend on it
     untracked(() => this.#writeContentTransform());
+  }
+
+  /** Called by VirtualForDirective with the gap its placeholder opens (see placeholderGap). */
+  setPlaceholderGap(height: number): void {
+    this.placeholderGap.set(height);
   }
 
   getOffsetForIndex(index: number): number {

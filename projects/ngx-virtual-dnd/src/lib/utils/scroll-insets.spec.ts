@@ -1,5 +1,6 @@
 import {
   noteScrollPositions,
+  pageHeight,
   readScrollInset,
   revealSideways,
   scrollAncestors,
@@ -290,6 +291,19 @@ describe('visible part of an element', () => {
     const list = box(document.body, 100, 200);
 
     expect(showsIn(list, new DOMRect(0, 200, 200, 50))).toBe(true);
+  });
+
+  it('should count no more of a list into a page than the window shows', () => {
+    const list = document.createElement('div');
+    list.style.cssText = 'height: 5000px; overflow: auto';
+    list.innerHTML = '<div style="height: 9000px"></div>';
+    document.body.append(list);
+    created.push(list);
+
+    expect(pageHeight(list)).toBe(document.documentElement.clientHeight);
+
+    list.style.height = '300px';
+    expect(pageHeight(list)).toBe(300);
   });
 
   describe('a list in a page that scrolls', () => {

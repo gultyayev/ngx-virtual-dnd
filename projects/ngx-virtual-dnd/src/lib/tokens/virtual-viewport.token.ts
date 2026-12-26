@@ -56,8 +56,14 @@ export const VDND_VIRTUAL_VIEWPORT = new InjectionToken<VdndVirtualViewport>(
   'VDND_VIRTUAL_VIEWPORT',
 );
 
+/** A viewport that makes room for the placeholder of an item from another list (internal) */
+interface VdndRoomyViewport extends VdndVirtualViewport {
+  /** The height of the gap that placeholder opens among its rows, 0 without one */
+  setPlaceholderGap(height: number): void;
+}
+
 /** A viewport whose rows start `rowsOffset()` px down its scroll area (internal). */
-export interface VdndOffsetRowsViewport extends VdndVirtualViewport {
+export interface VdndOffsetRowsViewport extends VdndRoomyViewport {
   /** How far down its scroll area the rows start: its content offset or top scroll inset */
   rowsOffset(): number;
 }
@@ -74,13 +80,7 @@ export const VDND_OFFSET_ROWS_VIEWPORT = new InjectionToken<VdndOffsetRowsViewpo
 );
 
 /** A viewport whose rows' box is in the page's flow, as tall as its rows (internal) */
-export interface VdndInFlowViewport extends VdndVirtualViewport {
-  /**
-   * The height of the gap the placeholder of an item dragged in from another list opens among its
-   * rows, 0 without one
-   */
-  setPlaceholderGap(height: number): void;
-}
+export type VdndInFlowViewport = VdndRoomyViewport;
 
 /**
  * Internal, not exported from the package. Provided by vdnd-virtual-content next to

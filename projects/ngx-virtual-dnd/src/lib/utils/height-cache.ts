@@ -159,6 +159,24 @@ export class HeightCache {
   }
 
   /**
+   * How far the item at `to` likely starts below the one at `from`, once those between them are
+   * measured: until then they count at the average height of the measured ones, as the estimate can
+   * be far off.
+   */
+  getLikelyDistance(from: number, to: number): number {
+    const measured = this.#heightsByKey.size;
+    const estimated = (this.#keys.length - measured) * this.#estimatedHeight;
+    const likelyHeight =
+      measured > 0 ? (this.#getTotalHeightRaw() - estimated) / measured : this.#estimatedHeight;
+    let distance = 0;
+    for (let i = from; i < to; i++) {
+      if (i === this.#excludedIndex) continue;
+      distance += this.#heightsByKey.get(this.#keys[i]) ?? likelyHeight;
+    }
+    return distance;
+  }
+
+  /**
    * Get total content height for all items.
    * Does NOT exclude the dragged item — the spacer must maintain full height
    * during same-list drag so sibling content (footers etc.) doesn't shift.

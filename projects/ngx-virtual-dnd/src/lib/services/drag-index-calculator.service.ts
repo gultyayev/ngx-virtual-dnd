@@ -9,6 +9,7 @@ import { constraintElementOf, constraintRectOf } from '../utils/constraint-rect'
 import { probePlaceholderIndex } from '../utils/placeholder-probe';
 import {
   ownUncoveredRect,
+  pageHeight,
   readScrollInset,
   revealDelta,
   revealRange,
@@ -328,6 +329,43 @@ export class DragIndexCalculatorService {
     const placeholder = this.#placeholderRect(listPlaceholder(list));
     const top = placeholder?.top ?? this.#plainSlot(list, index).corner.y;
     revealRange(list, top, placeholder?.bottom ?? top + height);
+  }
+
+  /**
+   * What a keyboard drag pages through a droppable's list by: how much of the list shows at once
+   * (px), and how far apart two of its slots are (px), by placeholder index, the lower one first.
+   */
+  getPage(droppableElement: HTMLElement): {
+    height: number;
+    distance: (from: number, to: number) => number;
+  } {
+    const cache = this.#resolveDroppable(droppableElement);
+    const height = pageHeight(cache.scrollContainer);
+    const strategy = this.#strategyOf(cache);
+    if (strategy) {
+      const distance = (from: number, to: number): number =>
+        strategy.getLikelyDistance?.(from, to) ??
+        strategy.getOffsetForIndex(to) - strategy.getOffsetForIndex(from);
+      return { height, distance };
+    }
+
+    // Plain rows, placed as without the placeholder the list may render, which moves the rows
+    // below it down. The dragged one is hidden: the next one takes its place.
+    const rows = listItems(droppableElement).map((row) => row.getBoundingClientRect());
+    const shown = rows.filter((row) => row.height > 0);
+    const placeholder = this.#placeholderRect(listPlaceholder(droppableElement));
+    const isBelow = (row: DOMRect | undefined): boolean =>
+      !!row && !!placeholder && row.top > placeholder.top;
+    const firstBelow = shown.find(isBelow);
+    const room = placeholder && firstBelow ? firstBelow.top - placeholder.top : 0;
+    const slotTop = (index: number): number => {
+      const row = rows.slice(index).find((rect) => rect.height > 0);
+      const last = shown.at(-1);
+      // Past the last row: where that one ends
+      const top = row?.top ?? last?.bottom ?? 0;
+      return top - (isBelow(row ?? last) ? room : 0);
+    };
+    return { height, distance: (from, to) => slotTop(to) - slotTop(from) };
   }
 
   /**

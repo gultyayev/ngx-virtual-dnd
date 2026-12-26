@@ -279,6 +279,25 @@ function shownUncoveredRect(container: Element): DOMRect | null {
 }
 
 /**
+ * How much of a list a user sees at once (px), whatever is scrolled into view now: the height of
+ * the nearest element around `element` (itself included) that scrolls vertically which nothing
+ * pinned over its edges covers, and no more than the window's. The window's without one.
+ */
+export function pageHeight(element: Element): number {
+  const windowHeight = element.ownerDocument.documentElement.clientHeight;
+  for (
+    let container: Element | null = element;
+    container;
+    container = parentAcrossShadow(container)
+  ) {
+    if (scrollsVertically(container)) {
+      return Math.min(shownUncoveredRect(container)?.height ?? 0, windowHeight);
+    }
+  }
+  return windowHeight;
+}
+
+/**
  * How far to scroll (px) so a range shows that starts `top` px below the top of a view and ends
  * `bottom` px below its bottom: no further than it takes. A range that doesn't fit shows its top.
  */

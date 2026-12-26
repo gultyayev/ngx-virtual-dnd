@@ -17,6 +17,7 @@ import { DroppableRegistryService } from './droppable-registry.service';
 import { CursorPosition, DraggedItem, END_OF_LIST, GrabOffset } from '../models/drag-drop.models';
 import {
   followInsertionIndex,
+  type InsertionIndex,
   insertionToPlaceholderIndex,
   type ItemIndex,
   type PlaceholderIndex,
@@ -170,6 +171,39 @@ export class KeyboardDragService {
   }
 
   /**
+   * Move up by a page (PageUp): see `movePageDown`.
+   * Returns the new target index.
+   */
+  movePageUp(): number {
+    return this.#movePage(-1);
+  }
+
+  /**
+   * Move down by a page (PageDown): as many positions as the list shows at once, so the last row
+   * shown becomes the first, and at least one.
+   * Returns the new target index.
+   */
+  movePageDown(): number {
+    return this.#movePage(1);
+  }
+
+  /**
+   * Move to the start of the list (Home).
+   * Returns the new target index.
+   */
+  moveToStart(): number {
+    return this.moveToIndex(0);
+  }
+
+  /**
+   * Move to the end of the list (End).
+   * Returns the new target index.
+   */
+  moveToEnd(): number {
+    return this.moveToIndex(Infinity);
+  }
+
+  /**
    * Move to an adjacent droppable (ArrowLeft/ArrowRight).
    * The droppable registry is managed externally.
    */
@@ -268,6 +302,29 @@ export class KeyboardDragService {
     }
 
     this.#dragState.cancelDrag();
+  }
+
+  #movePage(step: 1 | -1): number {
+    const from = this.targetIndex() ?? 0;
+    let target = from + step;
+    const droppableId = this.activeDroppableId();
+    const list = droppableId !== null ? this.#registry.getById(droppableId) : null;
+    if (list) {
+      const { height, distance } = this.#dragIndexCalculator.getPage(list);
+      const isSourceList = droppableId === this.#dragState.sourceDroppableId();
+      const slotOf = (index: InsertionIndex): number =>
+        insertionToPlaceholderIndex(index, this.sourceIndex(), isSourceList);
+      // As far as the item still shows in the page it leaves (a pixel of slack: heights can be
+      // fractional)
+      const room = height - (this.#dragState.draggedItem()?.height ?? 0) + 1;
+      const isInPage = (index: InsertionIndex): boolean =>
+        distance(slotOf(Math.min(from, index)), slotOf(Math.max(from, index))) <= room;
+      const last = this.#maxTargetIndex(droppableId);
+      while (target + step >= 0 && target + step <= last && isInPage(target + step)) {
+        target += step;
+      }
+    }
+    return this.moveToIndex(target);
   }
 
   /**

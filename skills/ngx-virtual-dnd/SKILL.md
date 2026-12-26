@@ -482,11 +482,13 @@ Useful signals: `isDragging`, `draggedItem`, `draggedItemId`, `sourceDroppableId
 | `Space` | Picks up the focused item | Drops |
 | `Enter` | — | Drops |
 | `ArrowUp` / `ArrowDown` | — | Moves the target position |
+| `PageUp` / `PageDown` | — | Moves the target position by a page: as far as the list shows at once |
+| `Home` / `End` | — | Moves the target position to the start or the end of the list |
 | `ArrowLeft` / `ArrowRight` | — | Switches lists in DOM order, skipping disabled and hidden lists in the group. Right advances in LTR and Left in RTL |
 | `Escape` | — | Cancels (also cancels pointer drags) |
 
-- Every arrow key scrolls the list, and the scroll containers around it (a board also sideways), to show the target slot, so the keyboard reaches items that are not rendered. The preview moves to that slot, and hides while the user scrolls it out of view.
-- `Space` and `Enter` act once per press (auto-repeat is ignored): holding the key that picked an item up doesn't drop it. Held arrow keys keep moving the target.
+- Every key that moves the target scrolls the list, and the scroll containers around it (a board also sideways), to show the target slot, so the keyboard reaches items that are not rendered. The preview moves to that slot, and hides while the user scrolls it out of view.
+- `Space` and `Enter` act once per press (auto-repeat is ignored): holding the key that picked an item up doesn't drop it. The keys that move the target repeat while held.
 - The keys a drag uses don't reach the page's own listeners: the `Escape` that cancels a drag (pointer or keyboard) leaves a dialog around the list open. While the focus is in a text field, `select`, checkbox or editable content outside the item, keys go there and only `Escape` acts on the drag.
 - A list disabled or hidden (`display: none`, `visibility: hidden`) after a keyboard drag moved into it takes no drop: `Space` or `Enter` ends the drag with no destination, and focus returns to the item in its own list.
 - Managed automatically: `tabindex` (`0`, or `-1` when disabled) on draggables, and focus returns to the moved item after a keyboard drag.

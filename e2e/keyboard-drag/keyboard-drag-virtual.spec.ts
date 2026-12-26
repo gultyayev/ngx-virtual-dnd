@@ -63,6 +63,29 @@ test.describe('Keyboard Drag - Virtual Scroll Integration', () => {
     await expect(page.locator(':focus')).toHaveAttribute('data-draggable-id', draggedId!);
   });
 
+  // The 400px list shows 8 rows: a page brings the last one to the top
+  for (const { keys, index } of [
+    { keys: ['End', 'PageUp', 'PageUp'], index: 49 - 2 * 7 },
+    { keys: ['PageDown', 'PageDown', 'Home', 'PageDown'], index: 7 },
+    { keys: ['PageDown', 'End'], index: 49 },
+  ]) {
+    test(`should move the item with ${keys.join(', ')}`, async ({ page }) => {
+      const draggedId = await demoPage.getItemId('list1', 0);
+      await demoPage.startKeyboardDrag('list1', 0);
+      await expect(demoPage.dragPreview).toBeVisible();
+
+      for (const key of keys) {
+        await page.keyboard.press(key);
+        await poll(() => demoPage.isPlaceholderInView('list1')).toBe(true);
+      }
+      await page.keyboard.press('Space');
+
+      await expect(demoPage.host).toHaveAttribute('data-last-drop-destination-index', `${index}`);
+      await poll(() => demoPage.getRenderedIndexOf('list1', draggedId!)).toBe(index);
+      await expect(page.locator(':focus')).toHaveAttribute('data-draggable-id', draggedId!);
+    });
+  }
+
   test('should scroll smoothly without jumps during continuous navigation', async ({ page }) => {
     await demoPage.startKeyboardDrag('list1', 0);
     await expect(demoPage.dragPreview).toBeVisible();

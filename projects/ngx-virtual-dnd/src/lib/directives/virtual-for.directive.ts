@@ -23,6 +23,7 @@ import {
   VDND_IN_FLOW_VIEWPORT,
   VDND_OFFSET_ROWS_VIEWPORT,
   VDND_VIRTUAL_VIEWPORT,
+  type VdndVirtualViewport,
 } from '../tokens/virtual-viewport.token';
 import { DragStateService } from '../services/drag-state.service';
 import { DroppableDirective } from './droppable.directive';
@@ -121,15 +122,14 @@ export class VirtualForDirective<T> implements OnInit, OnDestroy {
    */
   readonly #viewport = inject(VDND_VIRTUAL_VIEWPORT, { optional: true });
 
-  /** A vdnd-virtual-viewport, whose rows start rowsOffset() px down (see #rowsScrollTop) */
-  readonly #offsetRowsViewport = inject(VDND_OFFSET_ROWS_VIEWPORT, { optional: true });
+  /** The viewport when it is a vdnd-virtual-viewport, whose rows start rowsOffset() px down */
+  readonly #offsetRowsViewport = this.#own(inject(VDND_OFFSET_ROWS_VIEWPORT, { optional: true }));
 
   /** The viewport when its rows' box is in the page's flow (see VDND_IN_FLOW_VIEWPORT) */
-  readonly #inFlowViewport = (() => {
-    const viewport = inject(VDND_IN_FLOW_VIEWPORT, { optional: true });
-    // Not that of an outer list, around the viewport this list is in
-    return viewport !== null && viewport === this.#viewport ? viewport : null;
-  })();
+  readonly #inFlowViewport = this.#own(inject(VDND_IN_FLOW_VIEWPORT, { optional: true }));
+
+  /** The viewport when it makes room for the placeholder: one of the library's */
+  readonly #roomyViewport = this.#inFlowViewport ?? this.#offsetRowsViewport;
 
   /**
    * Optional parent droppable directive.
@@ -259,11 +259,12 @@ export class VirtualForDirective<T> implements OnInit, OnDestroy {
    * scrollTop() already excludes its offset.
    */
   #rowsScrollTop(): number {
-    const scrollTop = this.#scrollContainer.scrollTop();
-    const viewport = this.#offsetRowsViewport;
-    return viewport === null || viewport !== this.#viewport
-      ? scrollTop
-      : scrollTop - viewport.rowsOffset();
+    return this.#scrollContainer.scrollTop() - (this.#offsetRowsViewport?.rowsOffset() ?? 0);
+  }
+
+  /** `viewport`, or null when it is that of an outer list, around the viewport this list is in. */
+  #own<V extends VdndVirtualViewport>(viewport: V | null): V | null {
+    return viewport === this.#viewport ? viewport : null;
   }
 
   /**
@@ -369,10 +370,11 @@ export class VirtualForDirective<T> implements OnInit, OnDestroy {
       this.#updateViews();
     });
 
-    // A rows' box in the page's flow grows by the room the placeholder makes, as the spacer does
-    const inFlowViewport = this.#inFlowViewport;
-    if (inFlowViewport) {
-      effect(() => inFlowViewport.setPlaceholderGap(this.#rowWindow.placeholderRoom()));
+    // The viewport's scroll range (and its rows' box in the page's flow) grows by the room the
+    // placeholder makes, as the spacer does
+    const viewport = this.#roomyViewport;
+    if (viewport) {
+      effect(() => viewport.setPlaceholderGap(this.#rowWindow.placeholderRoom()));
     }
 
     // A row dropped in from another list counts at the strategy's estimate until it is measured:
@@ -437,7 +439,7 @@ export class VirtualForDirective<T> implements OnInit, OnDestroy {
 
   ngOnDestroy(): void {
     this.#viewportChangeCleanup?.();
-    this.#inFlowViewport?.setPlaceholderGap(0);
+    this.#roomyViewport?.setPlaceholderGap(0);
     this.#rowRenderer.destroy();
     this.#releaseScrollContainer();
   }

@@ -30,6 +30,13 @@ export interface VirtualScrollStrategy {
   /** Height of a specific item */
   getItemHeight(index: number): number;
 
+  /**
+   * How far the item at `to` will likely start below the one at `from` once the items between them
+   * are measured. Without it, that is the difference of their offsets.
+   * @internal
+   */
+  getLikelyDistance?(from: number, to: number): number;
+
   /** Record measured height for a trackBy key */
   setMeasuredHeight(key: unknown, height: number): void;
 

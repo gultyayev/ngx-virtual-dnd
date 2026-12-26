@@ -58,6 +58,10 @@ describe('KeyboardDragHandler', () => {
       cancelKeyboardDrag: vi.fn(),
       moveUp: vi.fn(),
       moveDown: vi.fn(),
+      movePageUp: vi.fn(),
+      movePageDown: vi.fn(),
+      moveToStart: vi.fn(),
+      moveToEnd: vi.fn(),
       moveToDroppable: vi.fn(),
       targetIndex: vi.fn().mockReturnValue(0),
     };
@@ -299,22 +303,20 @@ describe('KeyboardDragHandler', () => {
       expect(mockKeyboardDrag.cancelKeyboardDrag).toHaveBeenCalled();
     });
 
-    it('should handle ArrowUp key', () => {
-      const event = createKeyEvent('ArrowUp');
+    it.each([
+      ['ArrowUp', 'moveUp'],
+      ['ArrowDown', 'moveDown'],
+      ['PageUp', 'movePageUp'],
+      ['PageDown', 'movePageDown'],
+      ['Home', 'moveToStart'],
+      ['End', 'moveToEnd'],
+    ])('should handle %s key', (key, move) => {
+      const event = createKeyEvent(key);
       const result = handler.handleKey(event);
 
       expect(result).toBe(true);
       expect(event.preventDefault).toHaveBeenCalled();
-      expect(mockKeyboardDrag.moveUp).toHaveBeenCalled();
-    });
-
-    it('should handle ArrowDown key', () => {
-      const event = createKeyEvent('ArrowDown');
-      const result = handler.handleKey(event);
-
-      expect(result).toBe(true);
-      expect(event.preventDefault).toHaveBeenCalled();
-      expect(mockKeyboardDrag.moveDown).toHaveBeenCalled();
+      expect(mockKeyboardDrag[move]).toHaveBeenCalledTimes(1);
     });
 
     // A held key repeats its keydown: holding the Space that picked the item up must not drop it
