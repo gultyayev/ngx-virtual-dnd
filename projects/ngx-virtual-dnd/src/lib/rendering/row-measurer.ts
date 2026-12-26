@@ -18,8 +18,8 @@ export interface RowMeasurerSource {
 /** Measures the rendered rows of a virtual list while its heights are dynamic. */
 export interface RowMeasurer {
   /**
-   * Measure the rows rendered now, and only those. Call it right after each render, not a change
-   * detection later:
+   * Measure the rows rendered now, and only those. Call it right after each render of the rows, not
+   * a change detection later:
    * - A row taken out of the DOM reports a size of 0 at a shallow depth. When the render runs in a
    *   ResizeObserver callback (a resize), the browser can't deliver that in the same frame and
    *   raises a ResizeObserver loop error.

@@ -152,7 +152,7 @@ export class VirtualForDirective<T> implements OnInit, OnDestroy {
     draggedElement: () => this.#dragState.draggedItem()?.element,
   });
 
-  /** The offset each row element was last positioned at (see #layoutRows) */
+  /** The offset each row element was last positioned at (see #positionRow) */
   readonly #positionedAt = new WeakMap<HTMLElement, number>();
 
   /** Single spacer element for scroll height */
@@ -268,7 +268,7 @@ export class VirtualForDirective<T> implements OnInit, OnDestroy {
 
   /**
    * Which rows to render and the gap the placeholder opens among them. Without a viewport,
-   * #layoutRows moves the absolutely positioned rows by the gap; with one, the placeholder pushes
+   * #positionRows moves the absolutely positioned rows by the gap; with one, the placeholder pushes
    * them in the flow.
    */
   readonly #rowWindow = createRowWindow({
@@ -571,9 +571,8 @@ export class VirtualForDirective<T> implements OnInit, OnDestroy {
     const placeholderSlot = this.#rowWindow.placeholderSlot();
 
     // Everything the rows and the placeholder are rendered from. While none of it changed there
-    // is nothing to reconcile: a scroll within the rendered range (most scroll events), and the
-    // effect's run after #renderNow rendered a change in its scroll event. The rows are still
-    // positioned and measured, which costs nothing for rows that are (see #layoutRows).
+    // is nothing to do: a scroll within the rendered range (most scroll events), and the effect's
+    // run after #renderNow rendered a change in its scroll event.
     const rendered: readonly unknown[] = [
       items,
       start,
@@ -588,10 +587,7 @@ export class VirtualForDirective<T> implements OnInit, OnDestroy {
       placeholderSlot,
     ];
     const previous = this.#rendered;
-    if (previous && rendered.every((value, i) => Object.is(value, previous[i]))) {
-      this.#layoutRows(strategy, gap);
-      return;
-    }
+    if (previous && rendered.every((value, i) => Object.is(value, previous[i]))) return;
     this.#rendered = rendered;
 
     // Snapshot positions before the DOM changes so displaced items can slide
@@ -610,28 +606,25 @@ export class VirtualForDirective<T> implements OnInit, OnDestroy {
       recycle: true,
       viewCheckPending: false,
     });
-    this.#layoutRows(strategy, gap);
+    this.#positionRows(strategy, gap);
+    this.#rowMeasurer.update();
     this.#renderPlaceholder(placeholderSlot, gap);
   }
 
   /**
-   * Position and measure the rendered rows: all #updateViews leaves to do when nothing it renders
-   * them from changed (a scroll within the rendered range). Without a viewport, each row is
-   * positioned absolutely at its offset, and those at or after the gap move down by its height
-   * (with a viewport, the placeholder pushes them in the flow). Run after the rows are checked,
-   * which creates the root nodes of a row whose root is in a control flow block (`@if`), or
-   * replaces them.
+   * Without a viewport, position each row absolutely at its offset, and those at or after the gap
+   * its height further down (with one, the rows are in the flow, where the placeholder pushes
+   * them). Run after the rows are checked: that creates the root nodes of a row whose root is in a
+   * control flow block (`@if`), or replaces them.
    */
-  #layoutRows(strategy: VirtualScrollStrategy, gap: PlaceholderGap | null): void {
-    if (!this.#useViewportPositioning) {
-      for (const { view } of this.#rowRenderer.rows) {
-        if (view.destroyed) continue;
-        const { index } = view.context;
-        const offset = strategy.getOffsetForIndex(index);
-        this.#positionRow(view, gap && index >= gap.index ? offset + gap.height : offset);
-      }
+  #positionRows(strategy: VirtualScrollStrategy, gap: PlaceholderGap | null): void {
+    if (this.#useViewportPositioning) return;
+    for (const { view } of this.#rowRenderer.rows) {
+      if (view.destroyed) continue;
+      const { index } = view.context;
+      const offset = strategy.getOffsetForIndex(index);
+      this.#positionRow(view, gap && index >= gap.index ? offset + gap.height : offset);
     }
-    this.#rowMeasurer.update();
   }
 
   /**

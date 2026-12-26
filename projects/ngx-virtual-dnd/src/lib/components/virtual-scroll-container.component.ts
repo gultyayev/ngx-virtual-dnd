@@ -914,11 +914,13 @@ export class VirtualScrollContainerComponent<T>
           this.trackEntry(index, { type: 'item', data: $implicit, index }),
         );
       }
-      this.#warnDuplicateKeys(entries);
       // When this component's view is checked later in this pass, that check renders every row
       const viewCheckPending = this.#viewCheckPending;
-      this.#rowRenderer.render(outlet, template, entries, { recycle, viewCheckPending });
-      this.#rowMeasurer.update();
+      const options = { recycle, viewCheckPending };
+      if (this.#rowRenderer.render(outlet, template, entries, options)) {
+        this.#warnDuplicateKeys(entries);
+        this.#rowMeasurer.update();
+      }
       this.#placeStickyRows();
       this.#renderPlaceholder(outlet, slot, placeholderHeight);
     });

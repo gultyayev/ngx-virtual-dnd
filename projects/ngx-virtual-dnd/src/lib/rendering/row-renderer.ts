@@ -131,19 +131,21 @@ export class RowRenderer<C extends object> {
    * Give each entry a view of the template, in order: its own, one from the pool or a new one.
    * With `recycle`, the views of the rows that leave are pooled. With `viewCheckPending`, no row
    * is checked: the view the rows are in is checked later in this pass, and that checks them all.
+   *
+   * Returns whether there was anything to render: with the entries and template of the last render,
+   * as on a placeholder move, the rows stay as they are.
    */
   render(
     outlet: ViewContainerRef,
     template: TemplateRef<C> | null,
     entries: readonly RowEntry<C>[],
     { recycle, viewCheckPending }: { recycle: boolean; viewCheckPending: boolean },
-  ): void {
+  ): boolean {
     if (!recycle) {
       this.#destroyPool();
     }
 
-    // Nothing to do, as on a placeholder move
-    if (entries === this.#entries && template === this.#template) return;
+    if (entries === this.#entries && template === this.#template) return false;
 
     // A new template renders every row anew; without one there is no row (as ngTemplateOutlet)
     if (template !== this.#template) {
@@ -154,7 +156,7 @@ export class RowRenderer<C extends object> {
       this.#destroyPool();
       this.#template = template;
     }
-    if (!template) return;
+    if (!template) return true;
 
     // The last render's rows by key, in order: an entry takes the first one left for its key
     const previous = new Map<unknown, RenderedRow<C>[]>();
@@ -231,6 +233,7 @@ export class RowRenderer<C extends object> {
       this.#pool.pop()!.destroy();
     }
     this.#entries = entries;
+    return true;
   }
 
   /** Give the rendered rows the keys of a new track function: they keep their views. */

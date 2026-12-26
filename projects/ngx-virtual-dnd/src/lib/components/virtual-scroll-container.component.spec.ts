@@ -3094,4 +3094,26 @@ describe('VirtualScrollContainerComponent (measured rows)', () => {
 
     await expect.poll(scrollHeight).toBe(3 * 40);
   });
+
+  it('asks for no item ID while a scroll stays within the rendered rows', async () => {
+    fixture = TestBed.createComponent(UndraggableRowsHostComponent);
+    const host = fixture.componentInstance;
+    const itemIdFn = vi.spyOn(host, 'itemIdFn');
+    host.items.set(Array.from({ length: 40 }, (_, i) => ({ id: `${i}`, name: `Item ${i}` })));
+    fixture.detectChanges();
+    // Until every rendered row is measured
+    for (let i = 0; i < 5; i++) await new Promise((resolve) => requestAnimationFrame(resolve));
+    const list: HTMLElement = fixture.nativeElement.querySelector('vdnd-virtual-scroll');
+    const scrollTo = (scrollTop: number): void => {
+      itemIdFn.mockClear();
+      list.scrollTop = scrollTop;
+      list.dispatchEvent(new Event('scroll'));
+    };
+
+    scrollTo(10);
+    expect(itemIdFn).not.toHaveBeenCalled();
+
+    scrollTo(600);
+    expect(itemIdFn).toHaveBeenCalled();
+  });
 });

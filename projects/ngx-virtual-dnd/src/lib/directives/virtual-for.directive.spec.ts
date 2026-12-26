@@ -1916,6 +1916,23 @@ describe('VirtualForDirective (standalone in vdndScrollable)', () => {
       render();
     };
 
+    it('goes over no row when a scroll stays within the rendered rows', () => {
+      const scrollTop = vi.spyOn(HTMLElement.prototype, 'scrollTop', 'get').mockReturnValue(0);
+      render();
+      const strategy = TestBed.inject(DragIndexCalculatorService).getStrategyForDroppable('list')!;
+      const getOffsetForIndex = vi.spyOn(strategy, 'getOffsetForIndex');
+      const offsetsReadTo = (position: number): number => {
+        getOffsetForIndex.mockClear();
+        scrollTop.mockReturnValue(position);
+        scroller().dispatchEvent(new Event('scroll'));
+        return getOffsetForIndex.mock.calls.length;
+      };
+
+      // First row in view 10: rows 7-17, each put at its offset
+      expect(offsetsReadTo(500)).toBeGreaterThanOrEqual(11);
+      expect(offsetsReadTo(520)).toBeLessThan(5);
+    });
+
     it('renders the row the gap of an incoming placeholder above pushes into view', () => {
       host.overscan.set(0);
       renderScrolledTo500();
