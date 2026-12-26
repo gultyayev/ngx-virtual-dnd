@@ -94,6 +94,8 @@ The library removes the class before measuring the row. A transition that still 
 
 A delay of 150–250 ms works well on touch devices.
 
+Without a delay, a touch on the row belongs to the drag from the start: a swipe doesn't scroll the list, and a tap gives the row no `click` and no focus. With a delay both work, as they do beside a drag handle.
+
 A long press also selects text on touch devices, and iOS opens its callout menu on links and images. Turn both off on rows that drag after a delay (with a drag handle, on the handle, so the rest of the row stays selectable):
 
 ```css

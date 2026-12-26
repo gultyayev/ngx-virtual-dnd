@@ -340,7 +340,7 @@ Measurement relies on rule 7: the list measures the root element of the item tem
 
 - **`dragHandle`** — CSS selector; only presses inside a matching element within the item start a drag (a matching ancestor of the item doesn't count). Make the handle a non-control element such as a `span`: presses inside a `<button>` in the item never start a drag. Keyboard dragging is unaffected.
 - **`dragThreshold`** (default `5`) — pixels the pointer must move before the drag starts.
-- **`dragDelay`** (default `0`) — ms the pointer must be held first. Moving past the threshold before the delay ends aborts the drag, so touch users can still scroll the list. When the delay has passed the element gets `vdnd-drag-pending` — use a shadow or outline to show the item is ready. Keep the row’s size and position stable through pickup. Apply transforms to an inner element or to the contents of a custom preview. 150–250 ms suits touch lists. A long press also selects text (and opens the iOS callout on links and images): set `user-select: none; -webkit-touch-callout: none;` on rows that drag after a delay, or on their handle, and `user-select: text` back on editable content inside them.
+- **`dragDelay`** (default `0`) — ms the pointer must be held first. Moving past the threshold before the delay ends aborts the drag, so touch users can still scroll the list. When the delay has passed the element gets `vdnd-drag-pending` — use a shadow or outline to show the item is ready. Keep the row’s size and position stable through pickup. Apply transforms to an inner element or to the contents of a custom preview. 150–250 ms suits touch lists. Without a delay (or a `dragHandle`, beside it), a touch belongs to the drag from the start: a swipe on the row doesn't scroll the list, and a tap gives it no `click` and no focus. A long press also selects text (and opens the iOS callout on links and images): set `user-select: none; -webkit-touch-callout: none;` on rows that drag after a delay, or on their handle, and `user-select: text` back on editable content inside them.
 - **`lockAxis`** — names the axis that is **frozen**: `'x'` → vertical-only movement, `'y'` → horizontal-only. The opposite of Angular CDK's `cdkDragLockAxis`.
 - **`disabled`** — the item cannot be dragged and gets `tabindex="-1"` and `vdnd-draggable-disabled`.
 - **One drag at a time** — while an item is being dragged (pointer or keyboard), presses and `Space` on other items do not start a second drag, so a second finger cannot take over.
@@ -498,6 +498,8 @@ Useful signals: `isDragging`, `draggedItem`, `draggedItemId`, `sourceDroppableId
 
 **Announcements.** The library does not announce anything (to leave wording and i18n to you). Announce from the events in an `aria-live` region: `(dragStart)` for the pick-up (`sourceIndex`), `(placeholderMove)` for every keyboard step (`currentIndex` is where the item would land; skip pointer drags with `DragStateService.isKeyboardDrag()`), and `(dragEnd)` for the result (`destinationIndex`, `null` for no drop). Complete example: [guides](references/guides.md#screen-reader-announcements).
 
+**Without dragging.** WCAG 2.2 AA (2.5.7) also asks for a way to move items with single taps or clicks; keyboard dragging doesn't count. Add buttons or a menu that make the change a drop makes, `insertAt(removeAt(list, from), item, to)`, then show the item with `scrollToIndex(to)`. Complete example: [guides](references/guides.md#moving-items-without-dragging).
+
 ## Events
 
 | Output | Type | Emitted by |
@@ -567,4 +569,4 @@ On release, `(dragEnd)` fires first, then `(drop)` on the destination, both befo
 ## References
 
 - [references/api-reference.md](references/api-reference.md): complete input/output tables, event and context types, services, strategies, tokens and constants. Read it when you need an input not covered above, a type signature, or advanced APIs (custom `VirtualScrollStrategy`, injection tokens, `AutoScrollService`).
-- [references/guides.md](references/guides.md): sticky headers and scroll insets, row recycling, `animate.leave` on rows, screen reader announcements, shadow DOM, testing, and migrating from Angular CDK. Read the section a task touches.
+- [references/guides.md](references/guides.md): sticky headers and scroll insets, row recycling, `animate.leave` on rows, screen reader announcements, moving items without dragging, shadow DOM, testing, and migrating from Angular CDK. Read the section a task touches.

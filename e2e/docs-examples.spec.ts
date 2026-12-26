@@ -192,6 +192,68 @@ test.describe('Docs live examples', () => {
     expect((await examples.renderedIds('tasks')).slice(0, 2)).toEqual(['task-1', 'task-2']);
   });
 
+  test('move buttons move the selected row and show where it went', async ({ page }) => {
+    await examples.goto('move-buttons');
+    const status = page.getByRole('status');
+    const row = examples.draggable('task-2');
+
+    // A click beside the handle, on the task's title, selects it.
+    await row.click();
+    await expect(status).toHaveText('Task 2 is number 2 of 300');
+
+    // Past the seven rows in view: the list follows the row.
+    for (let position = 3; position <= 9; position++) {
+      await page.getByRole('button', { name: 'Down' }).click();
+      await expect(status).toHaveText(`Task 2 is number ${position} of 300`);
+    }
+    await expect(row).toBeInViewport({ ratio: 0.9 });
+
+    // Far beyond the rendered rows: the list scrolls there to render it.
+    await page.getByRole('button', { name: 'To end' }).click();
+    await expect(status).toHaveText('Task 2 is number 300 of 300');
+    await expect(row).toBeInViewport({ ratio: 0.9 });
+    expect((await examples.renderedIds('tasks')).slice(-2)).toEqual(['task-300', 'task-2']);
+
+    // The button keeps the focus, also when there is nothing left for it to do.
+    const toTop = page.getByRole('button', { name: 'To top' });
+    await toTop.press('Enter');
+    await expect(status).toHaveText('Task 2 is number 1 of 300');
+    await expect(row).toBeInViewport({ ratio: 0.9 });
+    expect((await examples.renderedIds('tasks')).slice(0, 2)).toEqual(['task-2', 'task-1']);
+    await expect(toTop).toHaveAttribute('aria-disabled', 'true');
+    await expect(toTop).toBeFocused();
+  });
+
+  test('move buttons: the focus selects no row on its way back to the buttons', async ({
+    page,
+  }) => {
+    await examples.goto('move-buttons');
+    const status = page.getByRole('status');
+
+    await page.getByRole('button', { name: 'Task 4', exact: true }).press('Enter');
+    await expect(status).toHaveText('Task 4 is number 4 of 300');
+    // Shift+Tab goes through the rows above: Safari's leaves out the buttons in them
+    for (const id of ['task-4', 'task-3', 'task-2', 'task-1']) {
+      await examples.draggable(id).focus();
+    }
+    await page.getByRole('button', { name: 'Down' }).press('Enter');
+
+    await expect(status).toHaveText('Task 4 is number 5 of 300');
+  });
+
+  test('move buttons stay under the pointer where the page scrolls, too', async ({ page }) => {
+    await page.setViewportSize({ width: 800, height: 360 });
+    await examples.goto('move-buttons');
+    const down = await page.getByRole('button', { name: 'Down' }).boundingBox();
+    if (!down) throw new Error('Could not get the bounding box of the button');
+
+    for (let i = 0; i < 12; i++) {
+      await page.mouse.click(down.x + down.width / 2, down.y + down.height / 2);
+    }
+
+    await expect(page.getByRole('status')).toHaveText('Task 1 is number 13 of 300');
+  });
+
   test('?theme=dark applies the dark theme without persisting it', async ({ page }) => {
     // Same URL shape as the docs' <LiveDemo> iframe (trailing slash + query).
     await page.goto('/examples/quick-start/?theme=dark', { waitUntil: 'domcontentloaded' });

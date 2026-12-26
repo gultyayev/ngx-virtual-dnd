@@ -1,0 +1,38 @@
+---
+title: Alternatives to dragging
+description: Buttons and menus that move items with single taps or clicks, for people who can't drag.
+---
+
+# Alternatives to dragging
+
+Not everyone can press, hold and move a pointer: a tremor, a head pointer or eye tracking makes it hard or impossible. [WCAG 2.2](https://www.w3.org/WAI/WCAG22/Understanding/dragging-movements.html) asks for a way to do the same with single taps or clicks (success criterion 2.5.7, level AA). [Keyboard dragging](/guide/features/accessibility#keyboard) doesn't count, as not everyone who can't drag uses a keyboard.
+
+The controls are yours to add, since only your app knows which moves make sense. Here, a tap on a task selects it, and the buttons move it:
+
+<LiveDemo example="move-buttons" title="List whose items also move with buttons" height={518} />
+
+```ts file="<root>/src/app/examples/move-buttons/move-buttons.ts"
+
+```
+
+## What to take care of
+
+1. **Make the change a drop makes.** `removeAt()` and `insertAt()` ([helpers](/guide/essentials/handling-drops#helpers)) take the item out and put it back in at its new index. To move it to another list, insert it there instead.
+2. **Show where it went.** A virtual list renders only the rows in and near view, so a far move takes the item's row away. `scrollToIndex()`, which every virtual list has, scrolls to the item and renders its row right away. Call it in `afterNextRender()`, once the list has the new order. The example scrolls to three rows above the task, to show what is around it.
+3. **Say where it went.** Screen readers read the `role="status"` line above the list whenever it changes.
+4. **Keep the buttons in place.** Those of the example are outside the list, and `scrollToIndex()` scrolls only the list, so they stay under the pointer for the next press (`scrollIntoView()` on the row can scroll the page, too). Where there is nothing left to do, they get `aria-disabled`: `disabled` would take the keyboard focus away.
+5. **Select with a button.** The titles are buttons, so a tap, a click and a key select a task. Don't select a row as soon as it has the focus: on the way back to the buttons, the keyboard focus passes the rows above, and would select each.
+
+## Which controls to use
+
+| Controls                                                     | Good for                                 |
+| ------------------------------------------------------------ | ---------------------------------------- |
+| Buttons that move the selected item, as above                | Several small steps, one after the other |
+| A menu in each row, such as "Move to top" and "Move to Done" | Boards, and moves made in one step       |
+| A dialog that asks for the list and the position             | Long lists                               |
+
+Controls in a row keep working: [a press on a button there never starts a drag](/guide/features/drag-behavior#interactive-children). They move away with the row and can lose the focus: after step 2, find the row by its `data-draggable-id` and focus its button again.
+
+:::warning Rows that select or open on tap
+On a touch screen, a row that drags as soon as the finger moves gets no `click` from a tap. Put a button in it, as in the example, or give it a [drag handle](/guide/features/drag-behavior#drag-handles) or a [`dragDelay`](/guide/features/drag-behavior#threshold-and-delay).
+:::

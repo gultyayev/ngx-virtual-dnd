@@ -42,4 +42,9 @@ export const EXAMPLE_ROUTES: Routes = [
     loadComponent: () =>
       import('./shift-animation/shift-animation').then((m) => m.ShiftAnimationExampleComponent),
   },
+  {
+    path: 'move-buttons',
+    loadComponent: () =>
+      import('./move-buttons/move-buttons').then((m) => m.MoveButtonsExampleComponent),
+  },
 ];

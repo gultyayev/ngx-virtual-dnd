@@ -36,7 +36,7 @@ npm run site:build    # lib → demo (base href /ngx-virtual-dnd/demo/) → docs
 - Shared example styling lives in `examples-shell.scss`, not in the example components. It pads the example like Night's LiveDemoFrame body (40px 24px 44px) and centers a single list in a 392px column; the two-column board keeps the full width.
 - Theme sync: the iframe URL carries `?theme=light|dark` (read from `html.dark`). The example posts `{ type: 'vdnd-theme-ready' }` when it boots, and `LiveDemo` replies with the current theme. Later toggles are posted as `{ type: 'vdnd-theme', theme }`. `ThemeService` only listens when framed and never persists these. Iframe URLs end in `/` (`examples/<slug>/`) to avoid a GitHub Pages redirect.
 - Sizing: `ExamplesShellComponent` posts `{ type: 'vdnd-example-size', height }` to the parent whenever its height changes, and `LiveDemo` sizes the iframe to it. The `height` prop is only the initial size (use the desktop height, the shell's height at a 718px wide frame, to avoid a layout shift).
-- E2E: `e2e/docs-examples.spec.ts`.
+- E2E: `e2e/docs-examples.spec.ts`, and `e2e/docs-examples.mobile.spec.ts` for taps.
 
 ## Home page
 

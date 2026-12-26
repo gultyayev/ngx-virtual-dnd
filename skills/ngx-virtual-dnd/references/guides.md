@@ -8,6 +8,7 @@ Specialized topics for ngx-virtual-dnd. The setup rules and everyday options are
 - [Row recycling](#row-recycling): what `recycleRows` (and `*vdndVirtualFor`) means for row components
 - [Rows with animate.leave or animate.enter](#rows-with-animateleave-or-animateenter): an Angular limitation for rows that move
 - [Screen reader announcements](#screen-reader-announcements): a complete live-region example
+- [Moving items without dragging](#moving-items-without-dragging): buttons for people who can't drag (WCAG 2.5.7)
 - [Shadow DOM](#shadow-dom)
 - [Testing](#testing): drop handlers in unit tests, drags in Playwright or Cypress
 - [Migrating from Angular CDK drag-drop](#migrating-from-angular-cdk-drag-drop)
@@ -138,7 +139,13 @@ onDragEnd(): void {
 The library sets `aria-grabbed` and `aria-dropeffect`, which most screen readers ignore, and announces nothing itself (wording and translations stay with the app). Describe the keys in a hidden element referenced with `aria-describedby`, and announce from the events in a live region: `(dragStart)` for the pick-up, `(placeholderMove)` for every keyboard step (`currentIndex` is where the item would land) and `(dragEnd)` for the result.
 
 ```typescript
+interface Task {
+  id: string;
+  title: string;
+}
+
 @Component({
+  // imports as in the quick start
   template: `
     <p id="drag-instructions" hidden>
       Press Space to pick up. Use the arrow keys to move, Space to drop and Escape to cancel.
@@ -170,9 +177,13 @@ The library sets `aria-grabbed` and `aria-dropeffect`, which most screen readers
     </div>
 
     <div class="sr-only" aria-live="assertive">{{ announcement() }}</div>
+    <vdnd-drag-preview />
   `,
 })
 export class TasksComponent {
+  readonly tasks = signal<Task[]>([]);
+  readonly taskId = (task: Task): string => task.id;
+
   readonly #dragState = inject(DragStateService);
   readonly announcement = signal('');
 
@@ -196,13 +207,110 @@ export class TasksComponent {
     );
   }
 
-  // tasks, taskId and onDrop as in the quick start
+  onDrop(event: DropEvent): void {
+    reorderItems(event, this.tasks);
+  }
 }
 ```
 
 - `.sr-only` is the usual visually-hidden utility (`position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%);`).
 - Use explicit list IDs when mapping events to names. Generated IDs last only until the list unmounts.
 - With multiple lists, name the list in the step message: `event.droppableId` is the list the placeholder is in.
+
+## Moving items without dragging
+
+WCAG 2.2 AA (success criterion 2.5.7) asks that whatever a drag does also works with single taps or clicks, because some people can't press, hold and move a pointer. Keyboard dragging doesn't count. The controls are the app's: buttons for the selected item suit small steps, a menu in each row ("Move to top", "Move to Done") suits boards, and a dialog that asks for the list and the position suits long lists.
+
+```typescript
+interface Task {
+  id: string;
+  title: string;
+}
+
+@Component({
+  // imports as in the quick start
+  template: `
+    <!-- Outside the list, so the buttons stay in place and can be pressed again -->
+    @if (selected(); as task) {
+      <div role="group" [attr.aria-label]="'Move ' + task.title">
+        <button type="button" [attr.aria-disabled]="isFirst()" (click)="moveTo(0)">To top</button>
+        <button type="button" [attr.aria-disabled]="isFirst()" (click)="moveTo(index() - 1)">
+          Up
+        </button>
+        <button type="button" [attr.aria-disabled]="isLast()" (click)="moveTo(index() + 1)">
+          Down
+        </button>
+        <button type="button" [attr.aria-disabled]="isLast()" (click)="moveTo(tasks().length - 1)">
+          To end
+        </button>
+      </div>
+    }
+    <p role="status">
+      @if (selected(); as task) {
+        {{ task.title }} is number {{ index() + 1 }} of {{ tasks().length }}
+      }
+    </p>
+
+    <div vdndGroup="tasks">
+      <ng-template #taskTpl let-task>
+        <div dragHandle=".handle" [vdndDraggable]="task.id">
+          <span class="handle" aria-hidden="true">⠿</span>
+          <!-- A press on a button never starts a drag, so a tap selects the task -->
+          <button
+            type="button"
+            [attr.aria-current]="task.id === selectedId()"
+            (click)="selectedId.set(task.id)"
+          >
+            {{ task.title }}
+          </button>
+        </div>
+      </ng-template>
+
+      <vdnd-sortable-list
+        [items]="tasks()"
+        [itemHeight]="48"
+        [containerHeight]="400"
+        [itemIdFn]="taskId"
+        [itemTemplate]="taskTpl"
+        (drop)="onDrop($event)"
+      />
+    </div>
+    <vdnd-drag-preview />
+  `,
+})
+export class TasksComponent {
+  readonly tasks = signal<Task[]>([]);
+  readonly taskId = (task: Task): string => task.id;
+
+  readonly #injector = inject(Injector);
+  readonly list = viewChild.required(VirtualSortableListComponent);
+  readonly selectedId = signal<string | null>(null);
+  readonly index = computed(() => this.tasks().findIndex(({ id }) => id === this.selectedId()));
+  readonly selected = computed(() => this.tasks().find(({ id }) => id === this.selectedId()));
+  readonly isFirst = computed(() => this.index() === 0);
+  readonly isLast = computed(() => this.index() === this.tasks().length - 1);
+
+  moveTo(to: number): void {
+    if (to < 0 || to >= this.tasks().length) return;
+    const from = this.index();
+    this.tasks.update((tasks) => insertAt(removeAt(tasks, from), tasks[from], to));
+
+    // Once the list has rendered the new order, show where the task went, with three rows above it
+    afterNextRender(() => this.list().scrollToIndex(Math.max(to - 3, 0)), {
+      injector: this.#injector,
+    });
+  }
+
+  onDrop(event: DropEvent): void {
+    reorderItems(event, this.tasks);
+  }
+}
+```
+
+- Every virtual list has `scrollToIndex()`. It scrolls only the list, and the row is rendered when it returns. `scrollIntoView()` on the row can scroll the page too, and take the buttons from under the pointer.
+- Select with a button in the row (or a `click` on a row with a `dragHandle` or a `dragDelay`: one that drags as soon as the finger moves gets no `click` from a tap), not on `focus`: the keyboard focus passes the rows on its way back to the buttons.
+- `aria-disabled`, not `disabled`, which would take the keyboard focus away.
+- Buttons in the rows work too, as a press on them never starts a drag. They move away with their row and can lose the focus: after the scroll, find the row by its `data-draggable-id` and focus the button again.
 
 ## Shadow DOM
 

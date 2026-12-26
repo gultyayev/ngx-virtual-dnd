@@ -139,6 +139,23 @@ app-examples-shell {
     color: var(--ink);
   }
 
+  // A row's title as a button that selects the row: plain text, up to the card's edge.
+  .row > button {
+    flex: 1;
+    align-self: stretch;
+    margin: 3px -14px 3px -6px;
+    padding: 0 0 0 6px;
+    border: 0;
+    border-radius: var(--radius-md);
+    outline-offset: -2px;
+    background: none;
+    color: inherit;
+    font: inherit;
+    letter-spacing: inherit;
+    text-align: start;
+    cursor: pointer;
+  }
+
   // One-line status above a list (event counters); the values are mono.
   .status {
     margin: 0 0 12px;
@@ -152,6 +169,52 @@ app-examples-shell {
     font-size: 12.5px;
     font-variant-numeric: tabular-nums;
     font-weight: 600;
+  }
+
+  // Buttons above a list (Night's secondary button, 40px: large targets for people who can't drag).
+  .toolbar {
+    display: flex;
+    gap: 8px;
+    margin: 0 0 12px;
+  }
+
+  .toolbar button {
+    flex: 1;
+    height: 40px;
+    padding: 0 8px;
+    border: 1px solid var(--line-strong);
+    border-radius: var(--radius-md);
+    background: var(--surface);
+    box-shadow: var(--shadow-1);
+    color: var(--ink);
+    font: inherit;
+    font-weight: 560;
+    letter-spacing: -0.01em;
+    line-height: 1;
+    white-space: nowrap;
+    cursor: pointer;
+    transition:
+      background-color var(--dur-quick) var(--ease-out),
+      transform var(--dur-instant) var(--ease-out);
+  }
+
+  .toolbar > :hover:not([aria-disabled='true']) {
+    background: var(--surface-hover);
+  }
+
+  .toolbar > :active:not([aria-disabled='true']) {
+    transform: translateY(1px);
+  }
+
+  .toolbar [aria-disabled='true'] {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+
+  // The row the buttons act on.
+  .row.selected::before {
+    border-color: var(--accent-line);
+    background: var(--accent-tint);
   }
 
   // Multiple lists: two columns side by side.

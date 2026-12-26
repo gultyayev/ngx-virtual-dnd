@@ -8,7 +8,8 @@ export type ExampleSlug =
   | 'dynamic-height'
   | 'page-scroll'
   | 'custom-preview'
-  | 'shift-animation';
+  | 'shift-animation'
+  | 'move-buttons';
 
 /**
  * Page object for the docs live examples (`/examples/<slug>`), which the docs site embeds
