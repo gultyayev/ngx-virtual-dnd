@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { DemoPage } from '../fixtures/demo.page';
+import { poll } from '../fixtures/polling';
 
 test.describe('Keyboard Drag - Focus Management', () => {
   let demoPage: DemoPage;
@@ -51,6 +52,19 @@ test.describe('Keyboard Drag - Focus Management', () => {
 
     // Focus should return to original item
     await expect(page.locator(':focus')).toHaveAttribute('data-draggable-id', itemId!);
+  });
+
+  test('should bring the item back into view when a far move is cancelled', async ({ page }) => {
+    const itemId = await demoPage.getItemId('list1', 0);
+
+    await demoPage.startKeyboardDrag('list1', 0);
+    await demoPage.keyboardMoveDown(20);
+    await poll(() => demoPage.getScrollTop('list1')).toBeGreaterThan(0);
+    await page.keyboard.press('Escape');
+
+    // Where the list was scrolled to, it does not render the item
+    await expect(page.locator(':focus')).toHaveAttribute('data-draggable-id', itemId!);
+    await poll(() => demoPage.getScrollTop('list1')).toBe(0);
   });
 
   test('should cancel drag if Tab is pressed', async ({ page }) => {

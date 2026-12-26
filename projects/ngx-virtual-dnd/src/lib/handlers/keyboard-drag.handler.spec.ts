@@ -78,6 +78,7 @@ describe('KeyboardDragHandler', () => {
       // The item is the list's first row
       getStrategyForDroppable: vi.fn().mockReturnValue({ findIndexAtOffset: () => 0 }),
       warnIfNotItemHeight: vi.fn(),
+      revealItem: vi.fn().mockReturnValue(false),
     };
 
     mockElementClone = {

@@ -150,6 +150,42 @@ describe('KeyboardDragService (in each kind of list)', () => {
     },
   );
 
+  it.each([...VIRTUAL_LISTS, ...PLAIN_LISTS])(
+    'focuses the item again after a far move in %s was cancelled',
+    async (kind) => {
+      await pickUp(kind, uneven);
+      moveToIndex(40);
+      await settle();
+
+      press('Escape');
+      await settle();
+
+      expect(document.activeElement?.getAttribute('data-draggable-id')).toBe('row-0');
+      expect(scroller().scrollTop).toBe(0);
+    },
+  );
+
+  it.each([...VIRTUAL_LISTS, ...PLAIN_LISTS])(
+    'focuses the item dropped in %s where the user had scrolled away from',
+    async (kind) => {
+      await pickUp(kind, uneven);
+      moveToIndex(40);
+      await settle();
+      scroller().scrollTop = 0;
+      await settle();
+
+      press(' ');
+      await settle();
+
+      const focused = document.activeElement;
+      expect(focused?.getAttribute('data-draggable-id')).toBe('row-0');
+      const { top, bottom } = focused!.getBoundingClientRect();
+      const viewTop = scroller().getBoundingClientRect().top;
+      expect(top).toBeGreaterThanOrEqual(viewTop - 1);
+      expect(bottom).toBeLessThanOrEqual(viewTop + 200 + 1);
+    },
+  );
+
   it.each([...VIRTUAL_LISTS, ...PLAIN_LISTS])('starts with the whole slot in %s', async (kind) => {
     await render(kind);
     scroller().scrollTop = 20;

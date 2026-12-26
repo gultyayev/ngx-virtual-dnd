@@ -305,6 +305,21 @@ export class DragIndexCalculatorService {
   }
 
   /**
+   * Scroll a virtual list to one of its items (by its draggable ID, which its track key is), which
+   * it may not render where it is scrolled to. False when it doesn't have that item. For after a
+   * drag: it leaves no metadata of the list behind (see `clearCache`).
+   */
+  revealItem(droppableElement: HTMLElement, draggableId: string): boolean {
+    const strategy = this.#strategyOf(this.#resolveDroppable(droppableElement));
+    const index = this.getKeySnapshot(droppableElement)?.().indexOf(draggableId) ?? -1;
+    if (strategy && index >= 0) {
+      this.revealSlot(droppableElement, index, strategy.getItemHeight(index));
+    }
+    this.clearCache();
+    return strategy !== null && index >= 0;
+  }
+
+  /**
    * revealSlot for a list of plain rows (an `@for` of draggables), which renders all of them: the
    * slot is the placeholder the list renders itself, or where a drop would put the item. Scrolls
    * the containers around the list, nearest first and the page last (see `revealRange`).

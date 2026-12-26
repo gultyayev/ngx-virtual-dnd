@@ -278,29 +278,41 @@ export class KeyboardDragHandler {
    * Uses EnvironmentInjector to ensure callback runs even if the directive
    * is destroyed during cross-list moves.
    *
-   * `fallbackDroppableId` is the list whose first draggable gets focus when the element is not
-   * rendered (for example scrolled out of a virtual list). Callers read it before ending the
-   * drag, which clears the drag state.
+   * `droppableId` is the list the item ended up in. Callers read it before ending the drag, which
+   * clears the drag state. A virtual list may not render the item: it scrolls there first. An item
+   * the list doesn't have (the app took it elsewhere) leaves the focus to the first one rendered.
    */
-  #restoreFocus(draggableId: string, fallbackDroppableId: string | null): void {
+  #restoreFocus(draggableId: string, droppableId: string | null): void {
     afterNextRender(
       () => {
-        // The list the item ended up in comes from the droppable registry, so it is found inside
-        // a shadow root too; a document query covers an item rendered outside its list
-        const container = fallbackDroppableId
-          ? this.#deps.positionCalculator.getDroppableById(fallbackDroppableId)
+        // The list comes from the droppable registry, so the item is found inside a shadow root
+        // too; a document query covers an item rendered outside its list
+        const list = droppableId
+          ? this.#deps.positionCalculator.getDroppableById(droppableId)
           : null;
-        const element =
-          (container &&
-            queryByAttribute<HTMLElement>(container, 'data-draggable-id', draggableId)) ??
-          queryByAttribute<HTMLElement>(document, 'data-draggable-id', draggableId);
+        const focusItem = (): boolean => {
+          const element =
+            (list && queryByAttribute<HTMLElement>(list, 'data-draggable-id', draggableId)) ??
+            queryByAttribute<HTMLElement>(document, 'data-draggable-id', draggableId);
+          element?.focus();
+          return element !== null;
+        };
+        const focusFirst = (): void =>
+          list?.querySelector<HTMLElement>('[data-draggable-id]')?.focus();
 
-        if (element) {
-          element.focus();
-        } else {
-          // Fallback: focus the first draggable in the list the item ended up in
-          container?.querySelector<HTMLElement>('[data-draggable-id]')?.focus();
+        if (focusItem()) {
+          return;
         }
+        if (!list || !this.#deps.dragIndexCalculator.revealItem(list, draggableId)) {
+          focusFirst();
+          return;
+        }
+        // The list renders the item on the scroll event: before the callbacks of the next frame
+        this.#deps.ngZone.runOutsideAngular(() =>
+          requestAnimationFrame(() => {
+            if (!focusItem()) focusFirst();
+          }),
+        );
       },
       { injector: this.#deps.envInjector },
     );
