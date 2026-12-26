@@ -1,13 +1,17 @@
 import type { Mock } from 'vitest';
 import {
+  AnimationCallbackEvent,
   ApplicationRef,
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
   Directive,
   inject,
+  input,
   PLATFORM_ID,
   signal,
+  ViewEncapsulation,
+  ɵɵreplaceMetadata,
 } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
@@ -1631,17 +1635,19 @@ describe('VirtualForDirective (recycled draggable rows)', () => {
 @Component({
   template: `
     <div class="scroller" vdndScrollable [style.position]="scrollerPosition()">
-      <ng-container
-        *vdndVirtualFor="
-          let item of items();
-          itemHeight: 50;
-          trackBy: trackByFn;
-          droppableId: 'list';
-          overscan: overscan()
-        "
-      >
-        <div class="item" [attr.data-id]="item.key">{{ item.key }}</div>
-      </ng-container>
+      @if (showList()) {
+        <ng-container
+          *vdndVirtualFor="
+            let item of items();
+            itemHeight: 50;
+            trackBy: trackByFn;
+            droppableId: 'list';
+            overscan: overscan()
+          "
+        >
+          <div class="item" [attr.data-id]="item.key">{{ item.key }}</div>
+        </ng-container>
+      }
     </div>
   `,
   imports: [ScrollableDirective, VirtualForDirective],
@@ -1651,6 +1657,7 @@ class StandaloneScrollableHostComponent {
   readonly trackByFn = (_index: number, item: { key: string }): string => item.key;
   readonly scrollerPosition = signal<string | null>(null);
   readonly overscan = signal(3);
+  readonly showList = signal(true);
 }
 
 describe('VirtualForDirective (in vdnd-virtual-content during a drag)', () => {
@@ -2006,10 +2013,10 @@ describe('VirtualForDirective (standalone in vdndScrollable)', () => {
 
     it('restores the scroll container position when destroyed', () => {
       render();
-      const el = scroller();
-      fixture.destroy();
+      host.showList.set(false);
+      render();
 
-      expect(el.style.position).toBe('');
+      expect(scroller().style.position).toBe('');
     });
 
     it('positions a scroll container that joins the page after the first render', () => {
@@ -2336,5 +2343,280 @@ describe('VirtualForDirective (placeholder slot outside the rows of a vdnd-virtu
     render();
 
     expect(whatCovers(1500)).toBe('k29');
+  });
+});
+
+/** A list whose rows render in a shadow root, in a scroll container outside it */
+@Component({
+  selector: 'vdnd-test-shadow-list',
+  encapsulation: ViewEncapsulation.ShadowDom,
+  template: `
+    @if (open()) {
+      <ng-container *vdndVirtualFor="let item of items; trackBy: trackByFn; itemHeight: 50">
+        <div (animate.leave)="leaving().push($event)">{{ item }}</div>
+      </ng-container>
+    }
+  `,
+  imports: [VirtualForDirective],
+})
+class ShadowListComponent {
+  readonly items = Array.from({ length: 40 }, (_, i) => `item ${i}`);
+  readonly trackByFn = (_index: number, item: string): string => item;
+  readonly open = input.required<boolean>();
+  readonly leaving = input.required<AnimationCallbackEvent[]>();
+}
+
+/** Lists removed with an element around them that plays a leave animation, which the test ends */
+@Component({
+  template: `
+    @if (open()) {
+      <section (animate.leave)="leaving.push($event)">
+        <vdnd-virtual-viewport class="viewport" [itemHeight]="50">
+          <div class="item" *vdndVirtualFor="let item of items; trackBy: trackByFn">{{ item }}</div>
+        </vdnd-virtual-viewport>
+        <div class="scrollable" vdndScrollable>
+          <div class="item" *vdndVirtualFor="let item of items; trackBy: trackByFn; itemHeight: 50">
+            {{ item }}
+          </div>
+        </div>
+      </section>
+    }
+    <div class="staying" vdndScrollable>
+      <div>
+        @if (open()) {
+          <section (animate.leave)="leaving.push($event)">
+            <ng-container *vdndVirtualFor="let item of items; trackBy: trackByFn; itemHeight: 50">
+              <div class="item">{{ item }}</div>
+            </ng-container>
+          </section>
+        }
+      </div>
+      @if (showNext()) {
+        <ng-container *vdndVirtualFor="let item of items; trackBy: trackByFn; itemHeight: 50">
+          <div>{{ item }}</div>
+        </ng-container>
+      }
+    </div>
+    <div class="animated-rows" vdndScrollable>
+      @if (open()) {
+        <ng-container *vdndVirtualFor="let item of items; trackBy: trackByFn; itemHeight: 50">
+          <div class="item" (animate.leave)="leaving.push($event)">{{ item }}</div>
+        </ng-container>
+      }
+    </div>
+    <div class="shadow-rows" vdndScrollable style="position: relative">
+      <vdnd-test-shadow-list [open]="open()" [leaving]="leaving" />
+    </div>
+  `,
+  styles: `
+    .viewport,
+    .shadow-rows,
+    .scrollable,
+    .staying,
+    .animated-rows {
+      height: 200px;
+      overflow: auto;
+    }
+    .item {
+      height: 40px;
+      margin-bottom: 10px;
+    }
+  `,
+  imports: [
+    ScrollableDirective,
+    ShadowListComponent,
+    VirtualForDirective,
+    VirtualViewportComponent,
+  ],
+})
+class LeavingListsHostComponent {
+  readonly items = Array.from({ length: 40 }, (_, i) => `item ${i}`);
+  readonly trackByFn = (_index: number, item: string): string => item;
+  readonly open = signal(true);
+  readonly showNext = signal(false);
+  readonly leaving: AnimationCallbackEvent[] = [];
+}
+
+describe('VirtualForDirective (removed with a leave animation)', () => {
+  let fixture: ComponentFixture<LeavingListsHostComponent>;
+  let host: LeavingListsHostComponent;
+
+  const list = (selector: string): HTMLElement => fixture.nativeElement.querySelector(selector);
+  const rowsIn = (selector: string): { text: string; top: number }[] =>
+    Array.from(list(selector).querySelectorAll('.item'), (row) => ({
+      text: (row.textContent ?? '').trim(),
+      top: row.getBoundingClientRect().top - list(selector).getBoundingClientRect().top,
+    }));
+  const endLeaveAnimations = async (): Promise<void> => {
+    host.leaving.forEach((event) => event.animationComplete());
+    await nextAnimationFrame();
+  };
+
+  beforeEach(async () => {
+    TestBed.configureTestingModule({
+      imports: [LeavingListsHostComponent],
+      animationsEnabled: true,
+    });
+    fixture = TestBed.createComponent(LeavingListsHostComponent);
+    host = fixture.componentInstance;
+    fixture.detectChanges();
+    await fixture.whenStable();
+    for (const selector of ['.viewport', '.scrollable', '.staying']) {
+      list(selector).scrollTop = 520;
+    }
+    // Until the scroll events have rendered their rows
+    await nextAnimationFrame();
+    await fixture.whenStable();
+  });
+
+  afterEach(() => fixture.destroy());
+
+  it.each([
+    ['in a vdnd-virtual-viewport', '.viewport'],
+    ['directly in a vdndScrollable', '.scrollable'],
+    ['in a vdndScrollable that stays', '.staying'],
+  ])('keeps the rows in place until the leave animation ends (%s)', async (_where, selector) => {
+    const rows = rowsIn(selector);
+    expect(rows).toContainEqual({ text: 'item 11', top: 30 });
+
+    host.open.set(false);
+    fixture.detectChanges();
+
+    expect(rowsIn(selector)).toEqual(rows);
+
+    await endLeaveAnimations();
+
+    expect(fixture.nativeElement.querySelectorAll('.item').length).toBe(0);
+  });
+
+  it('keeps rows with a leave animation of their own in place until it ends', async () => {
+    const rows = rowsIn('.animated-rows');
+    expect(rows).toContainEqual({ text: 'item 1', top: 50 });
+    const firstRow = list('.animated-rows .item');
+
+    host.open.set(false);
+    fixture.detectChanges();
+
+    expect(rowsIn('.animated-rows')).toEqual(rows);
+
+    host.leaving.find(({ target }) => target === firstRow)!.animationComplete();
+    await nextAnimationFrame();
+
+    expect(rowsIn('.animated-rows')).toEqual(rows.slice(1));
+
+    await endLeaveAnimations();
+
+    expect(rowsIn('.animated-rows')).toEqual([]);
+    expect(list('.animated-rows').style.position).toBe('');
+  });
+
+  it('gives up the scroll range of rows in a shadow root when their leave animations end', async () => {
+    expect(list('.shadow-rows').scrollHeight).toBe(40 * 50);
+
+    host.open.set(false);
+    fixture.detectChanges();
+    await endLeaveAnimations();
+
+    expect(list('.shadow-rows').scrollHeight).toBe(200);
+  });
+
+  // The scroll range ends below the last row's margin, which only the spacer reaches
+  it('keeps the rows in place at the end of the list', async () => {
+    const scroller = list('.staying');
+    scroller.scrollTop = scroller.scrollHeight;
+    await nextAnimationFrame();
+    await fixture.whenStable();
+    const rows = rowsIn('.staying');
+    expect(rows).toContainEqual({ text: 'item 39', top: 150 });
+
+    host.open.set(false);
+    fixture.detectChanges();
+
+    expect(rowsIn('.staying')).toEqual(rows);
+  });
+
+  it('keeps the rows in place when another list in the scroll container goes at once', () => {
+    host.showNext.set(true);
+    fixture.detectChanges();
+    const rows = rowsIn('.staying');
+
+    host.open.set(false);
+    host.showNext.set(false);
+    fixture.detectChanges();
+
+    expect(rowsIn('.staying')).toEqual(rows);
+  });
+
+  it('restores the scroll container position when the leave animation ends', async () => {
+    host.open.set(false);
+    fixture.detectChanges();
+    expect(list('.staying').style.position).toBe('relative');
+
+    await endLeaveAnimations();
+
+    expect(list('.staying').style.position).toBe('');
+  });
+
+  it('stops watching the page when the leave animations end', async () => {
+    const observe = vi.spyOn(MutationObserver.prototype, 'observe');
+    const disconnect = vi.spyOn(MutationObserver.prototype, 'disconnect');
+
+    host.open.set(false);
+    fixture.detectChanges();
+    await endLeaveAnimations();
+
+    const observers = new Set(observe.mock.contexts);
+    expect(observers.size).toBeGreaterThan(0);
+    expect([...observers].filter((it) => !disconnect.mock.contexts.includes(it))).toEqual([]);
+  });
+
+  it('keeps the scroll container position for another list in it', async () => {
+    host.showNext.set(true);
+    fixture.detectChanges();
+    host.open.set(false);
+    fixture.detectChanges();
+
+    await endLeaveAnimations();
+    expect(list('.staying').style.position).toBe('relative');
+
+    host.showNext.set(false);
+    fixture.detectChanges();
+    expect(list('.staying').style.position).toBe('');
+  });
+});
+
+@Component({
+  selector: 'vdnd-test-reloaded-rows',
+  template: `
+    <div *vdndVirtualFor="let item of items; trackBy: trackByFn; itemHeight: 50">{{ item }}</div>
+  `,
+  imports: [VirtualForDirective],
+})
+class ReloadedRowsComponent {
+  readonly items = Array.from({ length: 40 }, (_, i) => `item ${i}`);
+  readonly trackByFn = (_index: number, item: string): string => item;
+}
+
+@Component({
+  template: `<div class="scroller" vdndScrollable><vdnd-test-reloaded-rows /></div>`,
+  imports: [ReloadedRowsComponent, ScrollableDirective],
+})
+class ReloadedRowsHostComponent {}
+
+describe('VirtualForDirective (hot reload)', () => {
+  // Angular destroys the old view with its nodes still in the page, then takes out those it made
+  it("removes the old view's spacer", async () => {
+    const fixture = TestBed.createComponent(ReloadedRowsHostComponent);
+    await fixture.whenStable();
+    const spacers = (): HTMLElement[] => [
+      ...fixture.nativeElement.querySelectorAll('.vdnd-virtual-for-spacer'),
+    ];
+    const [old] = spacers();
+
+    ɵɵreplaceMetadata(ReloadedRowsComponent, () => undefined, [], []);
+    await fixture.whenStable();
+
+    expect(old.isConnected).toBe(false);
+    expect(spacers().length).toBe(1);
   });
 });

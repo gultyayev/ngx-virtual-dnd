@@ -32,6 +32,7 @@ import { DynamicHeightStrategy } from '../strategies/dynamic-height.strategy';
 import { bindListStrategy, createHeightStrategy } from '../strategies/strategy-binding';
 import { VDND_ANIMATION_CONFIG } from '../tokens/animation-config.token';
 import { ShiftAnimationEntry, ShiftAnimator } from '../utils/shift-animator';
+import { onceRemoved } from '../utils/once-removed';
 import { createRowWindow, PlaceholderGap } from '../rendering/row-window';
 import { rootElements, RowEntry, RowRenderer } from '../rendering/row-renderer';
 import { hasViewportChanges } from '../utils/viewport-changes';
@@ -451,15 +452,11 @@ export class VirtualForDirective<T> implements OnInit, OnDestroy {
   ngOnDestroy(): void {
     this.#viewportChangeCleanup?.();
     this.#inFlowViewport?.setPlaceholderGap(0);
+    // Detached, so not destroyed with this view. The rendered rows are: destroying them here would
+    // take them out of the page before a leave animation that still shows them.
     this.#rowRenderer.destroyPool();
-    for (const { view } of this.#rowRenderer.rows) {
-      view.destroy();
-    }
 
-    // Clean up spacer element (only if we created one)
-    this.#spacer?.remove();
-
-    this.#releaseScrollContainerPosition();
+    this.#releaseScrollContainer();
 
     // Clean up placeholder element
     this.#placeholder?.remove();
@@ -516,7 +513,7 @@ export class VirtualForDirective<T> implements OnInit, OnDestroy {
    * inside it) must be their containing block, or they would not scroll with it. When neither the
    * scroll container nor an element between it and the rows is positioned, give the scroll
    * container `position: relative`. Directives sharing the scroll container share that position:
-   * it is restored when the last of them is destroyed.
+   * it is restored when the rows of the last of them are gone.
    *
    * Returns false while the scroll container is not in the page (its computed style is empty).
    */
@@ -547,12 +544,30 @@ export class VirtualForDirective<T> implements OnInit, OnDestroy {
     return true;
   }
 
-  /** Stop using the scroll container's position, restoring it after its last user. */
-  #releaseScrollContainerPosition(): void {
+  /**
+   * Take out the spacer and stop using the scroll container's position. The rows keep their places
+   * by both, so not before they are out of the page: a leave animation, of theirs or of an element
+   * around the list, still shows them.
+   */
+  #releaseScrollContainer(): void {
+    const spacer = this.#spacer;
+    if (!spacer) return;
+
+    const scrollElement = this.#scrollContainer.nativeElement;
+    const rows = this.#rowRenderer.rows.flatMap(({ view }) => rootElements(view));
+    this.#ngZone.runOutsideAngular(() => {
+      onceRemoved(rows, () => {
+        spacer.remove();
+        this.#restoreScrollContainerPosition(scrollElement);
+      });
+    });
+  }
+
+  /** Restore the scroll container's position after its last user (see #positionScrollContainer). */
+  #restoreScrollContainerPosition(scrollElement: HTMLElement): void {
     if (!this.#usesScrollContainerPosition) return;
     this.#usesScrollContainerPosition = false;
 
-    const scrollElement = this.#scrollContainer.nativeElement;
     const positioned = positionedScrollContainers.get(scrollElement);
     if (!positioned || --positioned.users > 0) return;
 
