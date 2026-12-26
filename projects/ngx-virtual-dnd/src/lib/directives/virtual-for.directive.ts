@@ -30,8 +30,7 @@ import type { VirtualScrollStrategy } from '../models/virtual-scroll-strategy';
 import { FixedHeightStrategy } from '../strategies/fixed-height.strategy';
 import { DynamicHeightStrategy } from '../strategies/dynamic-height.strategy';
 import { bindListStrategy, createHeightStrategy } from '../strategies/strategy-binding';
-import { VDND_ANIMATION_CONFIG } from '../tokens/animation-config.token';
-import { ShiftAnimationEntry, ShiftAnimator } from '../utils/shift-animator';
+import { injectShiftAnimator } from '../utils/shift-animator';
 import { onceRemoved } from '../utils/once-removed';
 import { createRowMeasurer } from '../rendering/row-measurer';
 import { createRowWindow, PlaceholderGap } from '../rendering/row-window';
@@ -139,7 +138,10 @@ export class VirtualForDirective<T> implements OnInit, OnDestroy {
   readonly #droppable = inject(DroppableDirective, { optional: true });
 
   /** Slides items displaced by the placeholder (only when VDND_ANIMATION_CONFIG is provided) */
-  readonly #shiftAnimator = this.#createShiftAnimator();
+  readonly #shiftAnimator = injectShiftAnimator({
+    getScrollElement: () => this.#scrollContainer.nativeElement,
+    getEntries: () => this.#rowRenderer.shiftEntries(),
+  });
 
   /** Whether we're inside a viewport component (use wrapper positioning) */
   readonly #useViewportPositioning = this.#viewport !== null;
@@ -156,8 +158,8 @@ export class VirtualForDirective<T> implements OnInit, OnDestroy {
   /** Single spacer element for scroll height */
   #spacer: HTMLDivElement | null = null;
 
-  /** Placeholder element for drag operations */
-  #placeholder: HTMLDivElement | null = null;
+  /** The placeholder, created on its first render and reused */
+  #placeholder: HTMLElement | null = null;
 
   /** Whether this directive counts as a user of the position it set on the scroll container */
   #usesScrollContainerPosition = false;
@@ -276,7 +278,9 @@ export class VirtualForDirective<T> implements OnInit, OnDestroy {
     scrollTop: () => this.#rowsScrollTop(),
     viewportHeight: () => this.#scrollContainer.containerHeight(),
     placeholderIndex: this.#placeholderIndex,
-    placeholderHeight: () => this.#placeholderHeight(this.#strategy(), this.#placeholderIndex()),
+    placeholderHeight: () =>
+      this.#dragState.draggedItem()?.height ??
+      this.#strategy().getItemHeight(this.#placeholderIndex()),
     excludedIndex: () => this.#excludedDraggedIndex(),
   });
 
@@ -356,7 +360,7 @@ export class VirtualForDirective<T> implements OnInit, OnDestroy {
       keySnapshot: this.#keySnapshot,
       droppableId: this.#effectiveDroppableId,
       excludedIndex: this.#excludedDraggedIndex,
-      // The dragged item's (see #placeholderHeight)
+      // The dragged item's (see #rowWindow)
       placeholderHeight: () => this.#dragState.draggedItem()?.height ?? 0,
     });
 
@@ -423,9 +427,6 @@ export class VirtualForDirective<T> implements OnInit, OnDestroy {
       );
     }
 
-    // Create placeholder element for drag operations
-    this.#createPlaceholder();
-
     // Render the rows of each scroll and resize before the browser paints it. A custom scroll
     // container that doesn't tell about them leaves it to the effect.
     const scrollContainer = this.#scrollContainer;
@@ -437,57 +438,8 @@ export class VirtualForDirective<T> implements OnInit, OnDestroy {
   ngOnDestroy(): void {
     this.#viewportChangeCleanup?.();
     this.#inFlowViewport?.setPlaceholderGap(0);
-    // Detached, so not destroyed with this view. The rendered rows are: destroying them here would
-    // take them out of the page before a leave animation that still shows them.
-    this.#rowRenderer.destroyPool();
-
+    this.#rowRenderer.destroy();
     this.#releaseScrollContainer();
-
-    // Clean up placeholder element
-    this.#placeholder?.remove();
-
-    this.#shiftAnimator?.cancelAll();
-  }
-
-  #createShiftAnimator(): ShiftAnimator | null {
-    const config = inject(VDND_ANIMATION_CONFIG, { optional: true });
-    if (!config) return null;
-    return new ShiftAnimator({
-      config,
-      injector: this.#injector,
-      getScrollElement: () => this.#scrollContainer.nativeElement,
-      getEntries: () => this.#shiftAnimationEntries(),
-    });
-  }
-
-  /** The rendered rows' elements and the placeholder. */
-  *#shiftAnimationEntries(): Iterable<ShiftAnimationEntry> {
-    yield* this.#rowRenderer.shiftEntries();
-    const placeholder = this.#placeholder;
-    if (placeholder?.isConnected) {
-      yield [placeholder, placeholder];
-    }
-  }
-
-  /**
-   * Create the placeholder element for drag operations.
-   */
-  #createPlaceholder(): void {
-    const placeholder = document.createElement('div');
-    placeholder.className = 'vdnd-drag-placeholder vdnd-drag-placeholder-visible';
-    placeholder.style.cssText = 'display: block; pointer-events: none;';
-    // Without a viewport the rows are positioned absolutely, so the placeholder is too
-    if (!this.#useViewportPositioning) {
-      placeholder.style.position = 'absolute';
-      placeholder.style.left = '0';
-      placeholder.style.right = '0';
-    }
-    this.#placeholder = placeholder;
-  }
-
-  /** The placeholder's height: the dragged item's, else the strategy's for the index. */
-  #placeholderHeight(strategy: VirtualScrollStrategy, placeholderIndex: number): number {
-    return this.#dragState.draggedItem()?.height ?? strategy.getItemHeight(placeholderIndex);
   }
 
   /**
@@ -607,8 +559,6 @@ export class VirtualForDirective<T> implements OnInit, OnDestroy {
     const { start, end } = this.#rowWindow.range();
     const strategy = this.#strategy();
     strategy.version();
-    const placeholderIndex = this.#placeholderIndex();
-    const showPlaceholder = this.#shouldShowPlaceholder();
     const droppableId = this.#effectiveDroppableId();
     const sourceDroppableId = this.#dragState.sourceDroppableId();
     const isSourceList = droppableId ? droppableId === sourceDroppableId : true;
@@ -618,6 +568,7 @@ export class VirtualForDirective<T> implements OnInit, OnDestroy {
     const shouldKeepDragged = draggedIndex >= 0 && draggedIndex < items.length;
     const isDragging = this.#dragState.isDragging();
     const gap = this.#rowWindow.gap();
+    const placeholderSlot = this.#rowWindow.placeholderSlot();
 
     // Everything the rows and the placeholder are rendered from. While none of it changed there
     // is nothing to reconcile: a scroll within the rendered range (most scroll events), and the
@@ -629,13 +580,12 @@ export class VirtualForDirective<T> implements OnInit, OnDestroy {
       end,
       strategy,
       strategy.version(),
-      placeholderIndex,
-      showPlaceholder,
       draggedIndex,
       isDragging,
       this.#dragState.draggedItem(),
       this.vdndVirtualForTrackBy(),
       gap,
+      placeholderSlot,
     ];
     const previous = this.#rendered;
     if (previous && rendered.every((value, i) => Object.is(value, previous[i]))) {
@@ -645,37 +595,23 @@ export class VirtualForDirective<T> implements OnInit, OnDestroy {
     this.#rendered = rendered;
 
     // Snapshot positions before the DOM changes so displaced items can slide
-    this.#shiftAnimator?.beforeUpdate(isDragging, placeholderIndex);
+    this.#shiftAnimator?.beforeUpdate(isDragging, gap?.index ?? -1);
 
     // Notify viewport of render start index for wrapper positioning
     this.#notifyViewportRenderStart(start);
 
-    // 1. Build the list of rows to render
-    const { rows, placeholderSlot } = this.#calculateRowsToRender({
+    const rows = this.#calculateRowsToRender(
       items,
       start,
       end,
-      placeholderIndex,
-      shouldKeepDragged,
-      draggedIndex,
-    });
-
-    // Remove placeholder from DOM if not needed
-    if (!showPlaceholder) {
-      this.#placeholder?.remove();
-    }
-
-    // 2. Reconcile views with the DOM
+      shouldKeepDragged ? draggedIndex : -1,
+    );
     this.#rowRenderer.render(this.#viewContainer, this.#templateRef, rows, {
       recycle: true,
       viewCheckPending: false,
     });
     this.#layoutRows(strategy, gap);
-
-    // 3. Position placeholder in DOM
-    if (showPlaceholder) {
-      this.#positionPlaceholder(placeholderSlot, strategy, placeholderIndex);
-    }
+    this.#renderPlaceholder(placeholderSlot, gap);
   }
 
   /**
@@ -723,56 +659,42 @@ export class VirtualForDirective<T> implements OnInit, OnDestroy {
   }
 
   /**
-   * Calculate the rows to render, and the row the placeholder goes before (their count: after the
-   * last one, -1: none). The dragged item keeps its row when scrolled out of range.
+   * The rows to render: those in range, and the dragged item's (its index, or -1) when it is
+   * scrolled out of range.
    */
-  #calculateRowsToRender(params: {
-    items: T[];
-    start: number;
-    end: number;
-    placeholderIndex: number;
-    shouldKeepDragged: boolean;
-    draggedIndex: number;
-  }): { rows: RowEntry<VirtualForContext<T>>[]; placeholderSlot: number } {
-    const { items, start, end, placeholderIndex, shouldKeepDragged, draggedIndex } = params;
+  #calculateRowsToRender(
+    items: T[],
+    start: number,
+    end: number,
+    draggedIndex: number,
+  ): RowEntry<VirtualForContext<T>>[] {
     const trackByFn = this.vdndVirtualForTrackBy();
     const count = items.length;
-    const lastInRange = Math.min(end, count - 1);
     const rows: RowEntry<VirtualForContext<T>>[] = [];
     const keys = new Set<unknown>();
     const addRow = (key: unknown, index: number, first: boolean, last: boolean): void => {
       rows.push({ key, context: { $implicit: items[index], index, first, last, count } });
     };
 
-    // The placeholder goes where the whole list has it: before the item at its index, before the
-    // rows when its slot is above them and after them when below. A slot that a jump moved out of
-    // the range never leaves it among the rows: with a viewport, it would push them out of place.
-    let placeholderSlot = placeholderIndex >= 0 && placeholderIndex < start ? 0 : -1;
-    for (let i = start; i <= lastInRange; i++) {
-      if (i === placeholderIndex) {
-        placeholderSlot = rows.length;
-      }
+    for (let i = start; i <= end; i++) {
       const key = trackByFn(i, items[i]);
       if (keys.has(key)) {
         this.#warnDuplicateTrackByKey(key);
         continue;
       }
       keys.add(key);
-      addRow(key, i, i === start, i === lastInRange);
-    }
-    if (placeholderIndex > lastInRange) {
-      placeholderSlot = rows.length;
+      addRow(key, i, i === start, i === end);
     }
 
     // Keep dragged item view alive when scrolled out of range
-    if (shouldKeepDragged && (draggedIndex < start || draggedIndex > end)) {
+    if (draggedIndex >= 0 && (draggedIndex < start || draggedIndex > end)) {
       const key = trackByFn(draggedIndex, items[draggedIndex]);
       if (!keys.has(key)) {
         addRow(key, draggedIndex, draggedIndex === 0, draggedIndex === count - 1);
       }
     }
 
-    return { rows, placeholderSlot };
+    return rows;
   }
 
   /** Only the first item with a key renders, with a warning in dev mode. */
@@ -785,28 +707,33 @@ export class VirtualForDirective<T> implements OnInit, OnDestroy {
     }
   }
 
-  /** Put the placeholder before the row at `slot` (see #calculateRowsToRender), in its gap. */
-  #positionPlaceholder(
-    slot: number,
-    strategy: VirtualScrollStrategy,
-    placeholderIndex: number,
-  ): void {
-    const placeholder = this.#placeholder;
-    if (!placeholder) {
+  /**
+   * Put the placeholder in its slot among the rows, or take it out of the DOM. Without a viewport
+   * it is positioned absolutely as the rows are, in the gap they leave.
+   */
+  #renderPlaceholder(slot: number, gap: PlaceholderGap | null): void {
+    if (gap === null || slot < 0) {
+      this.#rowRenderer.removePlaceholder();
       return;
     }
-
-    // Use the dragged item's height if available, otherwise use strategy height
-    placeholder.style.height = `${this.#placeholderHeight(strategy, placeholderIndex)}px`;
-    // Without a viewport, place it in the gap the rows leave at its index. Also while the index
-    // is outside the rendered range, so a placeholder left in the DOM never covers a row.
-    if (!this.#useViewportPositioning && placeholderIndex >= 0) {
-      placeholder.style.top = `${strategy.getOffsetForIndex(placeholderIndex)}px`;
+    const placeholder = (this.#placeholder ??= this.#createPlaceholder());
+    placeholder.style.height = `${gap.height}px`;
+    if (!this.#useViewportPositioning) {
+      placeholder.style.top = `${gap.offset}px`;
     }
+    this.#rowRenderer.placePlaceholder(this.#viewContainer, slot, placeholder);
+  }
 
-    if (slot >= 0) {
-      this.#rowRenderer.placeBefore(this.#viewContainer, slot, placeholder);
+  #createPlaceholder(): HTMLElement {
+    const placeholder = document.createElement('div');
+    placeholder.className = 'vdnd-drag-placeholder vdnd-drag-placeholder-visible';
+    placeholder.style.cssText = 'display: block; pointer-events: none;';
+    if (!this.#useViewportPositioning) {
+      placeholder.style.position = 'absolute';
+      placeholder.style.left = '0';
+      placeholder.style.right = '0';
     }
+    return placeholder;
   }
 
   /**

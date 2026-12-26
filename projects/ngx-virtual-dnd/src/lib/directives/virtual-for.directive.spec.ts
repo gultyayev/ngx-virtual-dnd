@@ -2354,6 +2354,15 @@ describe('VirtualForDirective (placeholder slot outside the rows of a vdnd-virtu
     expect([whatCovers(0), whatCovers(50)]).toEqual(['k0', 'k1']);
   });
 
+  it('leaves the placeholder out of the page while its slot is below the rows', () => {
+    holdItemFromAnotherList(50, 32);
+    expect(viewport.querySelector('.vdnd-drag-placeholder')).toBeNull();
+
+    scrollTo(1500);
+
+    expect([whatCovers(1550), whatCovers(1600)]).toEqual(['k31', 'placeholder']);
+  });
+
   it('renders the row at the top edge when the slot moves from below the rows to above them', () => {
     scrollTo(1500);
     holdItemFromAnotherList(50, 50);

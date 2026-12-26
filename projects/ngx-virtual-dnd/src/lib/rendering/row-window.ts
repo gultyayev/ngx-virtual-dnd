@@ -52,6 +52,13 @@ export interface RowWindow {
   readonly rowsHeight: Signal<number>;
   /** The first and last row to render: the rows in view and the overscan */
   readonly range: Signal<{ readonly start: number; readonly end: number }>;
+  /**
+   * Where the placeholder renders among those rows: before the one at this position, or after them
+   * all when it equals their number. -1 when it doesn't render: there is none, or its slot is below
+   * the rows. One above them renders before them all, out of view: in the flow, they stay where it
+   * pushed them.
+   */
+  readonly placeholderSlot: Signal<number>;
 }
 
 /**
@@ -152,5 +159,13 @@ export function createRowWindow(source: RowWindowSource): RowWindow {
     { equal: (a, b) => a.start === b.start && a.end === b.end },
   );
 
-  return { gap, placeholderRoom, rowsHeight, range };
+  const placeholderSlot = computed(() => {
+    const opened = gap();
+    if (opened === null) return -1;
+    const { start, end } = range();
+    if (opened.index > end && opened.index < source.itemCount()) return -1;
+    return Math.max(0, Math.min(opened.index, end + 1) - start);
+  });
+
+  return { gap, placeholderRoom, rowsHeight, range, placeholderSlot };
 }

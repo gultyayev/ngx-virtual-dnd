@@ -1,13 +1,22 @@
-import { afterNextRender, Injector, isDevMode } from '@angular/core';
+import { afterNextRender, inject, Injector, isDevMode } from '@angular/core';
 import {
   DEFAULT_SHIFT_DURATION,
   DEFAULT_SHIFT_EASING,
+  VDND_ANIMATION_CONFIG,
   type VdndAnimationConfig,
 } from '../tokens/animation-config.token';
 import { MotionPreference } from './motion-preference';
 
 /** A rendered element and the identity it currently represents (trackBy key). */
 export type ShiftAnimationEntry = readonly [key: unknown, element: HTMLElement];
+
+/** What a list hands its shift animator. */
+export interface ShiftAnimatorSource {
+  /** The element the rows scroll in: their positions are measured from its content */
+  getScrollElement: () => HTMLElement | null;
+  /** The rendered rows' elements and the placeholder */
+  getEntries: () => Iterable<ShiftAnimationEntry>;
+}
 
 interface MeasuredPosition {
   key: unknown;
@@ -93,12 +102,7 @@ export class ShiftAnimator {
   #wasDragging = false;
   #lastPlaceholderIndex = -1;
 
-  constructor(options: {
-    config: VdndAnimationConfig;
-    injector: Injector;
-    getScrollElement: () => HTMLElement | null;
-    getEntries: () => Iterable<ShiftAnimationEntry>;
-  }) {
+  constructor(options: ShiftAnimatorSource & { config: VdndAnimationConfig; injector: Injector }) {
     this.#config = options.config;
     this.#injector = options.injector;
     this.#getScrollElement = options.getScrollElement;
@@ -291,4 +295,10 @@ export class ShiftAnimator {
     this.#running.delete(element);
     runningShifts.delete(element);
   }
+}
+
+/** A list's shift animator, or null without VDND_ANIMATION_CONFIG. Call it in an injection context. */
+export function injectShiftAnimator(source: ShiftAnimatorSource): ShiftAnimator | null {
+  const config = inject(VDND_ANIMATION_CONFIG, { optional: true });
+  return config && new ShiftAnimator({ ...source, config, injector: inject(Injector) });
 }

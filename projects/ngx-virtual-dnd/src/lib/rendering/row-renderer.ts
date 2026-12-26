@@ -115,6 +115,9 @@ export class RowRenderer<C extends object> {
   /** Views of rows that left, detached, to render rows that come in */
   #pool: EmbeddedViewRef<C>[] = [];
 
+  /** The placeholder while it renders among the rows */
+  #placeholder: HTMLElement | null = null;
+
   constructor(host: RowRendererHost<C>) {
     this.#host = host;
   }
@@ -136,7 +139,7 @@ export class RowRenderer<C extends object> {
     { recycle, viewCheckPending }: { recycle: boolean; viewCheckPending: boolean },
   ): void {
     if (!recycle) {
-      this.destroyPool();
+      this.#destroyPool();
     }
 
     // Nothing to do, as on a placeholder move
@@ -148,7 +151,7 @@ export class RowRenderer<C extends object> {
         this.#takeOut(outlet, view, false);
       }
       this.#rows = [];
-      this.destroyPool();
+      this.#destroyPool();
       this.#template = template;
     }
     if (!template) return;
@@ -241,7 +244,8 @@ export class RowRenderer<C extends object> {
    * Put the placeholder before the row at `slot` (after the last row when it is past them), unless
    * it is there already.
    */
-  placeBefore(outlet: ViewContainerRef, slot: number, placeholder: HTMLElement): void {
+  placePlaceholder(outlet: ViewContainerRef, slot: number, placeholder: HTMLElement): void {
+    this.#placeholder = placeholder;
     // Rows are inserted before the outlet's anchor, so the anchor follows the last of them
     const anchor: Node = outlet.element.nativeElement;
     const parent = anchor.parentNode;
@@ -252,15 +256,24 @@ export class RowRenderer<C extends object> {
     }
   }
 
+  /** Take the placeholder out of the DOM. */
+  removePlaceholder(): void {
+    this.#placeholder?.remove();
+    this.#placeholder = null;
+  }
+
   /**
-   * The root elements of the rows, for the shift animations. Keyed by the row's track key: a
-   * recycled view renders another item, so its element is no identity.
+   * The root elements of the rows and the placeholder, for the shift animations. Rows by their
+   * track keys: a recycled view renders another item, so its element is no identity.
    */
   *shiftEntries(): Iterable<ShiftAnimationEntry> {
     for (const { key, view } of this.#rows) {
       for (const element of rootElements(view)) {
         yield [key, element];
       }
+    }
+    if (this.#placeholder) {
+      yield [this.#placeholder, this.#placeholder];
     }
   }
 
@@ -272,8 +285,18 @@ export class RowRenderer<C extends object> {
     }
   }
 
+  /**
+   * Clean up with the list. Its rendered rows are destroyed with its view: destroying them here
+   * would take them out of the page before a leave animation that still shows them.
+   */
+  destroy(): void {
+    this.#host.shiftAnimator?.cancelAll();
+    this.#destroyPool();
+    this.removePlaceholder();
+  }
+
   /** Destroy the pooled views: they are detached, so not destroyed with the outlet. */
-  destroyPool(): void {
+  #destroyPool(): void {
     for (const view of this.#pool) {
       view.destroy();
     }

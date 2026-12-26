@@ -34,8 +34,7 @@ import { createAutoScrollRegistration } from '../utils/auto-scroll-registration'
 import type { VirtualScrollStrategy } from '../models/virtual-scroll-strategy';
 import { bindListStrategy, createHeightStrategy } from '../strategies/strategy-binding';
 import { mapByAttribute } from '../utils/attribute-selectors';
-import { VDND_ANIMATION_CONFIG } from '../tokens/animation-config.token';
-import { ShiftAnimationEntry, ShiftAnimator } from '../utils/shift-animator';
+import { injectShiftAnimator, ShiftAnimationEntry } from '../utils/shift-animator';
 import { createRowMeasurer, MeasurableRow } from '../rendering/row-measurer';
 import { RowEntry, RowRenderer } from '../rendering/row-renderer';
 import { createRowWindow } from '../rendering/row-window';
@@ -207,7 +206,10 @@ export class VirtualScrollContainerComponent<T>
   readonly #measuredHeight = signal(0);
 
   /** Slides items displaced by the placeholder (only when VDND_ANIMATION_CONFIG is provided) */
-  readonly #shiftAnimator = this.#createShiftAnimator();
+  readonly #shiftAnimator = injectShiftAnimator({
+    getScrollElement: () => this.#elementRef.nativeElement,
+    getEntries: () => this.#shiftAnimationEntries(),
+  });
 
   /** The template's spacer (cannot use ES private with viewChild) */
   private readonly spacer = viewChild<ElementRef<HTMLElement>>('spacer');
@@ -601,33 +603,10 @@ export class VirtualScrollContainerComponent<T>
     })),
   );
 
-  /**
-   * Where the placeholder renders among the rows: before the row at this position (after the
-   * rows in range when it equals their count), or -1 when it is not rendered. It goes before the
-   * item at the placeholder index when that item is in range, and after the rows in range when
-   * the index is past the last item. With its slot above the rows in range it goes before them
-   * all, out of view: they stay where it pushed them.
-   */
-  readonly #placeholderSlot = computed(() => {
-    const placeholderIndex = this.placeholderIndex();
-    if (placeholderIndex < 0) return -1;
-
-    const itemCount = this.items().length;
-    const { start, end } = this.#rowWindow.range();
-    const lastInRange = Math.min(end, itemCount - 1);
-    if (placeholderIndex >= start && placeholderIndex <= lastInRange) {
-      return placeholderIndex - start;
-    }
-    if (placeholderIndex >= itemCount) {
-      return Math.max(0, lastInRange - start + 1);
-    }
-    return placeholderIndex < start ? 0 : -1;
-  });
-
   /** Items to render, including sticky items and placeholder */
   protected readonly renderedItems = computed(() => {
     const rows = this.#renderedRows();
-    const slot = this.#placeholderSlot();
+    const slot = this.#rowWindow.placeholderSlot();
 
     const result: {
       type: 'item' | 'placeholder';
@@ -915,8 +894,8 @@ export class VirtualScrollContainerComponent<T>
     // The space reserved below the rows follows the last one rendered, the placeholder after it
     // too: in a drag from another list it renders past the spacer's end
     const padding = `${this.rowsBottomSpace()}px`;
-    const slot = this.#placeholderSlot();
-    const placeholderHeight = slot >= 0 ? this.placeholderHeight() : null;
+    const slot = this.#rowWindow.placeholderSlot();
+    const placeholderHeight = slot >= 0 ? this.placeholderHeight() : 0;
 
     // Untracked: the signals the rows' templates read must not become this effect's
     untracked(() => {
@@ -998,13 +977,13 @@ export class VirtualScrollContainerComponent<T>
   }
 
   /**
-   * Put the placeholder before the row at `slot` (see #placeholderSlot), or take it out of the
-   * DOM. It is a DragPlaceholderComponent of its own, outside this view: moving it or setting its
-   * height checks no row.
+   * Put the placeholder in its slot among the rows, or take it out of the DOM. It is a
+   * DragPlaceholderComponent of its own, outside this view: moving it or setting its height checks
+   * no row.
    */
-  #renderPlaceholder(outlet: ViewContainerRef, slot: number, height: number | null): void {
-    if (slot < 0 || height === null) {
-      this.#placeholderElement()?.remove();
+  #renderPlaceholder(outlet: ViewContainerRef, slot: number, height: number): void {
+    if (slot < 0) {
+      this.#rowRenderer.removePlaceholder();
       return;
     }
 
@@ -1017,35 +996,17 @@ export class VirtualScrollContainerComponent<T>
       this.#placeholderHeightSet = height;
     }
 
-    this.#rowRenderer.placeBefore(outlet, slot, this.#placeholder.location.nativeElement);
-  }
-
-  #placeholderElement(): HTMLElement | null {
-    return this.#placeholder?.location.nativeElement ?? null;
+    this.#rowRenderer.placePlaceholder(outlet, slot, this.#placeholder.location.nativeElement);
   }
 
   ngOnDestroy(): void {
     for (const row of this.#liftedRows.values()) row.restore();
     this.#scrollCleanup?.();
     this.#resizeCleanup?.();
-    this.#shiftAnimator?.cancelAll();
-    // Detached, so not destroyed with this view
-    this.#rowRenderer.destroyPool();
-    // Created outside this view, so not destroyed with it (and destroy() leaves it in the DOM)
-    this.#placeholderElement()?.remove();
+    this.#rowRenderer.destroy();
+    // Created outside this view, so not destroyed with it
     this.#placeholder?.destroy();
     this.#placeholder = null;
-  }
-
-  #createShiftAnimator(): ShiftAnimator | null {
-    const config = inject(VDND_ANIMATION_CONFIG, { optional: true });
-    if (!config) return null;
-    return new ShiftAnimator({
-      config,
-      injector: this.#injector,
-      getScrollElement: () => this.#elementRef.nativeElement,
-      getEntries: () => this.#shiftAnimationEntries(),
-    });
   }
 
   /**
@@ -1121,22 +1082,13 @@ export class VirtualScrollContainerComponent<T>
   }
 
   /** The rendered rows' elements and the placeholder. */
-  *#shiftAnimationEntries(): Iterable<ShiftAnimationEntry> {
-    if (this.rowOutlet()) {
-      yield* this.#rowRenderer.shiftEntries();
-      const placeholder = this.#placeholderElement();
-      if (placeholder?.isConnected) {
-        yield [placeholder, placeholder];
-      }
-      return;
-    }
+  #shiftAnimationEntries(): Iterable<ShiftAnimationEntry> {
+    if (this.rowOutlet()) return this.#rowRenderer.shiftEntries();
 
     // A subclass's own template (see #render) never recycles: each element is its own identity
-    for (const child of Array.from(this.#contentWrapperElement()?.children ?? [])) {
-      if (child instanceof HTMLElement) {
-        yield [child, child];
-      }
-    }
+    return Array.from(this.#contentWrapperElement()?.children ?? [])
+      .filter((child) => child instanceof HTMLElement)
+      .map((child) => [child, child]);
   }
 
   /** The rendered rows by their item IDs, the keys the strategy has. */

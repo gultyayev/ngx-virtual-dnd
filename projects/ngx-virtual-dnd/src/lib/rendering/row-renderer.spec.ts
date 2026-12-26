@@ -99,14 +99,42 @@ describe('RowRenderer', () => {
   it('leaves a placeholder that is in its slot where it is', () => {
     render(['a', 'b', 'c']);
     const placeholder = document.createElement('div');
-    renderer.placeBefore(host.outlet(), 1, placeholder);
+    renderer.placePlaceholder(host.outlet(), 1, placeholder);
     expect(rows()[0].nextElementSibling).toBe(placeholder);
     expect(rows()[1].previousElementSibling).toBe(placeholder);
 
     const changes = new MutationObserver(() => undefined);
     changes.observe(root, { childList: true, subtree: true });
-    renderer.placeBefore(host.outlet(), 1, placeholder);
+    renderer.placePlaceholder(host.outlet(), 1, placeholder);
 
     expect(changes.takeRecords()).toEqual([]);
+  });
+
+  it('hands the placeholder to the shift animations while it is among the rows', () => {
+    render(['a', 'b']);
+    const placeholder = document.createElement('div');
+    const elements = (): HTMLElement[] =>
+      [...renderer.shiftEntries()].map(([, element]) => element);
+
+    renderer.placePlaceholder(host.outlet(), 1, placeholder);
+    expect(elements()).toContain(placeholder);
+
+    renderer.removePlaceholder();
+    expect(placeholder.isConnected).toBe(false);
+    expect(elements()).not.toContain(placeholder);
+  });
+
+  it('destroys the spare rows and takes out the placeholder with the list, not the rendered rows', () => {
+    render(['a', 'b']);
+    const [rendered, spare] = renderer.rows.map(({ view }) => view);
+    render(['a']);
+    const placeholder = document.createElement('div');
+    renderer.placePlaceholder(host.outlet(), 1, placeholder);
+
+    renderer.destroy();
+
+    expect([rendered.destroyed, spare.destroyed]).toEqual([false, true]);
+    expect(rows().length).toBe(1);
+    expect(placeholder.isConnected).toBe(false);
   });
 });

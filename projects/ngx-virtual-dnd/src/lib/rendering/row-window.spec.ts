@@ -248,6 +248,44 @@ describe('createRowWindow', () => {
     });
   });
 
+  describe('slot of the placeholder among the rendered rows', () => {
+    const slotAt = (index: number, scrollTop: number, count = 30): number =>
+      windowOf(strategyOf(count), {
+        placeholderIndex: () => index,
+        scrollTop: () => scrollTop,
+      }).placeholderSlot();
+
+    // 500px down, rows 10 to 14 render
+    it.each([
+      ['before the row at its index', 12, 2],
+      ['before the last row', 14, 4],
+      ['nowhere when it is below the rows', 15, -1],
+      ['before them all when it is above them', 2, 0],
+      ['nowhere without a placeholder', -1, -1],
+    ])('is %s', (_, index, slot) => {
+      expect(slotAt(index, 500)).toBe(slot);
+    });
+
+    it('is after the last row at the end of the list', () => {
+      // Rows 27 to 29 render, the placeholder below them
+      expect(slotAt(30, 1350)).toBe(3);
+    });
+
+    it('is the only one in an empty list', () => {
+      expect(slotAt(0, 0, 0)).toBe(0);
+    });
+
+    it('is the only one in a list emptied during the drag', () => {
+      const rows = windowOf(strategyOf(0), {
+        placeholderIndex: () => 1,
+        placeholderHeight: () => 300,
+        scrollTop: () => 100,
+      });
+
+      expect(rows.placeholderSlot()).toBe(0);
+    });
+  });
+
   describe('drag within the list', () => {
     /** Drag the item at `index`: the strategy closes up its slot */
     const drag = (
