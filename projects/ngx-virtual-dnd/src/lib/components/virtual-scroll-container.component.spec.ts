@@ -3047,6 +3047,29 @@ describe('VirtualScrollContainerComponent (measured rows)', () => {
     await expect.poll(scrollHeight).toBe(3 * 40);
   });
 
+  it('scrolls to an item by the heights the rows above it turn out to have', async () => {
+    fixture = TestBed.createComponent(UndraggableRowsHostComponent);
+    fixture.componentInstance.items.set(
+      Array.from({ length: 40 }, (_, i) => ({ id: `${i}`, name: `Item ${i}` })),
+    );
+    fixture.autoDetectChanges();
+    const list = fixture.debugElement.query(
+      (el) => el.componentInstance instanceof VirtualScrollContainerComponent,
+    );
+    const topOf = (name: string): number => {
+      const rows: HTMLElement[] = Array.from(list.nativeElement.querySelectorAll('.row'));
+      const row = rows.find(({ textContent }) => textContent === name)!;
+      return row.getBoundingClientRect().top - list.nativeElement.getBoundingClientRect().top;
+    };
+
+    list.componentInstance.scrollToIndex(20);
+
+    expect(topOf('Item 20')).toBe(0);
+    // Nor does it move once the browser reports the rows
+    for (let i = 0; i < 5; i++) await new Promise((resolve) => requestAnimationFrame(resolve));
+    expect(topOf('Item 20')).toBe(0);
+  });
+
   it('asks for no item ID while a scroll stays within the rendered rows', async () => {
     fixture = TestBed.createComponent(UndraggableRowsHostComponent);
     const host = fixture.componentInstance;

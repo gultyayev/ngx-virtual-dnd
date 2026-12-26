@@ -804,7 +804,7 @@ export class VirtualScrollContainerComponent<T>
    * the listeners of the rows it creates run there. The effect then finds nothing left to render.
    */
   #renderNow(): void {
-    this.#ngZone.run(() => this.#render());
+    this.#ngZone.run(() => untracked(() => this.#render()));
   }
 
   /**
@@ -1067,13 +1067,14 @@ export class VirtualScrollContainerComponent<T>
   }
 
   /**
-   * Scroll to a specific item index: its row starts at the top of the part `scrollInsetTop`
-   * leaves uncovered.
+   * Scroll to the item at `index`: its row starts at the top of the part `scrollInsetTop` leaves
+   * uncovered. The row is rendered when this returns, so it can take the focus.
    */
   scrollToIndex(index: number): void {
-    const strategy = this.#strategy();
-    const position = strategy.getOffsetForIndex(index);
-    this.scrollTo(position);
+    this.#rowMeasurer.scrollToRow(index, (offset) => {
+      this.scrollTo(offset);
+      this.#renderNow();
+    });
   }
 
   /**

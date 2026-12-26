@@ -27,6 +27,25 @@ export interface RowMeasurer {
    *   item it showed before.
    */
   update(): void;
+  /**
+   * Scroll to the row at `index`: `scrollTo` scrolls to its offset and renders the rows there. While
+   * heights are dynamic, those rows have their estimates until then, and the ones above the target
+   * move it with their real heights: measure them right away, and go again until it stays.
+   */
+  scrollToRow(index: number, scrollTo: (offset: number) => void): void;
+}
+
+/** How often `scrollToRow` goes again at most: near the end of a list, more rows can come in */
+const MAX_SCROLL_PASSES = 5;
+
+/**
+ * The height the browser will report for a row, in layout pixels: not scaled by a transform (a
+ * dialog that zooms in). Without one it is exact, while `offsetHeight` is rounded.
+ */
+function layoutHeight(element: HTMLElement): number {
+  const { height } = element.getBoundingClientRect();
+  const rounded = element.offsetHeight;
+  return Math.abs(height - rounded) < 1 ? height : rounded;
 }
 
 /**
@@ -40,6 +59,11 @@ export function createRowMeasurer(source: RowMeasurerSource): RowMeasurer {
   let observer: ResizeObserver | null = null;
   /** The observed elements, each with the key of its row */
   const observed = new Map<HTMLElement, unknown>();
+
+  const setHeight = (strategy: VirtualScrollStrategy, key: unknown, height: number): void => {
+    // Hidden (the dragged item): it keeps the height it had
+    if (height > 0) strategy.setMeasuredHeight(key, height);
+  };
 
   const observeRows = (current: ResizeObserver): void => {
     const rendered = new Set<HTMLElement>();
@@ -67,6 +91,25 @@ export function createRowMeasurer(source: RowMeasurerSource): RowMeasurer {
     if (current) untracked(() => observeRows(current));
   };
 
+  const scrollToRow = (index: number, scrollTo: (offset: number) => void): void => {
+    // Untracked: consumers may call this from an effect of theirs
+    untracked(() => {
+      const strategy = source.strategy();
+      let previous: number | null = null;
+      for (let pass = 0; pass < MAX_SCROLL_PASSES; pass++) {
+        const version = strategy.version();
+        scrollTo(strategy.getOffsetForIndex(index));
+        // Not before it scrolled by the same heights twice: the first time, the scroll range was
+        // still that of the heights before, and may have been too short
+        if (!observer || version === previous) return;
+        previous = version;
+        for (const [element, key] of observed) {
+          setHeight(strategy, key, layoutHeight(element));
+        }
+      }
+    });
+  };
+
   // Heights can become dynamic (or fixed) at runtime, and the strategy is replaced when the height
   // inputs change. A new observer reports every rendered row, so a new strategy gets their heights.
   effect((onCleanup) => {
@@ -81,8 +124,7 @@ export function createRowMeasurer(source: RowMeasurerSource): RowMeasurer {
             const element = target as HTMLElement;
             if (!observed.has(element)) continue;
             const height = borderBoxSize?.[0]?.blockSize ?? element.offsetHeight;
-            // Hidden (the dragged item): it keeps the height it had
-            if (height > 0) strategy.setMeasuredHeight(observed.get(element), height);
+            setHeight(strategy, observed.get(element), height);
           }
         }),
     );
@@ -95,5 +137,5 @@ export function createRowMeasurer(source: RowMeasurerSource): RowMeasurer {
     });
   });
 
-  return { update };
+  return { update, scrollToRow };
 }

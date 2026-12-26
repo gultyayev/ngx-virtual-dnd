@@ -48,6 +48,8 @@ Which rows render is worked out once for both: `createRowWindow` (`lib/rendering
 
 With dynamic heights, `createRowMeasurer` (`lib/rendering/row-measurer.ts`) gives the strategy the height of each rendered row's element, under the key the list hands it: the track key in `*vdndVirtualFor`, the item ID in `vdnd-virtual-scroll`. A list calls `update()` right after each render of its rows, in the scroll event or resize callback it renders in. Only `vdnd-virtual-scroll` calls it once more after Angular's render, for the elements that come with the check of its own view: a row root in a control flow block, and the rows of a subclass with its own template (found by `data-draggable-id`).
 
+`scrollToIndex` of every list goes through the measurer's `scrollToRow`: scroll to the row's offset, measure the rows rendered there at once, and go again until no height changes, as the rows above the target had only their estimates before.
+
 ## Drag state
 
 `DragStateService` holds the drag's state in signals (core state plus separate high-frequency signals) and delivers the drop on `endDrag()`. A pointer drag registers a hook with `onDragEnded`: when the app ends the drag itself (`cancelDrag()`/`endDrag()`), the hook stops the drag's frame loop, autoscroll and hit-testing session before the state resets, so the next drag gets the frame loop. It touches no DOM itself: the grabbing cursor (body classes `vdnd-dragging`/`vdnd-dragging-touch` and the style element) is `bindDragCursor` (`lib/utils/drag-cursor.ts`), which its constructor calls (with getters, so a subclass's own `isDragging` counts) so every app that drags gets it, and which does nothing on the server.
