@@ -82,6 +82,20 @@ describe('RowRenderer', () => {
     expect(texts()).toEqual(['b', 'c']);
   });
 
+  it('hands each row to the measurer by its draggable, or by its first element without one', () => {
+    render(['a', 'b']);
+    const [a, b] = rows();
+    const header = document.createElement('p');
+    // Row b as a template with two root elements renders it, the draggable second
+    vi.spyOn(renderer.rows[1].view, 'rootNodes', 'get').mockReturnValue([header, b]);
+    b.setAttribute('data-draggable-id', 'b');
+
+    expect([...renderer.measurableRows(({ key }) => `${key}!`)]).toEqual([
+      ['a!', a],
+      ['b!', b],
+    ]);
+  });
+
   it('leaves a placeholder that is in its slot where it is', () => {
     render(['a', 'b', 'c']);
     const placeholder = document.createElement('div');

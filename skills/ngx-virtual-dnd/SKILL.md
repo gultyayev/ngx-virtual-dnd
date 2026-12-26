@@ -318,7 +318,7 @@ Set `[dynamicItemHeight]="true"`; `itemHeight` becomes the estimate for unmeasur
 </ng-container>
 ```
 
-Measurement relies on rules 3 and 7: the measured element is the one whose `data-draggable-id` (set by `vdndDraggable`) matches the item ID, or the template's root node for `*vdndVirtualFor`.
+Measurement relies on rule 7: the list measures the root element of the item template. If that is a component, its host needs `display: block`: hosts are inline by default, and an inline element has no height to measure.
 
 ## Draggable options
 

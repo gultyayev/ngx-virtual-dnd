@@ -33,6 +33,7 @@ import { bindListStrategy, createHeightStrategy } from '../strategies/strategy-b
 import { VDND_ANIMATION_CONFIG } from '../tokens/animation-config.token';
 import { ShiftAnimationEntry, ShiftAnimator } from '../utils/shift-animator';
 import { onceRemoved } from '../utils/once-removed';
+import { createRowMeasurer } from '../rendering/row-measurer';
 import { createRowWindow, PlaceholderGap } from '../rendering/row-window';
 import { rootElements, RowEntry, RowRenderer } from '../rendering/row-renderer';
 import { hasViewportChanges } from '../utils/viewport-changes';
@@ -147,7 +148,6 @@ export class VirtualForDirective<T> implements OnInit, OnDestroy {
   readonly #rowRenderer = new RowRenderer<VirtualForContext<T>>({
     shiftAnimator: this.#shiftAnimator,
     draggedElement: () => this.#dragState.draggedItem()?.element,
-    rowLeaves: (view) => this.#stopMeasuringRow(view),
   });
 
   /** The offset each row element was last positioned at (see #layoutRows) */
@@ -167,12 +167,6 @@ export class VirtualForDirective<T> implements OnInit, OnDestroy {
 
   /** What the last #updateViews rendered from (see there) */
   #rendered: readonly unknown[] | null = null;
-
-  /** ResizeObserver for dynamic height measurement */
-  #resizeObserver: ResizeObserver | null = null;
-
-  /** Map from observed HTMLElement to its trackBy key (reset with each new observer) */
-  #observedElements = new WeakMap<HTMLElement, unknown>();
 
   // ========== Inputs ==========
 
@@ -286,6 +280,14 @@ export class VirtualForDirective<T> implements OnInit, OnDestroy {
     excludedIndex: () => this.#excludedDraggedIndex(),
   });
 
+  /** Measures the rows in dynamic height mode: the directive's own, or that of its viewport */
+  readonly #rowMeasurer = createRowMeasurer({
+    strategy: this.#strategy,
+    enabled: () =>
+      this.vdndVirtualForDynamicItemHeight() || this.#strategy() instanceof DynamicHeightStrategy,
+    rows: () => this.#rowRenderer.measurableRows(({ key }) => key),
+  });
+
   /**
    * Every item's track key, in order. Computed once per items change, and only when something
    * reads it: a dynamic-height strategy or a drag. A fixed-height strategy needs only the count.
@@ -356,23 +358,6 @@ export class VirtualForDirective<T> implements OnInit, OnDestroy {
       excludedIndex: this.#excludedDraggedIndex,
       // The dragged item's (see #placeholderHeight)
       placeholderHeight: () => this.#dragState.draggedItem()?.height ?? 0,
-    });
-
-    // Measure item heights in dynamic height mode: the directive's own input, or the viewport's
-    // strategy when inherited. Both can change at runtime, and the strategy is replaced when they
-    // do, so this creates, replaces or removes the observer. A new observer reports every
-    // rendered item, so a new strategy gets their heights.
-    effect((onCleanup) => {
-      // Read the strategy first so the effect tracks its replacement even when the input is on
-      const strategy = this.#strategy();
-      const measure =
-        this.vdndVirtualForDynamicItemHeight() || strategy instanceof DynamicHeightStrategy;
-      // No ResizeObserver during server rendering
-      if (!measure || !this.#isBrowser) {
-        return;
-      }
-      untracked(() => this.#startMeasuring());
-      onCleanup(() => this.#stopMeasuring());
     });
 
     // React to changes and update views
@@ -460,9 +445,6 @@ export class VirtualForDirective<T> implements OnInit, OnDestroy {
 
     // Clean up placeholder element
     this.#placeholder?.remove();
-
-    // Clean up ResizeObserver
-    this.#resizeObserver?.disconnect();
 
     this.#shiftAnimator?.cancelAll();
   }
@@ -603,64 +585,6 @@ export class VirtualForDirective<T> implements OnInit, OnDestroy {
     );
   }
 
-  /** Create the ResizeObserver and observe the items already rendered. */
-  #startMeasuring(): void {
-    this.#setupResizeObserver();
-    for (const { key, view } of this.#rowRenderer.rows) {
-      this.#measureRow(key, rootElements(view));
-    }
-  }
-
-  /** Disconnect the ResizeObserver and forget what it observed. */
-  #stopMeasuring(): void {
-    this.#resizeObserver?.disconnect();
-    this.#resizeObserver = null;
-    this.#observedElements = new WeakMap();
-  }
-
-  /**
-   * Set up ResizeObserver for dynamic height measurement.
-   */
-  #setupResizeObserver(): void {
-    this.#ngZone.runOutsideAngular(() => {
-      this.#resizeObserver = new ResizeObserver((entries) => {
-        const strategy = this.#strategy();
-        for (const entry of entries) {
-          const element = entry.target as HTMLElement;
-          const key = this.#observedElements.get(element);
-          if (key === undefined) continue;
-
-          const height = entry.borderBoxSize?.[0]?.blockSize ?? element.offsetHeight;
-          if (height > 0) {
-            strategy.setMeasuredHeight(key, height);
-          }
-        }
-      });
-    });
-  }
-
-  /** Observe a row's root elements for height changes, as the row with this key. */
-  #measureRow(key: unknown, elements: readonly HTMLElement[]): void {
-    if (!this.#resizeObserver) return;
-
-    for (const element of elements) {
-      // An observed element has this key: a row that leaves stops being observed
-      if (this.#observedElements.has(element)) continue;
-      this.#observedElements.set(element, key);
-      this.#resizeObserver.observe(element, { box: 'border-box' });
-    }
-  }
-
-  /** Stop observing the root elements of a row that leaves. */
-  #stopMeasuringRow(view: EmbeddedViewRef<VirtualForContext<T>>): void {
-    if (!this.#resizeObserver) return;
-
-    for (const element of rootElements(view)) {
-      this.#observedElements.delete(element);
-      this.#resizeObserver.unobserve(element);
-    }
-  }
-
   /**
    * Render the rows of a scroll position or size the scroll container committed (in its scroll
    * event or resize observer callback): before the browser paints the frame that first shows it.
@@ -763,24 +687,23 @@ export class VirtualForDirective<T> implements OnInit, OnDestroy {
    * replaces them.
    */
   #layoutRows(strategy: VirtualScrollStrategy, gap: PlaceholderGap | null): void {
-    for (const { key, view } of this.#rowRenderer.rows) {
-      if (view.destroyed) continue;
-      const elements = rootElements(view);
-      if (!this.#useViewportPositioning) {
+    if (!this.#useViewportPositioning) {
+      for (const { view } of this.#rowRenderer.rows) {
+        if (view.destroyed) continue;
         const { index } = view.context;
         const offset = strategy.getOffsetForIndex(index);
-        this.#positionRow(elements, gap && index >= gap.index ? offset + gap.height : offset);
+        this.#positionRow(view, gap && index >= gap.index ? offset + gap.height : offset);
       }
-      this.#measureRow(key, elements);
     }
+    this.#rowMeasurer.update();
   }
 
   /**
    * Position a row's root elements absolutely, unless they are at that offset already: a row
    * keeps its offset through most renders.
    */
-  #positionRow(elements: readonly HTMLElement[], offset: number): void {
-    for (const element of elements) {
+  #positionRow(view: EmbeddedViewRef<VirtualForContext<T>>, offset: number): void {
+    for (const element of rootElements(view)) {
       if (this.#positionedAt.get(element) === offset) continue;
       this.#positionedAt.set(element, offset);
       element.style.position = 'absolute';

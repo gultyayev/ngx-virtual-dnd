@@ -187,7 +187,14 @@ class ReorderingStrategy implements VirtualScrollStrategy {
 /** A viewport of the consumer's own, which provides the strategy the directive uses */
 @Component({
   template: `
-    <ng-container *vdndVirtualFor="let item of items; trackBy: trackByFn; droppableId: 'list'">
+    <ng-container
+      *vdndVirtualFor="
+        let item of items;
+        trackBy: trackByFn;
+        droppableId: 'list';
+        dynamicItemHeight: dynamic()
+      "
+    >
       <div class="item" [attr.data-id]="item.id">{{ item.label }}</div>
     </ng-container>
   `,
@@ -205,6 +212,8 @@ class CustomViewportHostComponent implements VdndScrollContainer, VdndVirtualVie
     parts: [],
   }));
   readonly trackByFn = (_index: number, item: TestItem): string => item.id;
+
+  readonly dynamic = signal(false);
 
   /** Set before the first change detection */
   strategy: VirtualScrollStrategy = new FixedHeightStrategy(50);
@@ -748,6 +757,22 @@ describe('VirtualForDirective (strategy of a custom viewport)', () => {
     fixture.detectChanges();
 
     expect(strategy.excludedIndex).toBe(5);
+  });
+
+  it('gives the strategy the heights of the rows when dynamicItemHeight is on', async () => {
+    globalThis.ResizeObserver = originalResizeObserver;
+    const strategy = new ReorderingStrategy();
+    const setMeasuredHeight = vi.spyOn(strategy, 'setMeasuredHeight');
+    host.strategy = strategy;
+    host.dynamic.set(true);
+
+    fixture.detectChanges();
+
+    const rows: HTMLElement[] = Array.from(fixture.nativeElement.querySelectorAll('.item'));
+    expect(rows.length).toBeGreaterThan(3);
+    await expect
+      .poll(() => setMeasuredHeight.mock.calls)
+      .toEqual(rows.map((row) => [row.dataset['id'], row.offsetHeight]));
   });
 });
 

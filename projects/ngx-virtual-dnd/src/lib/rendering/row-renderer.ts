@@ -1,6 +1,7 @@
 import { EmbeddedViewRef, TemplateRef, untracked, ViewContainerRef } from '@angular/core';
 import type { ShiftAnimationEntry, ShiftAnimator } from '../utils/shift-animator';
 import { revealDropTargetIn } from '../utils/drop-animator';
+import type { MeasurableRow } from './row-measurer';
 import { longestIncreasingRun, moveViewAfter } from './row-order';
 
 /** A row to render: its track key and what its template shows. */
@@ -24,8 +25,6 @@ export interface RowRendererHost<C> {
   draggedElement(): HTMLElement | undefined;
   /** Whether a row shows the dragged item, for a list that can tell without the element */
   showsDraggedItem?(context: C): boolean;
-  /** A row leaves: its view is about to be destroyed or pooled */
-  rowLeaves?(view: EmbeddedViewRef<C>): void;
 }
 
 /**
@@ -67,6 +66,24 @@ function updateContext<C extends object>(context: C, next: C): boolean {
 /** The root elements of a row's view (its other root nodes are text and comments). */
 export function rootElements(view: EmbeddedViewRef<unknown>): HTMLElement[] {
   return view.rootNodes.filter((node: Node): node is HTMLElement => node instanceof HTMLElement);
+}
+
+/**
+ * The element whose height is the row's: its draggable, or its first root element without one. When
+ * that is a component's host the browser reports no height for (hosts are inline unless styled
+ * otherwise), the draggable inside it.
+ */
+function measuredElement(view: EmbeddedViewRef<unknown>): HTMLElement | undefined {
+  let first: HTMLElement | undefined;
+  for (const node of view.rootNodes) {
+    if (!(node instanceof HTMLElement)) continue;
+    if (node.hasAttribute('data-draggable-id')) return node;
+    first ??= node;
+  }
+  const inside = first?.querySelector<HTMLElement>('[data-draggable-id]');
+  return first && inside && /^(inline|contents)$/.test(getComputedStyle(first).display)
+    ? inside
+    : first;
 }
 
 /**
@@ -247,6 +264,14 @@ export class RowRenderer<C extends object> {
     }
   }
 
+  /** The rows for the row measurer, each with the key `keyOf` gives it. */
+  *measurableRows(keyOf: (row: RenderedRow<C>) => unknown): Iterable<MeasurableRow> {
+    for (const row of this.#rows) {
+      const element = measuredElement(row.view);
+      if (element) yield [keyOf(row), element];
+    }
+  }
+
   /** Destroy the pooled views: they are detached, so not destroyed with the outlet. */
   destroyPool(): void {
     for (const view of this.#pool) {
@@ -271,7 +296,6 @@ export class RowRenderer<C extends object> {
    * must not slide from this one's position), and a drop animation that hides it shows it again.
    */
   #takeOut(outlet: ViewContainerRef, view: EmbeddedViewRef<C>, recycle: boolean): void {
-    this.#host.rowLeaves?.(view);
     // The dragged item's view is destroyed, as without recycling: that cancels the drag instead
     // of handing it to another item
     if (!recycle || this.#rendersDraggedItem(view)) {

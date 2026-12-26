@@ -11,6 +11,7 @@ import {
   PLATFORM_ID,
   signal,
   TemplateRef,
+  Type,
   viewChild,
 } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
@@ -720,7 +721,7 @@ describe('VirtualScrollContainerComponent', () => {
       expect(renderedItems().length).toBe(4);
     });
 
-    it('should find the rows to measure with one query per render, not one per row', async () => {
+    it('should find the rows to measure without searching the DOM', async () => {
       setDynamic(true);
       const querySelectorAll = vi.spyOn(Element.prototype, 'querySelectorAll');
 
@@ -733,7 +734,20 @@ describe('VirtualScrollContainerComponent', () => {
       const [observer] = MockResizeObserver.measuringRows();
       expect(renderedItems().length).toBeGreaterThan(1);
       expect(observer.observedElements()).toEqual(renderedItems());
-      expect(rowQueries.length).toBe(1);
+      expect(rowQueries).toEqual([]);
+    });
+
+    // The browser can report sizes before the next change detection
+    it('should measure the rows of a scroll, and no others, from its scroll event on', () => {
+      setDynamic(true);
+      const [observer] = MockResizeObserver.measuringRows();
+      const before = renderedItems();
+
+      virtualScrollEl.scrollTop = 2000;
+      virtualScrollEl.dispatchEvent(new Event('scroll'));
+
+      expect(renderedItems()).not.toEqual(before);
+      expect(observer.observedElements()).toEqual(renderedItems());
     });
 
     it('should measure the first element rendered with an item ID', () => {
@@ -2914,5 +2928,170 @@ describe('VirtualScrollContainerComponent (placeholder slot above the rendered r
     // The end of the scroll range: k59 is at 3200-3250px
     scrollTo(2950);
     expect([whatCovers(2950), whatCovers(3249)]).toEqual(['k54', 'k59']);
+  });
+});
+
+/** A few rows of 30px, all in view, in lists that estimate 50px */
+class MeasuredRowsHost {
+  readonly items = signal<TestItem[]>(['a', 'b', 'c'].map((id) => ({ id, name: `Item ${id}` })));
+  readonly itemIdFn = (item: TestItem): string => item.id;
+  readonly trackByFn = (_index: number, item: TestItem): string => `track-${item.id}`;
+}
+
+@Component({
+  template: `
+    <ng-template #itemTpl let-item>
+      <div class="row" style="height: 30px">{{ item.name }}</div>
+    </ng-template>
+    <vdnd-virtual-scroll
+      [items]="items()"
+      [itemHeight]="50"
+      [dynamicItemHeight]="true"
+      [containerHeight]="200"
+      [itemIdFn]="itemIdFn"
+      [trackByFn]="trackByFn"
+      [itemTemplate]="itemTpl"
+    />
+  `,
+  imports: [VirtualScrollContainerComponent],
+})
+class UndraggableRowsHostComponent extends MeasuredRowsHost {}
+
+/** A row component that carries the draggable on an element inside it */
+@Component({
+  selector: 'vdnd-test-row-component',
+  template: `
+    <div [style.height.px]="height()" [attr.data-draggable-id]="item().id">{{ item().name }}</div>
+  `,
+})
+class RowComponent {
+  readonly item = input.required<TestItem>();
+  readonly height = input.required<number>();
+}
+
+@Component({
+  template: `
+    <ng-template #itemTpl let-item>
+      <vdnd-test-row-component
+        style="padding: 5px 0"
+        [style.display]="display()"
+        [item]="item"
+        [height]="height()"
+      />
+    </ng-template>
+    <vdnd-virtual-scroll
+      [items]="items()"
+      [itemHeight]="50"
+      [dynamicItemHeight]="true"
+      [containerHeight]="200"
+      [itemIdFn]="itemIdFn"
+      [itemTemplate]="itemTpl"
+    />
+  `,
+  imports: [RowComponent, VirtualScrollContainerComponent],
+})
+class RowComponentsHostComponent extends MeasuredRowsHost {
+  readonly display = signal('inline');
+  readonly height = signal(30);
+}
+
+@Component({
+  template: `
+    <ng-template #itemTpl let-item>
+      @if (item) {
+        <div class="row" style="height: 30px" [attr.data-draggable-id]="item.id">
+          {{ item.name }}
+        </div>
+      }
+    </ng-template>
+    <ng-template #tallerTpl let-item>
+      @if (item) {
+        <div class="row" style="height: 40px" [attr.data-draggable-id]="item.id">
+          {{ item.name }}
+        </div>
+      }
+    </ng-template>
+    <vdnd-virtual-scroll
+      [items]="items()"
+      [itemHeight]="50"
+      [dynamicItemHeight]="true"
+      [containerHeight]="200"
+      [itemIdFn]="itemIdFn"
+      [itemTemplate]="taller() ? tallerTpl : itemTpl"
+    />
+  `,
+  imports: [VirtualScrollContainerComponent],
+})
+class ConditionalRowsHostComponent extends MeasuredRowsHost {
+  readonly taller = signal(false);
+}
+
+@Component({
+  template: `
+    <ng-template #itemTpl let-item>
+      <div class="row" style="height: 30px" [attr.data-draggable-id]="item.id">{{ item.name }}</div>
+    </ng-template>
+    <vdnd-test-legacy-template-list
+      [items]="items()"
+      [itemHeight]="50"
+      [dynamicItemHeight]="true"
+      [containerHeight]="200"
+      [itemIdFn]="itemIdFn"
+      [itemTemplate]="itemTpl"
+    />
+  `,
+  imports: [LegacyTemplateListComponent],
+})
+class LegacyTemplateMeasuredHostComponent extends MeasuredRowsHost {}
+
+describe('VirtualScrollContainerComponent (measured rows)', () => {
+  let fixture: ComponentFixture<MeasuredRowsHost>;
+
+  const createList = (hostType: Type<MeasuredRowsHost>): void => {
+    fixture = TestBed.createComponent(hostType);
+    fixture.detectChanges();
+  };
+  const scrollHeight = (): number =>
+    fixture.debugElement
+      .query((el) => el.componentInstance instanceof VirtualScrollContainerComponent)
+      .componentInstance.getScrollHeight();
+
+  afterEach(() => fixture.destroy());
+
+  it.each([
+    ['rows that are not draggable', UndraggableRowsHostComponent],
+    ['rows whose root is in a control flow block', ConditionalRowsHostComponent],
+    ['the rows of a subclass rendering its own template', LegacyTemplateMeasuredHostComponent],
+  ])('measures %s', async (_name, hostType) => {
+    createList(hostType);
+    await expect.poll(scrollHeight).toBe(3 * 30);
+
+    fixture.componentInstance.items.update((items) => [...items, { id: 'd', name: 'Item d' }]);
+
+    await expect.poll(scrollHeight).toBe(4 * 30);
+  });
+
+  // An inline element has no height the browser reports, one without a box neither
+  it.each([
+    ['inline', 30],
+    ['contents', 30],
+    ['block', 20], // and 10px of padding
+  ])('measures row components with the draggable inside (host: %s)', async (display, height) => {
+    const rowComponents = TestBed.createComponent(RowComponentsHostComponent);
+    fixture = rowComponents;
+    rowComponents.componentInstance.display.set(display);
+    rowComponents.componentInstance.height.set(height);
+    fixture.detectChanges();
+
+    await expect.poll(scrollHeight).toBe(3 * 30);
+  });
+
+  it('measures the rows of a new template whose root is in a control flow block', async () => {
+    createList(ConditionalRowsHostComponent);
+    await expect.poll(scrollHeight).toBe(3 * 30);
+
+    (fixture.componentInstance as ConditionalRowsHostComponent).taller.set(true);
+
+    await expect.poll(scrollHeight).toBe(3 * 40);
   });
 });

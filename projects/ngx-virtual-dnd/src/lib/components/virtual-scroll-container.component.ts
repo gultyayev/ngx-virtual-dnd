@@ -18,15 +18,12 @@ import {
   NgZone,
   OnChanges,
   OnDestroy,
-  OnInit,
-  PLATFORM_ID,
   signal,
   TemplateRef,
   untracked,
   viewChild,
   ViewContainerRef,
 } from '@angular/core';
-import { isPlatformBrowser } from '@angular/common';
 import { DroppableDirective } from '../directives/droppable.directive';
 import { DragStateService } from '../services/drag-state.service';
 import { AutoScrollConfig, AutoScrollService } from '../services/auto-scroll.service';
@@ -39,6 +36,7 @@ import { bindListStrategy, createHeightStrategy } from '../strategies/strategy-b
 import { mapByAttribute } from '../utils/attribute-selectors';
 import { VDND_ANIMATION_CONFIG } from '../tokens/animation-config.token';
 import { ShiftAnimationEntry, ShiftAnimator } from '../utils/shift-animator';
+import { createRowMeasurer, MeasurableRow } from '../rendering/row-measurer';
 import { RowEntry, RowRenderer } from '../rendering/row-renderer';
 import { createRowWindow } from '../rendering/row-window';
 import { refreshDragOnScrollInsetChange } from '../utils/scroll-insets-refresh';
@@ -191,7 +189,7 @@ interface RenderedEntry<T> {
   `,
 })
 export class VirtualScrollContainerComponent<T>
-  implements OnChanges, OnInit, AfterViewInit, AfterViewChecked, OnDestroy
+  implements OnChanges, AfterViewInit, AfterViewChecked, OnDestroy
 {
   readonly #dragState = inject(DragStateService);
   readonly #elementRef = inject(ElementRef<HTMLElement>);
@@ -200,19 +198,10 @@ export class VirtualScrollContainerComponent<T>
   readonly #ngZone = inject(NgZone);
   readonly #injector = inject(Injector);
   readonly #environmentInjector = inject(EnvironmentInjector);
-  readonly #isBrowser = isPlatformBrowser(inject(PLATFORM_ID));
 
   /** Cleanup function for scroll listener */
   #scrollCleanup: (() => void) | null = null;
   #resizeCleanup: (() => void) | null = null;
-
-  /** ResizeObserver for dynamic height measurement (only in dynamic height mode) */
-  readonly #itemResizeObserver = signal<ResizeObserver | null>(null);
-
-  /** Map from observed HTMLElement to its trackBy key */
-  readonly #observedElements = new WeakMap<HTMLElement, unknown>();
-  /** Stable mapping from rendered key to observed element for unobserve cleanup */
-  readonly #observedElementByKey = new Map<unknown, HTMLElement>();
 
   /** Measured height from ResizeObserver (used when containerHeight is not provided) */
   readonly #measuredHeight = signal(0);
@@ -438,6 +427,13 @@ export class VirtualScrollContainerComponent<T>
     placeholderIndex: () => this.placeholderIndex(),
     placeholderHeight: () => this.placeholderHeight(),
     excludedIndex: () => this.#draggedItemIndex(),
+  });
+
+  /** Measures the rows in dynamic height mode */
+  readonly #rowMeasurer = createRowMeasurer({
+    strategy: this.#strategy,
+    enabled: () => this.dynamicItemHeight(),
+    rows: () => this.#measurableRows(),
   });
 
   /**
@@ -736,32 +732,20 @@ export class VirtualScrollContainerComponent<T>
     // Last, so it renders what the effects above scrolled to. Component effects run before the
     // component's own view is checked, which has nothing to update: the template has no bindings.
     effect(() => this.#render());
+
+    // #render measures the rows it renders, but some elements come after it, when this component's
+    // view is checked: a row root in a control flow block, and every row of a subclass that
+    // renders its own template. A placeholder move brings none.
+    afterRenderEffect(() => {
+      if (!this.dynamicItemHeight()) return;
+      this.#renderedRows();
+      this.itemTemplate();
+      this.#rowMeasurer.update();
+    });
   }
 
   ngOnChanges(): void {
     this.#viewCheckPending = true;
-  }
-
-  ngOnInit(): void {
-    // Measure rows in dynamic height mode. dynamicItemHeight can change at runtime, and the
-    // strategy is replaced when it (or itemHeight) does, so this creates, replaces or removes the
-    // observer. #observeRenderedItems observes every rendered row with each new observer, so a
-    // new strategy gets their heights.
-    effect(
-      (onCleanup) => {
-        // No ResizeObserver during server rendering
-        if (!this.dynamicItemHeight() || !this.#isBrowser) return;
-        this.#strategy();
-        const observer = untracked(() => this.#createItemResizeObserver());
-        this.#itemResizeObserver.set(observer);
-        onCleanup(() => {
-          observer.disconnect();
-          this.#observedElementByKey.clear();
-          this.#itemResizeObserver.set(null);
-        });
-      },
-      { injector: this.#injector },
-    );
   }
 
   ngAfterViewInit(): void {
@@ -785,9 +769,6 @@ export class VirtualScrollContainerComponent<T>
       thresholdPx: 5,
       onCommit: () => this.#renderNow(),
     });
-
-    // Observe rendered items for dynamic height measurement
-    this.#observeRenderedItems();
   }
 
   ngAfterViewChecked(): void {
@@ -958,7 +939,7 @@ export class VirtualScrollContainerComponent<T>
       // When this component's view is checked later in this pass, that check renders every row
       const viewCheckPending = this.#viewCheckPending;
       this.#rowRenderer.render(outlet, template, entries, { recycle, viewCheckPending });
-      this.#updateMeasuredRows();
+      this.#rowMeasurer.update();
       this.#placeStickyRows();
       this.#renderPlaceholder(outlet, slot, placeholderHeight);
     });
@@ -1047,12 +1028,6 @@ export class VirtualScrollContainerComponent<T>
     for (const row of this.#liftedRows.values()) row.restore();
     this.#scrollCleanup?.();
     this.#resizeCleanup?.();
-    const itemResizeObserver = this.#itemResizeObserver();
-    for (const element of this.#observedElementByKey.values()) {
-      itemResizeObserver?.unobserve(element);
-    }
-    this.#observedElementByKey.clear();
-    itemResizeObserver?.disconnect();
     this.#shiftAnimator?.cancelAll();
     // Detached, so not destroyed with this view
     this.#rowRenderer.destroyPool();
@@ -1157,133 +1132,34 @@ export class VirtualScrollContainerComponent<T>
     }
 
     // A subclass's own template (see #render) never recycles: each element is its own identity
-    const wrapper = this.#elementRef.nativeElement.querySelector(
-      '.vdnd-virtual-scroll-content-wrapper',
-    );
-    if (!wrapper) return;
-    for (const child of Array.from(wrapper.children)) {
+    for (const child of Array.from(this.#contentWrapperElement()?.children ?? [])) {
       if (child instanceof HTMLElement) {
         yield [child, child];
       }
     }
   }
 
-  /**
-   * Create the ResizeObserver that measures individual item heights.
-   */
-  #createItemResizeObserver(): ResizeObserver {
-    return this.#ngZone.runOutsideAngular(
-      () =>
-        new ResizeObserver((entries) => {
-          const strategy = this.#strategy();
-          for (const entry of entries) {
-            const element = entry.target as HTMLElement;
-            const key = this.#observedElements.get(element);
-            if (key === undefined) continue;
-
-            const height = entry.borderBoxSize?.[0]?.blockSize ?? element.offsetHeight;
-            if (height > 0) {
-              strategy.setMeasuredHeight(key, height);
-            }
-          }
-        }),
-    );
-  }
-
-  /**
-   * Stop measuring the rows a render took out of the DOM (destroyed, or pooled with recycleRows),
-   * right away rather than with the observation of the rows that came in (#observeRenderedItems,
-   * after the next change detection). A detached row reports a size of 0 at a shallow depth: when
-   * the render runs in a ResizeObserver callback (a resize, see #renderNow), the browser can't
-   * deliver that in the same frame and raises a ResizeObserver loop error.
-   *
-   * A row the render recycled for another item is observed again as that item's row, right away
-   * too: without zone.js, the browser can report its resize before the next change detection,
-   * which would measure it as the row of the item it showed before.
-   */
-  #updateMeasuredRows(): void {
-    const observer = this.#itemResizeObserver();
-    if (!observer) return;
-    for (const [key, element] of this.#observedElementByKey) {
-      if (!element.isConnected) {
-        observer.unobserve(element);
-        this.#observedElementByKey.delete(key);
-        continue;
-      }
-      const id = element.getAttribute('data-draggable-id');
-      if (id === key) continue;
-      observer.unobserve(element);
-      this.#observedElementByKey.delete(key);
-      this.#observedElements.delete(element);
-      if (id === null) continue;
-      const other = this.#observedElementByKey.get(id);
-      if (other && other !== element) observer.unobserve(other);
-      // Observed anew, it is reported in this frame whether or not its size changed
-      this.#observedElements.set(element, id);
-      this.#observedElementByKey.set(id, element);
-      observer.observe(element, { box: 'border-box' });
+  /** The rendered rows by their item IDs, the keys the strategy has. */
+  #measurableRows(): Iterable<MeasurableRow> {
+    const idFn = this.itemIdFn();
+    if (this.rowOutlet()) {
+      return this.#rowRenderer.measurableRows(({ view }) => idFn(view.context.$implicit));
     }
+
+    // A subclass's own template (see #render): each row is the element with the item's ID
+    const wrapper = this.#contentWrapperElement();
+    if (!wrapper) return [];
+    const elements = mapByAttribute<HTMLElement>(wrapper, 'data-draggable-id');
+    return this.#renderedRows().flatMap(({ data }): MeasurableRow[] => {
+      const id = idFn(data as T);
+      const element = elements.get(id);
+      return element ? [[id, element]] : [];
+    });
   }
 
-  /**
-   * Observe currently rendered items' DOM elements for height changes.
-   * Called after view init; re-observes after each render in dynamic mode, and every rendered
-   * item when a new observer is created.
-   */
-  #observeRenderedItems(): void {
-    // Re-observe whenever the rows change, once #render has put them in the DOM. The rows, not
-    // renderedItems(): a placeholder move changes no row. A new item template changes no entry
-    // but renders every row anew, as new elements.
-    afterRenderEffect(
-      () => {
-        const observer = this.#itemResizeObserver();
-        if (!observer) return;
-        const rendered = this.#renderedRows();
-        const idFn = this.itemIdFn();
-        this.itemTemplate();
-
-        // Find the content wrapper and observe item elements
-        const wrapper = this.#elementRef.nativeElement.querySelector(
-          '.vdnd-virtual-scroll-content-wrapper',
-        );
-        if (!wrapper) return;
-
-        // The DOM element of each item, by its data-draggable-id: one query for all rows, where a
-        // query per row scanned the wrapper once for each (quadratic in the rendered rows)
-        const elementsById = mapByAttribute<HTMLElement>(wrapper, 'data-draggable-id');
-        const nextObservedByKey = new Map<unknown, HTMLElement>();
-
-        for (const entry of rendered) {
-          if (entry.type !== 'item' || !entry.data) continue;
-          const key = idFn(entry.data);
-          const el = elementsById.get(key);
-          if (el) {
-            nextObservedByKey.set(key, el);
-          }
-        }
-
-        for (const [key, oldElement] of this.#observedElementByKey) {
-          const nextElement = nextObservedByKey.get(key);
-          if (nextElement !== oldElement) {
-            observer.unobserve(oldElement);
-          }
-        }
-
-        for (const [key, nextElement] of nextObservedByKey) {
-          const currentElement = this.#observedElementByKey.get(key);
-          if (currentElement !== nextElement) {
-            this.#observedElements.set(nextElement, key);
-            observer.observe(nextElement, { box: 'border-box' });
-          }
-        }
-
-        this.#observedElementByKey.clear();
-        for (const [key, element] of nextObservedByKey) {
-          this.#observedElementByKey.set(key, element);
-        }
-      },
-      { injector: this.#injector },
-    );
+  /** The content wrapper of a subclass's own template (see #render). */
+  #contentWrapperElement(): HTMLElement | null {
+    return this.#elementRef.nativeElement.querySelector('.vdnd-virtual-scroll-content-wrapper');
   }
 
   /**
