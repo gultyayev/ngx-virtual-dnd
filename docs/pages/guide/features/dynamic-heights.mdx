@@ -26,6 +26,8 @@ Two rules from [Core concepts](/guide/essentials/core-concepts#rules-that-fail-s
 
 Pick an estimate close to your typical row height. A poor estimate still works, but the scrollbar size and position shift more as rows are measured.
 
+If you are unsure, go lower rather than higher. The estimate decides how many rows render before they are measured: with one well above the real heights, a fast scroll into new rows can leave blank space at the bottom for a frame. A low one only renders a few rows more.
+
 ## Other components
 
 The same input exists on every virtual container:
