@@ -6,6 +6,7 @@ import {
   input,
   output,
   TemplateRef,
+  viewChild,
 } from '@angular/core';
 import {
   VirtualScrollContainerComponent,
@@ -115,6 +116,11 @@ class SortableListOutputsDirective {
   `,
 })
 export class VirtualSortableListComponent<T> {
+  // TypeScript private: a signal query can't be an ES private field
+  private readonly scroller = viewChild.required<VirtualScrollContainerComponent<T>>(
+    VirtualScrollContainerComponent,
+  );
+
   /** Optional unique list name for drag events and moveItem. */
   droppableId = input('');
 
@@ -200,4 +206,12 @@ export class VirtualSortableListComponent<T> {
 
   /** Emits each time the placeholder moves within this list (every item displacement) */
   placeholderMove = output<PlaceholderMoveEvent>();
+
+  /**
+   * Scroll to the item at `index`: its row starts at the top of the part `scrollInsetTop` leaves
+   * uncovered. The row is rendered when this returns, so it can take the focus.
+   */
+  scrollToIndex(index: number): void {
+    this.scroller().scrollToIndex(index);
+  }
 }

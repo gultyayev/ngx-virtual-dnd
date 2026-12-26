@@ -92,6 +92,8 @@ export function createRowMeasurer(source: RowMeasurerSource): RowMeasurer {
   };
 
   const scrollToRow = (index: number, scrollTo: (offset: number) => void): void => {
+    // Nothing scrolls during server rendering: the browser shows its HTML from the top
+    if (!isBrowser) return;
     // Untracked: consumers may call this from an effect of theirs
     untracked(() => {
       const strategy = source.strategy();

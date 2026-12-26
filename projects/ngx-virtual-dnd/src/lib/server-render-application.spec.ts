@@ -1,6 +1,12 @@
 import type { Mock } from 'vitest';
 import '@angular/compiler';
-import { Component, provideZonelessChangeDetection, Type } from '@angular/core';
+import {
+  AfterViewInit,
+  Component,
+  provideZonelessChangeDetection,
+  Type,
+  ViewChild,
+} from '@angular/core';
 import { bootstrapApplication, provideClientHydration } from '@angular/platform-browser';
 import { provideServerRendering, renderApplication } from '@angular/platform-server';
 import {
@@ -31,10 +37,22 @@ interface Row {
 
 const ROW_COUNT = 20;
 
-abstract class RowsHost {
+/** The row the app scrolls its list to on the server, too */
+let scrollsTo: number | null = null;
+
+abstract class RowsHost implements AfterViewInit {
+  @ViewChild(VirtualSortableListComponent) sortable?: VirtualSortableListComponent<Row>;
+  @ViewChild(VirtualScrollContainerComponent) scroll?: VirtualScrollContainerComponent<Row>;
+  @ViewChild(VirtualForDirective) virtualFor?: VirtualForDirective<Row>;
   readonly rows: Row[] = Array.from({ length: ROW_COUNT }, (_, i) => ({ id: `row-${i}` }));
   readonly trackById = (_index: number, row: Row): string => row.id;
   readonly rowId = (row: Row): string => row.id;
+
+  ngAfterViewInit(): void {
+    if (scrollsTo !== null) {
+      (this.sortable ?? this.scroll ?? this.virtualFor)!.scrollToIndex(scrollsTo);
+    }
+  }
 }
 
 function viewportHost(dynamic: boolean): Type<unknown> {
@@ -205,6 +223,7 @@ describe('Server rendering with renderApplication', () => {
   });
 
   afterEach(() => {
+    scrollsTo = null;
     vi.restoreAllMocks();
   });
 
@@ -226,6 +245,16 @@ describe('Server rendering with renderApplication', () => {
       const renderedRows = html.match(/data-row/g)?.length ?? 0;
       expect(renderedRows).toBeGreaterThan(0);
       expect(renderedRows).toBeLessThanOrEqual(ROW_COUNT);
+      expect(html).toContain('row-0');
+      expect(consoleError).not.toHaveBeenCalled();
+    });
+
+    // The browser shows the server's HTML from the top
+    it('renders its first rows when the app scrolls it further down', async () => {
+      scrollsTo = 15;
+
+      const html = await render(host(true));
+
       expect(html).toContain('row-0');
       expect(consoleError).not.toHaveBeenCalled();
     });

@@ -239,10 +239,10 @@ export class VirtualScrollContainerComponent<T>
 
   /**
    * Set while this component's view is about to be checked in the current change detection pass:
-   * from an input change (ngOnChanges, which runs before its effects; the first render included)
-   * until the check (ngAfterViewChecked). That check renders every row.
+   * from an input change (ngOnChanges, which runs before its effects) until the check
+   * (ngAfterViewChecked), and before the first one. That check renders every row.
    */
-  #viewCheckPending = false;
+  #viewCheckPending = true;
 
   /** The placeholder, created on its first render and reused */
   #placeholder: ComponentRef<DragPlaceholderComponent> | null = null;
@@ -1068,9 +1068,17 @@ export class VirtualScrollContainerComponent<T>
 
   /**
    * Scroll to the item at `index`: its row starts at the top of the part `scrollInsetTop` leaves
-   * uncovered. The row is rendered when this returns, so it can take the focus.
+   * uncovered. The row is rendered when this returns, so it can take the focus. Called before the
+   * list has rendered, it scrolls right after that.
    */
   scrollToIndex(index: number): void {
+    if (this.#viewCheckPending) {
+      const scroll = (): void => {
+        if (!this.#viewCheckPending) this.scrollToIndex(index);
+      };
+      afterNextRender(scroll, { injector: this.#injector });
+      return;
+    }
     this.#rowMeasurer.scrollToRow(index, (offset) => {
       this.scrollTo(offset);
       this.#renderNow();

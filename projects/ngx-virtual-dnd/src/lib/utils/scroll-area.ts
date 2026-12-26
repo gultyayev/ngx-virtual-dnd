@@ -1,4 +1,5 @@
-import { DestroyRef, inject, NgZone, signal, type Signal } from '@angular/core';
+import { isPlatformBrowser } from '@angular/common';
+import { DestroyRef, inject, NgZone, PLATFORM_ID, signal, type Signal } from '@angular/core';
 import { AutoScrollConfig, AutoScrollService } from '../services/auto-scroll.service';
 import { createAutoScrollRegistration } from './auto-scroll-registration';
 import { bindResizeObserverHeightSignal, bindScrollTopSignal } from './dom-signal-bindings';
@@ -29,6 +30,8 @@ export interface ScrollArea {
   readonly viewportChanges: ViewportChangeListeners;
   /** Start to follow the element. Call it in `ngOnInit`: the first render needs its height. */
   follow(): void;
+  /** Scroll, and render the rows there right away: its scroll event comes with the next frame. */
+  scrollTo(options: ScrollToOptions): void;
   /** Scroll by `delta` px, no further than the scroll range. */
   scrollBy(delta: number): void;
 }
@@ -42,6 +45,7 @@ export interface ScrollArea {
 export function createScrollArea(idPrefix: string, host: ScrollAreaHost): ScrollArea {
   const ngZone = inject(NgZone);
   const destroyRef = inject(DestroyRef);
+  const isBrowser = isPlatformBrowser(inject(PLATFORM_ID));
   const scrollTop = signal(0);
   const containerHeight = signal(0);
   const viewportChanges = new ViewportChangeListeners();
@@ -60,6 +64,16 @@ export function createScrollArea(idPrefix: string, host: ScrollAreaHost): Scroll
     () => host.scrollInsetBottom(),
   );
 
+  const scrollTo = (options: ScrollToOptions): void => {
+    // The elements of server rendering have no scrollTo()
+    if (!isBrowser) return;
+    const element = host.nativeElement;
+    element.scrollTo(options);
+    // Where the browser went: it clamps to the scroll range, and scrolls smoothly if asked to
+    scrollTop.set(element.scrollTop);
+    onCommit();
+  };
+
   return {
     scrollTop: scrollTop.asReadonly(),
     containerHeight: containerHeight.asReadonly(),
@@ -77,13 +91,13 @@ export function createScrollArea(idPrefix: string, host: ScrollAreaHost): Scroll
         }),
       );
     },
+    scrollTo,
     scrollBy: (delta) => {
-      // The element's position, not scrollTop(): that signal is the rendered position, committed
-      // in the scroll event and only after a 5px move, so calls in one frame (or after a
-      // scrollTo()) would overwrite each other and small steps would never add up.
+      // The element's position, not scrollTop(): that signal is the rendered position, which lags
+      // behind the user's scroll until its event, and by less than 5px after it
       const element = host.nativeElement;
       const top = Math.min(element.scrollTop + delta, element.scrollHeight - element.clientHeight);
-      element.scrollTo({ top: Math.max(0, top) });
+      scrollTo({ top: Math.max(0, top) });
     },
   };
 }

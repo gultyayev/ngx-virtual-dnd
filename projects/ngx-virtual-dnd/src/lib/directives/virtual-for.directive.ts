@@ -1,5 +1,6 @@
 import {
   afterEveryRender,
+  afterNextRender,
   computed,
   Directive,
   effect,
@@ -36,6 +37,7 @@ import { onceRemoved } from '../utils/once-removed';
 import { createRowMeasurer } from '../rendering/row-measurer';
 import { createRowWindow, PlaceholderGap } from '../rendering/row-window';
 import { rootElements, RowEntry, RowRenderer } from '../rendering/row-renderer';
+import { readScrollInset } from '../utils/scroll-insets';
 import { hasViewportChanges } from '../utils/viewport-changes';
 
 /**
@@ -161,6 +163,9 @@ export class VirtualForDirective<T> implements OnInit, OnDestroy {
   /** The placeholder, created on its first render and reused */
   #placeholder: HTMLElement | null = null;
 
+  /** Whether #positionScrollContainer is done */
+  #hasPositionedScrollContainer = false;
+
   /** Whether this directive counts as a user of the position it set on the scroll container */
   #usesScrollContainerPosition = false;
 
@@ -253,13 +258,12 @@ export class VirtualForDirective<T> implements OnInit, OnDestroy {
   // ========== Computed Values ==========
 
   /**
-   * The scroll position from where the rows start. A vdnd-virtual-viewport's rows start
-   * rowsOffset() px down its scroll area (its content offset or top scroll inset), but its
-   * scrollTop() is the raw position, so subtract the offset here. vdnd-virtual-content's
-   * scrollTop() already excludes its offset.
+   * Where the rows start, in the scroll container's scrollTop(): a vdnd-virtual-viewport's start
+   * rowsOffset() px down its scroll area (its content offset or top scroll inset), and its
+   * scrollTop() is the raw position. vdnd-virtual-content's already excludes its offset.
    */
-  #rowsScrollTop(): number {
-    return this.#scrollContainer.scrollTop() - (this.#offsetRowsViewport?.rowsOffset() ?? 0);
+  #rowsTop(): number {
+    return this.#offsetRowsViewport?.rowsOffset() ?? 0;
   }
 
   /** `viewport`, or null when it is that of an outer list, around the viewport this list is in. */
@@ -276,7 +280,7 @@ export class VirtualForDirective<T> implements OnInit, OnDestroy {
     strategy: this.#strategy,
     itemCount: () => this.vdndVirtualForOf().length,
     overscan: () => this.vdndVirtualForOverscan(),
-    scrollTop: () => this.#rowsScrollTop(),
+    scrollTop: () => this.#scrollContainer.scrollTop() - this.#rowsTop(),
     viewportHeight: () => this.#scrollContainer.containerHeight(),
     placeholderIndex: this.#placeholderIndex,
     placeholderHeight: () =>
@@ -405,6 +409,28 @@ export class VirtualForDirective<T> implements OnInit, OnDestroy {
     });
   }
 
+  /**
+   * Scroll to the item at `index`: its row starts at the top of the part the scroll container's
+   * `scrollInsetTop` leaves uncovered. The row is rendered when this returns, so it can take the
+   * focus. Called before the list has rendered, it scrolls right after that.
+   */
+  scrollToIndex(index: number): void {
+    if (!this.#rendered) {
+      const scroll = (): void => {
+        if (this.#rendered) this.scrollToIndex(index);
+      };
+      afterNextRender(scroll, { injector: this.#injector });
+      return;
+    }
+    const container = this.#scrollContainer;
+    const scrollElement = this.#inFlowViewport?.scrollElement ?? container.nativeElement;
+    const rowsTop = untracked(() => this.#rowsTop()) - readScrollInset(scrollElement, 'top');
+    this.#rowMeasurer.scrollToRow(index, (offset) => {
+      this.#positionScrollContainer();
+      container.scrollTo({ top: rowsTop + offset });
+    });
+  }
+
   ngOnInit(): void {
     // Server rendering: there is no ResizeObserver, and elements added outside the template
     // (spacer, placeholder) would not match the client's DOM during hydration. The browser adds
@@ -416,7 +442,7 @@ export class VirtualForDirective<T> implements OnInit, OnDestroy {
     // Only create spacer when NOT inside a viewport component
     // (viewport provides its own spacer and wrapper positioning)
     if (!this.#useViewportPositioning) {
-      this.#updateSpacers();
+      this.#createSpacer();
       // Once the scroll container is in the page with its styles
       // (retried on later renders while it is not)
       const positionRef = afterEveryRender(
@@ -449,13 +475,16 @@ export class VirtualForDirective<T> implements OnInit, OnDestroy {
    * inside it) must be their containing block, or they would not scroll with it. When neither the
    * scroll container nor an element between it and the rows is positioned, give the scroll
    * container `position: relative`. Directives sharing the scroll container share that position:
-   * it is restored when the rows of the last of them are gone.
+   * it is restored when the rows of the last of them are gone. Once done, or with a viewport
+   * (which positions its rows itself), it does nothing.
    *
    * Returns false while the scroll container is not in the page (its computed style is empty).
    */
   #positionScrollContainer(): boolean {
+    if (this.#useViewportPositioning || this.#hasPositionedScrollContainer) return true;
     const scrollElement = this.#scrollContainer.nativeElement;
     if (!scrollElement.isConnected) return false;
+    this.#hasPositionedScrollContainer = true;
 
     let element = (this.#elementRef.nativeElement as Comment).parentElement;
     while (element) {
@@ -472,9 +501,9 @@ export class VirtualForDirective<T> implements OnInit, OnDestroy {
           scrollElement.style.position = 'relative';
           this.#usesScrollContainerPosition = true;
         }
-        return true;
+        break;
       }
-      if (isPositioned(element)) return true;
+      if (isPositioned(element)) break;
       element = element.parentElement;
     }
     return true;
@@ -513,10 +542,8 @@ export class VirtualForDirective<T> implements OnInit, OnDestroy {
     }
   }
 
-  /**
-   * Set up spacer element for scroll height.
-   */
-  #updateSpacers(): void {
+  /** Add the spacer, which gives the scroll container the height of all the rows. */
+  #createSpacer(): void {
     // Create single spacer that maintains total scroll height
     const spacer = document.createElement('div');
     spacer.className = 'vdnd-virtual-for-spacer';
@@ -528,15 +555,6 @@ export class VirtualForDirective<T> implements OnInit, OnDestroy {
     comment.parentNode?.insertBefore(spacer, comment);
 
     this.#spacer = spacer;
-
-    // Update spacer height reactively
-    // Must pass injector since we're outside constructor
-    effect(
-      () => {
-        spacer.style.height = `${this.#rowWindow.rowsHeight()}px`;
-      },
-      { injector: this.#injector },
-    );
   }
 
   /**
@@ -549,7 +567,7 @@ export class VirtualForDirective<T> implements OnInit, OnDestroy {
    * left to render.
    */
   #renderNow(): void {
-    this.#ngZone.run(() => this.#updateViews());
+    this.#ngZone.run(() => untracked(() => this.#updateViews()));
   }
 
   /**
@@ -571,6 +589,7 @@ export class VirtualForDirective<T> implements OnInit, OnDestroy {
     const isDragging = this.#dragState.isDragging();
     const gap = this.#rowWindow.gap();
     const placeholderSlot = this.#rowWindow.placeholderSlot();
+    const rowsHeight = this.#rowWindow.rowsHeight();
 
     // Everything the rows and the placeholder are rendered from. While none of it changed there
     // is nothing to do: a scroll within the rendered range (most scroll events), and the effect's
@@ -587,6 +606,7 @@ export class VirtualForDirective<T> implements OnInit, OnDestroy {
       this.vdndVirtualForTrackBy(),
       gap,
       placeholderSlot,
+      rowsHeight,
     ];
     const previous = this.#rendered;
     if (previous && rendered.every((value, i) => Object.is(value, previous[i]))) return;
@@ -594,6 +614,9 @@ export class VirtualForDirective<T> implements OnInit, OnDestroy {
 
     // Snapshot positions before the DOM changes so displaced items can slide
     this.#shiftAnimator?.beforeUpdate(isDragging, gap?.index ?? -1);
+
+    // With the rows, not in an effect: scrollToIndex() measures rows and goes on from the new range
+    if (this.#spacer) this.#spacer.style.height = `${rowsHeight}px`;
 
     // Notify viewport of render start index for wrapper positioning
     this.#notifyViewportRenderStart(start);

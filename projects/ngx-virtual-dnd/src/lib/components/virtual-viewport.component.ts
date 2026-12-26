@@ -265,7 +265,7 @@ export class VirtualViewportComponent implements VdndVirtualViewport, VdndScroll
   // ========== VdndScrollContainer Implementation ==========
 
   scrollTo(options: ScrollToOptions): void {
-    this.nativeElement.scrollTo(options);
+    this.#scrollArea.scrollTo(options);
   }
 
   scrollBy(delta: number): void {

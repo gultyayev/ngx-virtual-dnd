@@ -226,7 +226,7 @@ export class ListComponent {
 }
 ```
 
-The scroller inherits the enclosing `vdndDroppable` ID. `vdnd-virtual-scroll` also exposes `scrollTo(px)`, `scrollToIndex(i)`, `scrollBy(delta)`, `getScrollTop()` and `getScrollHeight()` (get it with `viewChild(VirtualScrollContainerComponent)`).
+The scroller inherits the enclosing `vdndDroppable` ID. `vdnd-virtual-scroll` also exposes `scrollTo(px)`, `scrollBy(delta)`, `getScrollTop()` and `getScrollHeight()` (get it with `viewChild(VirtualScrollContainerComponent)`). Every virtual list has `scrollToIndex(i)`: on `VirtualSortableListComponent`, `VirtualScrollContainerComponent` or `VirtualForDirective`. After changing the items, call it in `afterNextRender()`.
 
 ### Page-level scroll
 

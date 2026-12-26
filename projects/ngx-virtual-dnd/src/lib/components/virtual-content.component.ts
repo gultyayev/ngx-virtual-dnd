@@ -275,6 +275,11 @@ export class VirtualContentComponent implements VdndInFlowViewport, VdndScrollCo
     return this.#elementRef.nativeElement;
   }
 
+  /** The element it scrolls in. For `*vdndVirtualFor` (through an internal token). */
+  get scrollElement(): HTMLElement {
+    return this.#parentScrollContainer.nativeElement;
+  }
+
   /** Called by VirtualForDirective with the gap its placeholder opens (see rowsHeight). */
   setPlaceholderGap(height: number): void {
     this.#placeholderGap.set(height);

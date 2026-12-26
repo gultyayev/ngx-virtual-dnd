@@ -80,7 +80,10 @@ export const VDND_OFFSET_ROWS_VIEWPORT = new InjectionToken<VdndOffsetRowsViewpo
 );
 
 /** A viewport whose rows' box is in the page's flow, as tall as its rows (internal) */
-export type VdndInFlowViewport = VdndRoomyViewport;
+export interface VdndInFlowViewport extends VdndRoomyViewport {
+  /** The element it scrolls in */
+  readonly scrollElement: HTMLElement;
+}
 
 /**
  * Internal, not exported from the package. Provided by vdnd-virtual-content next to

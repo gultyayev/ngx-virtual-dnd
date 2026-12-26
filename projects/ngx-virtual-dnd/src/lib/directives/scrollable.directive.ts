@@ -123,7 +123,7 @@ export class ScrollableDirective implements VdndScrollContainer, OnInit {
   }
 
   scrollTo(options: ScrollToOptions): void {
-    this.nativeElement.scrollTo(options);
+    this.#scrollArea.scrollTo(options);
   }
 
   /**
