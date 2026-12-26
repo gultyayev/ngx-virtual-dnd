@@ -10,6 +10,7 @@ import {
   signal,
   ViewContainerRef,
   viewChild,
+  ViewEncapsulation,
 } from '@angular/core';
 import { bootstrapApplication } from '@angular/platform-browser';
 import {
@@ -88,9 +89,6 @@ class Consumer {
     return '';
   };
 }
-const styles = `:host { display:block; width:480px; margin:20px; }
-  .row { box-sizing:border-box; display:flex; align-items:center; padding:0 12px;
-    border-bottom:1px solid #ccc; background:white; color:black; touch-action:none; }`;
 
 @Component({
   selector: 'app-component-consumer',
@@ -132,7 +130,6 @@ const styles = `:host { display:block; width:480px; margin:20px; }
       <vdnd-drag-preview />
     </div>
   `,
-  styles,
 })
 class ComponentConsumer extends Consumer {}
 
@@ -170,14 +167,34 @@ class ComponentConsumer extends Consumer {}
       <vdnd-drag-preview />
     </div>
   `,
-  styles,
 })
 class DirectiveConsumer extends Consumer {}
 
 @Component({
   selector: 'app-root',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  encapsulation: ViewEncapsulation.None,
   template: '<ng-container #outlet />',
+  // Both consumers' styles, defined once: with @angular/build 21.2, two components with the same
+  // styles can keep `ng build` from ever exiting (fixed in 22).
+  styles: `
+    app-component-consumer,
+    app-directive-consumer {
+      display: block;
+      width: 480px;
+      margin: 20px;
+    }
+    .row {
+      box-sizing: border-box;
+      display: flex;
+      align-items: center;
+      padding: 0 12px;
+      border-bottom: 1px solid #ccc;
+      background: white;
+      color: black;
+      touch-action: none;
+    }
+  `,
 })
 class ContractApp {
   readonly injector = inject(Injector);
