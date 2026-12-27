@@ -8,8 +8,10 @@ import {
   Directive,
   inject,
   input,
+  OnDestroy,
   PLATFORM_ID,
   signal,
+  viewChild,
   ViewEncapsulation,
   ɵɵreplaceMetadata,
 } from '@angular/core';
@@ -2654,6 +2656,105 @@ describe('VirtualForDirective (removed with a leave animation)', () => {
     fixture.detectChanges();
     expect(list('.staying').style.position).toBe('');
   });
+});
+
+/** Calls a function when Angular destroys the view it is in */
+@Directive({ selector: '[vdndTestLeaving]' })
+class LeavingDirective implements OnDestroy {
+  readonly vdndTestLeaving = input.required<() => void>();
+
+  ngOnDestroy(): void {
+    this.vdndTestLeaving()();
+  }
+}
+
+@Component({
+  template: `
+    @if (kind() === 'vdnd-virtual-viewport') {
+      <vdnd-virtual-viewport class="view" [itemHeight]="rowHeight()">
+        @if (!isLoading()) {
+          <i [vdndTestLeaving]="onLeave()"></i>
+          <div
+            *vdndVirtualFor="let row of rows; trackBy: trackBy"
+            [style.height.px]="rowHeight()"
+          ></div>
+        }
+      </vdnd-virtual-viewport>
+    } @else {
+      <div class="view" vdndScrollable>
+        <vdnd-virtual-content [itemHeight]="rowHeight()">
+          @if (!isLoading()) {
+            <i [vdndTestLeaving]="onLeave()"></i>
+            <div
+              *vdndVirtualFor="let row of rows; trackBy: trackBy"
+              [style.height.px]="rowHeight()"
+            ></div>
+          }
+        </vdnd-virtual-content>
+      </div>
+    }
+  `,
+  styles: '.view { height: 400px; overflow: auto }',
+  imports: [
+    LeavingDirective,
+    ScrollableDirective,
+    VirtualContentComponent,
+    VirtualForDirective,
+    VirtualViewportComponent,
+  ],
+})
+class RowHeightHostComponent {
+  readonly kind = signal('');
+  readonly rowHeight = signal(50);
+  readonly isLoading = signal(false);
+  readonly onLeave = signal<() => void>(() => undefined);
+  readonly list = viewChild(VirtualForDirective);
+  readonly rows = Array.from({ length: 200 }, (_, i) => i);
+  readonly trackBy = (_index: number, row: number): number => row;
+}
+
+describe('VirtualForDirective (row height changed at runtime)', () => {
+  // An app that shows the row it changed once the server has answered
+  it.each(['vdnd-virtual-viewport', 'vdnd-virtual-content'])(
+    'scrolls nothing for a list that has left %s meanwhile',
+    async (kind) => {
+      const fixture = TestBed.createComponent(RowHeightHostComponent);
+      fixture.componentInstance.kind.set(kind);
+      fixture.autoDetectChanges();
+      await fixture.whenStable();
+      const list = fixture.componentInstance.list()!;
+      fixture.componentInstance.isLoading.set(true);
+      fixture.componentInstance.rowHeight.set(30);
+      await fixture.whenStable();
+
+      expect(() => list.scrollToIndex(100)).not.toThrow();
+
+      await fixture.whenStable();
+      expect(fixture.nativeElement.querySelector('.view').scrollTop).toBe(0);
+    },
+  );
+
+  // Such as a search bar that shows the list from its top when it closes, here with the list
+  it.each(['vdnd-virtual-viewport', 'vdnd-virtual-content'])(
+    'scrolls nothing for a list that is just leaving %s',
+    async (kind) => {
+      const fixture = TestBed.createComponent(RowHeightHostComponent);
+      fixture.componentInstance.kind.set(kind);
+      fixture.autoDetectChanges();
+      await fixture.whenStable();
+      const list = fixture.componentInstance.list()!;
+      const leave = vi.fn(() => list.scrollToIndex(100));
+      fixture.componentInstance.onLeave.set(leave);
+      await fixture.whenStable();
+
+      fixture.componentInstance.isLoading.set(true);
+      fixture.componentInstance.rowHeight.set(30);
+      await fixture.whenStable();
+
+      expect(leave).toHaveBeenCalledOnce();
+      expect(fixture.nativeElement.querySelector('.view').scrollTop).toBe(0);
+    },
+  );
 });
 
 @Component({

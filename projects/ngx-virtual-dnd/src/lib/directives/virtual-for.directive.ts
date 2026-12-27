@@ -1,6 +1,5 @@
 import {
   afterEveryRender,
-  afterNextRender,
   computed,
   Directive,
   effect,
@@ -36,6 +35,7 @@ import { parentAcrossShadow } from '../utils/composed-dom';
 import { injectShiftAnimator } from '../utils/shift-animator';
 import { onceRemoved } from '../utils/once-removed';
 import { createRowMeasurer } from '../rendering/row-measurer';
+import { createScrollRequest } from '../rendering/scroll-request';
 import { createRowWindow, PlaceholderGap } from '../rendering/row-window';
 import { rootElements, RowEntry, RowRenderer } from '../rendering/row-renderer';
 import { readScrollInset } from '../utils/scroll-insets';
@@ -298,6 +298,9 @@ export class VirtualForDirective<T> implements OnInit, OnDestroy {
     rows: () => this.#rowRenderer.measurableRows(({ key }) => key),
   });
 
+  /** Runs a scroll to a row once the list has rendered the items and strategy it has now */
+  readonly #requestScroll = createScrollRequest(() => this.#isRendered());
+
   /**
    * Every item's track key, in order. Computed once per items change, and only when something
    * reads it: a dynamic-height strategy or a drag. A fixed-height strategy needs only the count.
@@ -413,22 +416,18 @@ export class VirtualForDirective<T> implements OnInit, OnDestroy {
   /**
    * Scroll to the item at `index`: its row starts at the top of the part the scroll container's
    * `scrollInsetTop` leaves uncovered. The row is rendered when this returns, so it can take the
-   * focus. Called before the list has rendered, it scrolls right after that.
+   * focus. Called before the list has rendered (its new items or height, too), it scrolls right
+   * after that, unless it was called again by then.
    */
   scrollToIndex(index: number): void {
-    if (!this.#rendered) {
-      const scroll = (): void => {
-        if (this.#rendered) this.scrollToIndex(index);
-      };
-      afterNextRender(scroll, { injector: this.#injector });
-      return;
-    }
-    const container = this.#scrollContainer;
-    const scrollElement = this.#inFlowViewport?.scrollElement ?? container.nativeElement;
-    const rowsTop = untracked(() => this.#rowsTop()) - readScrollInset(scrollElement, 'top');
-    this.#rowMeasurer.scrollToRow(index, (offset) => {
-      this.#positionScrollContainer();
-      container.scrollTo({ top: rowsTop + offset, behavior: 'instant' });
+    this.#requestScroll(() => {
+      const container = this.#scrollContainer;
+      const scrollElement = this.#inFlowViewport?.scrollElement ?? container.nativeElement;
+      const rowsTop = untracked(() => this.#rowsTop()) - readScrollInset(scrollElement, 'top');
+      this.#rowMeasurer.scrollToRow(index, (offset) => {
+        this.#positionScrollContainer();
+        container.scrollTo({ top: rowsTop + offset, behavior: 'instant' });
+      });
     });
   }
 
@@ -556,6 +555,15 @@ export class VirtualForDirective<T> implements OnInit, OnDestroy {
     comment.parentNode?.insertBefore(spacer, comment);
 
     this.#spacer = spacer;
+  }
+
+  /** Whether the list has rendered the items and strategy it has now. */
+  #isRendered(): boolean {
+    const rendered = this.#rendered;
+    // Before the first render, its inputs may not be set
+    if (!rendered) return false;
+    const current = untracked(() => [this.vdndVirtualForOf(), this.#strategy()]);
+    return current.every((value) => rendered.includes(value));
   }
 
   /**

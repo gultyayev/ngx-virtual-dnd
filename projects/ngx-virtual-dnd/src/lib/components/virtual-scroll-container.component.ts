@@ -36,6 +36,7 @@ import { bindListStrategy, createHeightStrategy } from '../strategies/strategy-b
 import { mapByAttribute } from '../utils/attribute-selectors';
 import { injectShiftAnimator, ShiftAnimationEntry } from '../utils/shift-animator';
 import { createRowMeasurer, MeasurableRow } from '../rendering/row-measurer';
+import { createScrollRequest } from '../rendering/scroll-request';
 import { RowEntry, RowRenderer } from '../rendering/row-renderer';
 import { createRowWindow } from '../rendering/row-window';
 import { refreshDragOnScrollInsetChange } from '../utils/scroll-insets-refresh';
@@ -436,6 +437,9 @@ export class VirtualScrollContainerComponent<T>
     enabled: () => this.dynamicItemHeight(),
     rows: () => this.#measurableRows(),
   });
+
+  /** Runs a scroll to a row once the list has rendered its inputs */
+  readonly #requestScroll = createScrollRequest(() => !this.#viewCheckPending);
 
   /**
    * Height of the scroll content (for the scrollbar): all items, the room the placeholder adds
@@ -1076,20 +1080,16 @@ export class VirtualScrollContainerComponent<T>
   /**
    * Scroll to the item at `index`: its row starts at the top of the part `scrollInsetTop` leaves
    * uncovered. The row is rendered when this returns, so it can take the focus. Called before the
-   * list has rendered, it scrolls right after that.
+   * list has rendered (its new items or height, too), it scrolls right after that, unless it was
+   * called again by then.
    */
   scrollToIndex(index: number): void {
-    if (this.#viewCheckPending) {
-      const scroll = (): void => {
-        if (!this.#viewCheckPending) this.scrollToIndex(index);
-      };
-      afterNextRender(scroll, { injector: this.#injector });
-      return;
-    }
-    this.#rowMeasurer.scrollToRow(index, (offset) => {
-      this.#scrollAtOnce(offset);
-      this.#renderNow();
-    });
+    this.#requestScroll(() =>
+      this.#rowMeasurer.scrollToRow(index, (offset) => {
+        this.#scrollAtOnce(offset);
+        this.#renderNow();
+      }),
+    );
   }
 
   /**

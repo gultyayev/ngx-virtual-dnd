@@ -81,7 +81,7 @@ Low-level virtual scroller. Place it inside an element with `vdndDroppable`. See
 | `getScrollTop`    | `() => number`               | Current scroll offset                                                                                    |
 | `getScrollHeight` | `() => number`               | Total scroll height                                                                                      |
 
-Get the instance with `viewChild(VirtualScrollContainerComponent)`.
+Get the instance with `viewChild(VirtualScrollContainerComponent)`. After changing the items, call `scrollToIndex()` in `afterNextRender()`: the list goes by the items it has rendered.
 
 ## VirtualViewportComponent
 

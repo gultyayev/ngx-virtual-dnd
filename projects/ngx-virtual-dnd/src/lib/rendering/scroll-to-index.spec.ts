@@ -1,4 +1,5 @@
 import {
+  afterNextRender,
   AfterViewInit,
   Component,
   computed,
@@ -6,6 +7,7 @@ import {
   Directive,
   effect,
   inject,
+  Injector,
   input,
   OnChanges,
   OnInit,
@@ -42,19 +44,25 @@ class RowDirective implements OnChanges {
   }
 }
 
-/** When EarlyDirective scrolls, if it does */
+/** When EarlyDirective scrolls, if it does, and to which row */
 let scrollsIn = '';
+let scrollsTo = 30;
 
-/** Scrolls the list on its element to row 30 before that list has rendered */
+/** Scrolls the list on its element before that list has rendered (its new rows or height, too) */
 @Directive({ selector: '[vdndEarly]' })
 class EarlyDirective implements OnInit, AfterViewInit {
+  /** The estimated height of the rows, and the rows */
+  readonly vdndEarly = input.required<readonly unknown[]>();
   readonly #list =
     inject(VirtualSortableListComponent, { optional: true, self: true }) ??
     inject(VirtualScrollContainerComponent, { optional: true, self: true });
   protected readonly virtualFor = contentChild(VirtualForDirective);
 
   constructor() {
-    effect(() => this.#scrollIn('an effect'));
+    effect(() => {
+      this.vdndEarly();
+      this.#scrollIn('an effect');
+    });
   }
 
   ngOnInit(): void {
@@ -66,7 +74,7 @@ class EarlyDirective implements OnInit, AfterViewInit {
   }
 
   #scrollIn(when: string): void {
-    if (scrollsIn === when) (this.#list ?? this.virtualFor()!).scrollToIndex(30);
+    if (scrollsIn === when) (this.#list ?? this.virtualFor()!).scrollToIndex(scrollsTo);
   }
 }
 
@@ -81,11 +89,11 @@ class EarlyDirective implements OnInit, AfterViewInit {
       @switch (kind()) {
         @case ('vdnd-sortable-list') {
           <vdnd-sortable-list
-            vdndEarly
+            [vdndEarly]="[estimate(), rows()]"
             droppableId="list"
             group="g"
             [items]="rows()"
-            [itemHeight]="50"
+            [itemHeight]="estimate()"
             [dynamicItemHeight]="measured()"
             [containerHeight]="view()"
             [scrollInsetTop]="covered()"
@@ -95,9 +103,9 @@ class EarlyDirective implements OnInit, AfterViewInit {
         }
         @case ('vdnd-virtual-scroll') {
           <vdnd-virtual-scroll
-            vdndEarly
+            [vdndEarly]="[estimate(), rows()]"
             [items]="rows()"
-            [itemHeight]="50"
+            [itemHeight]="estimate()"
             [dynamicItemHeight]="measured()"
             [containerHeight]="view()"
             [scrollInsetTop]="covered()"
@@ -108,9 +116,9 @@ class EarlyDirective implements OnInit, AfterViewInit {
         }
         @case ('vdnd-virtual-viewport') {
           <vdnd-virtual-viewport
-            vdndEarly
+            [vdndEarly]="[estimate(), rows()]"
             [style.height.px]="view()"
-            [itemHeight]="50"
+            [itemHeight]="estimate()"
             [dynamicItemHeight]="measured()"
             [contentOffset]="offset()"
             [scrollInsetTop]="covered()"
@@ -132,7 +140,11 @@ class EarlyDirective implements OnInit, AfterViewInit {
             [style.height.px]="view()"
             [scrollInsetTop]="covered()"
           >
-            <vdnd-virtual-content vdndEarly [itemHeight]="50" [dynamicItemHeight]="measured()">
+            <vdnd-virtual-content
+              [vdndEarly]="[estimate(), rows()]"
+              [itemHeight]="estimate()"
+              [dynamicItemHeight]="measured()"
+            >
               <div vdndContentHeader [style.height.px]="offset()"></div>
               <ng-container *vdndVirtualFor="let id of rows(); trackBy: trackBy">
                 <div
@@ -148,7 +160,7 @@ class EarlyDirective implements OnInit, AfterViewInit {
         @case ('vdndScrollable') {
           <div
             vdndScrollable
-            vdndEarly
+            [vdndEarly]="[estimate(), rows()]"
             style="overflow: auto"
             [style.height.px]="view()"
             [scrollInsetTop]="covered()"
@@ -157,7 +169,7 @@ class EarlyDirective implements OnInit, AfterViewInit {
               *vdndVirtualFor="
                 let id of rows();
                 trackBy: trackBy;
-                itemHeight: 50;
+                itemHeight: estimate();
                 dynamicItemHeight: measured()
               "
             >
@@ -192,6 +204,7 @@ class Lists {
   readonly covered = signal(0);
   readonly offset = signal(0);
   readonly measured = signal(false);
+  readonly estimate = signal(50);
   readonly rowHeight = signal(50);
   readonly idOf = (id: string): string => id;
   readonly trackBy = (_index: number, id: string): string => id;
@@ -214,10 +227,11 @@ describe('scrollToIndex', () => {
     }
   };
 
-  const render = async (
+  /** Render a list, as far as the browser hasn't reported any size yet. */
+  const renderFirst = (
     kind: string,
     options: { view?: number; covered?: number; offset?: number; rowHeight?: number } = {},
-  ): Promise<void> => {
+  ): void => {
     fixture = TestBed.createComponent(Lists);
     const lists = fixture.componentInstance;
     lists.kind.set(kind);
@@ -227,6 +241,10 @@ describe('scrollToIndex', () => {
     lists.measured.set(options.rowHeight !== undefined);
     lists.rowHeight.set(options.rowHeight ?? 50);
     fixture.autoDetectChanges();
+  };
+
+  const render = async (...args: Parameters<typeof renderFirst>): Promise<void> => {
+    renderFirst(...args);
     await settle();
   };
 
@@ -248,6 +266,7 @@ describe('scrollToIndex', () => {
   afterEach(() => {
     onRow = () => undefined;
     scrollsIn = '';
+    scrollsTo = 30;
     fixture.destroy();
   });
 
@@ -350,6 +369,48 @@ describe('scrollToIndex', () => {
     expect(topOf(30)).toBe(0);
   });
 
+  // A render hook of a service or of a component next to the list runs before the list's own
+  it.each(
+    LISTS.flatMap((kind) =>
+      ['its first rows', 'other rows', 'another height'].map((change) => [kind, change] as const),
+    ),
+  )('goes where the last call says (%s with %s)', async (kind, change) => {
+    if (change !== 'its first rows') await render(kind);
+    scrollsIn = 'an effect';
+
+    afterNextRender(() => scrollToIndex(50), { injector: TestBed.inject(Injector) });
+    if (change === 'its first rows') renderFirst(kind);
+    const lists = fixture.componentInstance;
+    if (change === 'other rows') lists.rows.update((rows) => ['new', ...rows]);
+    if (change === 'another height') {
+      lists.estimate.set(40);
+      lists.rowHeight.set(40);
+    }
+    await settle();
+
+    expect(topOf(change === 'other rows' ? 49 : 50)).toBe(0);
+  });
+
+  // A chat that goes to its newest message. vdnd-sortable-list only hands the rows on later
+  it.each(
+    LISTS.slice(1).flatMap((kind) => [false, true].map((measured) => [kind, measured] as const)),
+  )('goes to a row that has just come in in %s (measured: %s)', async (kind, measured) => {
+    await render(kind, measured ? { rowHeight: 70 } : {});
+    scrollsIn = 'an effect';
+    scrollsTo = 63;
+
+    fixture.componentInstance.rows.update((rows) => [
+      ...rows,
+      ...['row-60', 'row-61', 'row-62', 'row-63'],
+    ]);
+    TestBed.tick();
+
+    const top = measured ? 130 : 150;
+    expect(topOf(63)).toBe(top);
+    await settle();
+    expect(topOf(63)).toBe(top);
+  });
+
   it('goes by the heights of rows in a dialog that is zooming in', async () => {
     await render('vdnd-sortable-list', { rowHeight: 130 });
     fixture.nativeElement.style.transform = 'scale(0.5)';
@@ -359,6 +420,30 @@ describe('scrollToIndex', () => {
 
     expect(topOf(30)).toBe(0);
   });
+
+  // An app that keeps its place in the list while it makes the rows higher or lower.
+  // vdnd-sortable-list only hands the height on later
+  it.each(
+    LISTS.slice(1).flatMap((kind) => [false, true].map((measured) => [kind, measured] as const)),
+  )(
+    'goes by the new height of the rows before %s renders them (measured: %s)',
+    async (kind, measured) => {
+      await render(kind, measured ? { rowHeight: 50 } : {});
+      const lists = fixture.componentInstance;
+
+      for (const height of [20, 90]) {
+        scrollsIn = 'an effect';
+        lists.estimate.set(height);
+        lists.rowHeight.set(height);
+        TestBed.tick();
+        scrollsIn = '';
+
+        expect(topOf(30)).toBe(0);
+        await settle();
+        expect(topOf(30)).toBe(0);
+      }
+    },
+  );
 
   it.each(LISTS)('called in an effect, runs again only for what it reads (%s)', async (kind) => {
     await render(kind, { rowHeight: 60 });

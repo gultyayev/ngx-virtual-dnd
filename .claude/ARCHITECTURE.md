@@ -53,7 +53,7 @@ Which rows render is worked out once for both: `createRowWindow` (`lib/rendering
 
 With dynamic heights, `createRowMeasurer` (`lib/rendering/row-measurer.ts`) gives the strategy the height of each rendered row's element, under the key the list hands it: the track key in `*vdndVirtualFor`, the item ID in `vdnd-virtual-scroll`. A list calls `update()` right after each render of its rows, in the scroll event or resize callback it renders in. Only `vdnd-virtual-scroll` calls it once more after Angular's render, for the elements that come with the check of its own view: a row root in a control flow block, and the rows of a subclass with its own template (found by `data-draggable-id`).
 
-`scrollToIndex` of every list goes through the measurer's `scrollToRow`: scroll to the row's offset, measure the rows rendered there at once, and go again until no height changes, as the rows above the target had only their estimates before. It scrolls at once, whatever `scroll-behavior` says, and a call before the list's first render waits for it (`afterNextRender`): the list has no inputs before.
+`scrollToIndex` of every list goes through the measurer's `scrollToRow`: scroll to the row's offset, measure the rows rendered there at once, and go again until no height changes, as the rows above the target had only their estimates before. It scrolls at once, whatever `scroll-behavior` says. A call before the list has rendered its inputs (the first ones, new items or a new `itemHeight`) waits for that, unless a later call replaces it (`createScrollRequest`, `lib/rendering/scroll-request.ts`).
 
 ## Drag state
 
