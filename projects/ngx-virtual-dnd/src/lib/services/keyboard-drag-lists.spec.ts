@@ -1,5 +1,11 @@
+import { TestBed } from '@angular/core/testing';
 import { insertAt } from '../utils/drop-helpers';
-import { PLAIN_LISTS, useListOfRows, VIRTUAL_LISTS } from './keyboard-drag-lists.harness';
+import {
+  OWN_SCROLL_LIST,
+  PLAIN_LISTS,
+  useListOfRows,
+  VIRTUAL_LISTS,
+} from './keyboard-drag-lists.harness';
 
 describe('KeyboardDragService (in each kind of list)', () => {
   const {
@@ -189,6 +195,32 @@ describe('KeyboardDragService (in each kind of list)', () => {
       expect(focused()).toEqual({ id: 'row-0', top: 0, bottom: 80 });
     },
   );
+
+  // It renders the item once it hears of the scroll, in the next frame
+  it('focuses the item again after a far move in a scroll container of the app was cancelled', async () => {
+    await pickUp(OWN_SCROLL_LIST);
+    press('End');
+    await settle();
+
+    press('Escape');
+
+    // Left to Angular, without the ticks of settle()
+    await expect.poll(() => focused()).toEqual({ id: 'row-0', top: 0, bottom: 50 });
+  });
+
+  it('leaves the focus with what the app gave it before that list rendered the item', async () => {
+    await pickUp(OWN_SCROLL_LIST);
+    press('End');
+    await settle();
+    press('Escape');
+    TestBed.tick();
+    expect(focused().id).toBeNull();
+
+    document.querySelector<HTMLElement>('[data-draggable-id="guest"]')!.focus();
+    await settle();
+
+    expect(focused().id).toBe('guest');
+  });
 
   it.each([...VIRTUAL_LISTS, ...PLAIN_LISTS])(
     'focuses the item dropped in %s where the user had scrolled away from',

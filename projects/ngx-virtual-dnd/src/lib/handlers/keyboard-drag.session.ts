@@ -4,6 +4,9 @@ import type { DragEnd } from './drag-end';
 import { DragSession } from './drag-session';
 import { createDraggedItem, measureDragSource } from './drag-source';
 
+/** How many frames a list gets to render the item it scrolled to (see `#restoreFocus`) */
+const MAX_FRAMES_TO_RENDER = 3;
+
 /**
  * A drag by keyboard: Space picks the item up, the arrow, page, Home and End keys move it within
  * its list, left and right to other lists, Space or Enter drops it, Escape or Tab cancels. It maps
@@ -145,41 +148,38 @@ export class KeyboardDragSession extends DragSession {
    * Focus the item once it is rendered: the drag hid it, and the drop can move it to another list.
    * With the environment injector, as that move can destroy the draggable. Its list brings it into
    * view first (see `revealItem`): `focus()` can't in a virtual list that doesn't render it, and in
-   * Firefox leaves it cut off by an edge. An item its list doesn't have (the app took it elsewhere)
-   * leaves the focus to the first one rendered.
+   * Firefox leaves it cut off by an edge. In a scroll container of the app's own, the list renders
+   * the item only once that has told its new position, in the scroll event of the next frame: go
+   * again after that, unless the app has given the focus to something else by then. An item its list
+   * doesn't have (the app took it elsewhere) leaves the focus to the first one rendered.
    */
-  #restoreFocus(draggableId: string, droppableId: string | null): void {
+  #restoreFocus(
+    draggableId: string,
+    droppableId: string | null,
+    framesLeft = MAX_FRAMES_TO_RENDER,
+  ): void {
     const { dragIndexCalculator, envInjector, ngZone, positionCalculator } = this.services;
     afterNextRender(
       () => {
+        const { activeElement, body } = document;
+        const isFocusElsewhere = activeElement !== null && activeElement !== body;
+        if (framesLeft < MAX_FRAMES_TO_RENDER && isFocusElsewhere) return;
+        const list = droppableId ? positionCalculator.getDroppableById(droppableId) : null;
+        const isRevealed = list !== null && dragIndexCalculator.revealItem(list, draggableId);
         // The list comes from the droppable registry, so the item is found inside a shadow root
         // too; a document query covers an item rendered outside its list
-        const list = droppableId ? positionCalculator.getDroppableById(droppableId) : null;
-        const focusItem = (): boolean => {
-          const element =
-            (list && queryByAttribute<HTMLElement>(list, 'data-draggable-id', draggableId)) ??
-            queryByAttribute<HTMLElement>(document, 'data-draggable-id', draggableId);
-          element?.focus();
-          return element !== null;
-        };
-        const focusFirst = (): void =>
-          list?.querySelector<HTMLElement>('[data-draggable-id]')?.focus();
-
-        const isRevealed = list !== null && dragIndexCalculator.revealItem(list, draggableId);
-        if (focusItem()) {
+        const item =
+          (list && queryByAttribute<HTMLElement>(list, 'data-draggable-id', draggableId)) ??
+          queryByAttribute<HTMLElement>(document, 'data-draggable-id', draggableId);
+        if (!item && isRevealed && framesLeft > 0) {
+          const goAgain = (): void => {
+            if (envInjector.destroyed) return;
+            ngZone.run(() => this.#restoreFocus(draggableId, droppableId, framesLeft - 1));
+          };
+          ngZone.runOutsideAngular(() => requestAnimationFrame(goAgain));
           return;
         }
-        if (!isRevealed) {
-          focusFirst();
-          return;
-        }
-        // In a scroll container of the app's own, the list renders the item on the scroll event:
-        // before the callbacks of the next frame
-        ngZone.runOutsideAngular(() =>
-          requestAnimationFrame(() => {
-            if (!focusItem()) focusFirst();
-          }),
-        );
+        (item ?? list?.querySelector<HTMLElement>('[data-draggable-id]'))?.focus();
       },
       { injector: envInjector },
     );

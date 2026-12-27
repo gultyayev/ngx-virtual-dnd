@@ -1,4 +1,4 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, Directive, ElementRef, inject, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, expect } from 'vitest';
 import { DragPreviewComponent } from '../components/drag-preview.component';
@@ -12,6 +12,7 @@ import { DroppableGroupDirective } from '../directives/droppable-group.directive
 import { ScrollableDirective } from '../directives/scrollable.directive';
 import { VirtualForDirective } from '../directives/virtual-for.directive';
 import type { DropEvent } from '../models/drag-drop.models';
+import { VDND_SCROLL_CONTAINER, type VdndScrollContainer } from '../tokens/scroll-container.token';
 import { reorderItems } from '../utils/drop-helpers';
 import { DragStateService } from './drag-state.service';
 import { KeyboardDragService } from './keyboard-drag.service';
@@ -28,6 +29,23 @@ export const VIRTUAL_LISTS = [
   'vdndScrollable',
 ];
 export const PLAIN_LISTS = ['rows that scroll themselves', 'rows in a page that scrolls'];
+/** A virtual list whose scroll container is the app's own, which only hears of scrolls by event */
+export const OWN_SCROLL_LIST = 'a scroll container of the app';
+
+@Directive({
+  selector: '[vdndOwnScroll]',
+  host: { '(scroll)': 'scrollTop.set(nativeElement.scrollTop)' },
+  providers: [{ provide: VDND_SCROLL_CONTAINER, useExisting: OwnScrollDirective }],
+})
+class OwnScrollDirective implements VdndScrollContainer {
+  readonly nativeElement = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+  readonly scrollTop = signal(0);
+  readonly containerHeight = signal(200).asReadonly();
+
+  scrollTo(options: ScrollToOptions): void {
+    this.nativeElement.scrollTo(options);
+  }
+}
 
 /** A list of rows that shows 200px at once, in each way to build one, after a list of one item */
 @Component({
@@ -108,6 +126,18 @@ export const PLAIN_LISTS = ['rows that scroll themselves', 'rows in a page that 
             </ng-container>
           </div>
         }
+        @case ('a scroll container of the app') {
+          <div
+            vdndOwnScroll
+            vdndDroppable="list"
+            (drop)="onDrop($event)"
+            style="height: 200px; overflow: auto"
+          >
+            <ng-container *vdndVirtualFor="let row of rows(); trackBy: trackBy; itemHeight: 50">
+              <div [vdndDraggable]="row.id" style="height: 50px"></div>
+            </ng-container>
+          </div>
+        }
         @case ('rows that scroll themselves') {
           <div
             vdndDroppable="list"
@@ -152,6 +182,7 @@ export const PLAIN_LISTS = ['rows that scroll themselves', 'rows in a page that 
     DraggableDirective,
     DroppableDirective,
     DroppableGroupDirective,
+    OwnScrollDirective,
     PlaceholderComponent,
     ScrollableDirective,
     VirtualContentComponent,
