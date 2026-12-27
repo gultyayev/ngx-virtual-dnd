@@ -189,6 +189,20 @@ describe('VirtualContentComponent', () => {
         behavior: 'smooth',
       });
     });
+
+    // One of the app's own may take a position left out as 0
+    it('should tell the parent container where it is when given no top', () => {
+      const virtualContent = fixture.debugElement.query(By.directive(VirtualContentComponent))
+        .componentInstance as VirtualContentComponent;
+      Object.defineProperty(fixture.componentInstance.nativeElement, 'scrollTop', { value: 300 });
+
+      virtualContent.scrollTo({ behavior: 'instant' });
+
+      expect(fixture.componentInstance.scrollTo).toHaveBeenCalledWith({
+        top: 300,
+        behavior: 'instant',
+      });
+    });
   });
 
   describe('header projection', () => {

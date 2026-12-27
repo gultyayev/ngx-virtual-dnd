@@ -657,6 +657,7 @@ export class VirtualScrollContainerComponent<T>
       droppableId: this.#effectiveDroppableId,
       excludedIndex: this.#draggedItemIndex,
       placeholderHeight: () => this.placeholderHeight(),
+      scrollUntilMeasured: (scroll) => this.#scrollUntilMeasured(scroll),
     });
 
     // Keyboard drag autoscroll: KeyboardDragService calls this to keep the placeholder visible
@@ -1079,6 +1080,16 @@ export class VirtualScrollContainerComponent<T>
     this.#scrollTop.set(element.scrollTop);
   }
 
+  /** Scroll with `scroll` and render the rows there, until they are measured (see RowMeasurer). */
+  #scrollUntilMeasured(scroll: () => void): void {
+    this.#rowMeasurer.scrollUntilMeasured(() => {
+      scroll();
+      // Its scroll event comes with the next frame
+      this.#scrollTop.set(this.#elementRef.nativeElement.scrollTop);
+      this.#renderNow();
+    });
+  }
+
   /**
    * Scroll to the item at `index`: its row starts at the top of the part `scrollInsetTop` leaves
    * uncovered. The row is rendered when this returns, so it can take the focus. Called before the
@@ -1087,10 +1098,9 @@ export class VirtualScrollContainerComponent<T>
    */
   scrollToIndex(index: number): void {
     this.#requestScroll(() =>
-      this.#rowMeasurer.scrollUntilMeasured(() => {
-        this.#scrollAtOnce(this.#strategy().getOffsetForIndex(index));
-        this.#renderNow();
-      }),
+      this.#scrollUntilMeasured(() =>
+        this.#scrollAtOnce(this.#strategy().getOffsetForIndex(index)),
+      ),
     );
   }
 

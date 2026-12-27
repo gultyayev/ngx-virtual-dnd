@@ -313,15 +313,15 @@ export class VirtualContentComponent implements VdndInFlowViewport, VdndScrollCo
   // ========== VdndScrollContainer Implementation ==========
 
   /**
-   * Scroll to a specific position, adjusting for content offset.
+   * Scroll to a specific position, adjusting for content offset. Without a `top` it stays where it
+   * is: told so, as a scroll container of the app's own may take a position left out as 0.
    */
   scrollTo(options: ScrollToOptions): void {
-    const adjustedOptions = { ...options };
-    if (adjustedOptions.top !== undefined) {
-      // Add offset back when scrolling to ensure correct position
-      adjustedOptions.top += this.effectiveContentOffset();
-    }
-    this.#parentScrollContainer.scrollTo(adjustedOptions);
+    const top =
+      options.top === undefined
+        ? this.scrollElement.scrollTop
+        : options.top + this.effectiveContentOffset();
+    this.#parentScrollContainer.scrollTo({ ...options, top });
   }
 
   /**

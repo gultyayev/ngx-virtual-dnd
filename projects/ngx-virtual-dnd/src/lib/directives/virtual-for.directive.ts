@@ -375,6 +375,15 @@ export class VirtualForDirective<T> implements OnInit, OnDestroy {
       excludedIndex: this.#excludedDraggedIndex,
       // The dragged item's (see #rowWindow)
       placeholderHeight: () => this.#dragState.draggedItem()?.height ?? 0,
+      scrollUntilMeasured: (scroll) => {
+        this.#rowMeasurer.scrollUntilMeasured(() => {
+          scroll();
+          // It stays there, and renders the rows without waiting for its scroll event
+          if (hasViewportChanges(this.#scrollContainer)) {
+            this.#scrollContainer.scrollTo({ behavior: 'instant' });
+          }
+        });
+      },
     });
 
     // React to changes and update views

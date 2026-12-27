@@ -1,6 +1,8 @@
 import { expect, test } from '@playwright/test';
 import { DemoPage } from '../fixtures/demo.page';
+import { waitForFrames } from '../fixtures/drag-sync';
 import { poll } from '../fixtures/polling';
+import { TaskDemoPage } from '../fixtures/task-demo.page';
 
 test.describe('Keyboard Drag - Focus Management', () => {
   let demoPage: DemoPage;
@@ -129,4 +131,36 @@ test.describe('Keyboard Drag - Focus Management', () => {
     // ...and no drag started
     await expect(demoPage.dragPreview).not.toBeVisible();
   });
+});
+
+test.describe('Keyboard Drag - Focus among rows still to be measured', () => {
+  for (const keys of [['End'], ['End', 'PageUp'], ['PageDown', 'PageDown', 'PageDown']]) {
+    test(`should keep an item in view that is dropped right after ${keys.join(', ')}`, async ({
+      page,
+    }) => {
+      const taskDemo = new TaskDemoPage(page);
+      await taskDemo.goto('/dynamic-height');
+      const item = taskDemo.items.first();
+      const itemId = await item.getAttribute('data-draggable-id');
+      await item.focus();
+      await page.keyboard.press('Space');
+      await expect(taskDemo.dragPreview).toBeVisible();
+
+      // In one go: a frame between two keys would measure the rows the first one scrolled to
+      await page.evaluate(
+        (all) => {
+          for (const key of all) {
+            document.dispatchEvent(new KeyboardEvent('keydown', { key, cancelable: true }));
+          }
+        },
+        [...keys, 'Enter'],
+      );
+      await expect(taskDemo.dragPreview).toBeHidden();
+      await waitForFrames(page, 10);
+
+      const focused = page.locator(':focus');
+      await expect(focused).toHaveAttribute('data-draggable-id', itemId!);
+      await expect(focused).toBeInViewport({ ratio: 0.99 });
+    });
+  }
 });

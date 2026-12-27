@@ -73,8 +73,10 @@ export const PLAIN_LISTS = ['rows that scroll themselves', 'rows in a page that 
             [style.height.px]="height()"
             [scrollInsetTop]="covered()"
           >
+            <!-- Clipped, as a card with round corners -->
             <vdnd-virtual-content
               vdndDroppable="list"
+              style="overflow: hidden"
               (drop)="onDrop($event)"
               [itemHeight]="estimate()"
               [dynamicItemHeight]="measured()"
@@ -172,7 +174,7 @@ class ListOfRows {
   readonly covered = signal(0);
   readonly gap = signal(0);
   readonly idOf = (row: Row): string => row.id;
-  readonly onDrop = (event: DropEvent): void => reorderItems(event, this.rows);
+  onDrop = (event: DropEvent): void => reorderItems(event, this.rows);
   readonly trackBy = (_index: number, row: Row): string => row.id;
 }
 
@@ -220,6 +222,12 @@ export function useListOfRows() {
   /** Where the placeholder is, or the preview in rows that scroll themselves, which have none. */
   const slot = () =>
     placeOf(list().querySelector('.vdnd-drag-placeholder, .vdnd-placeholder')) ?? preview();
+
+  /** The item that has the focus, and where it is. */
+  const focused = () => {
+    const { activeElement } = document;
+    return { id: activeElement?.getAttribute('data-draggable-id'), ...placeOf(activeElement) };
+  };
 
   /** Expect all of the slot in view, and the preview on it. */
   const expectSlotInView = (when = ''): void => {
@@ -273,6 +281,7 @@ export function useListOfRows() {
 
   return {
     expectSlotInView,
+    focused,
     moveToIndex: (index: number) => service.moveToIndex(index),
     nextFrame,
     pickUp,

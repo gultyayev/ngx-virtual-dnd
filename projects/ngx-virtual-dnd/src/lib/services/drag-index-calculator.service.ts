@@ -19,6 +19,7 @@ import {
   uncoveredRect,
   visibleRect,
 } from '../utils/scroll-insets';
+import { isStyleVisible } from '../utils/style-visibility';
 import { scrollAtOnce } from '../utils/scroll-at-once';
 
 /**
@@ -88,6 +89,12 @@ interface VirtualListRegistration {
    * it makes below its rows. The dragged item's height when not given.
    */
   placeholderHeight?: () => number;
+  /**
+   * Run `scroll`, which scrolls the list to one of its rows if it is out of view, by the heights
+   * the rendered rows have now. Render the rows there right away: again when the heights they are
+   * measured at move that row.
+   */
+  scrollUntilMeasured?: (scroll: () => void) => void;
 }
 
 @Injectable({
@@ -309,18 +316,30 @@ export class DragIndexCalculatorService {
   }
 
   /**
-   * Scroll a virtual list to one of its items (by its draggable ID, which its track key is), which
-   * it may not render where it is scrolled to. False when it doesn't have that item. For after a
-   * drag: it leaves no metadata of the list behind (see `clearCache`).
+   * Scroll a droppable to one of its items (by its draggable ID, which its track key is), as
+   * `revealSlot` does to a slot. A virtual list renders it there: it may not have where it was
+   * scrolled to, or only among rows still to be measured, which would move the item out of view.
+   * False when the list doesn't have the item, or doesn't show. For after a drag: it leaves no
+   * metadata of the list behind (see `clearCache`).
    */
   revealItem(droppableElement: HTMLElement, draggableId: string): boolean {
-    const strategy = this.#strategyOf(this.#resolveDroppable(droppableElement));
-    const index = this.getKeySnapshot(droppableElement)?.().indexOf(draggableId) ?? -1;
-    if (strategy && index >= 0) {
-      this.revealSlot(droppableElement, index, strategy.getItemHeight(index));
+    const { droppableId, scrollContainer } = this.#resolveDroppable(droppableElement);
+    const isShown = isStyleVisible(droppableElement) && isStyleVisible(scrollContainer);
+    const keys = isShown ? this.getKeySnapshot(droppableElement)?.() : null;
+    const index = keys?.indexOf(draggableId) ?? -1;
+    if (index >= 0) {
+      const list = this.#virtualListOf(droppableId);
+      const reveal = (): void => {
+        const height = list
+          ? list.strategy.getItemHeight(index)
+          : listItems(droppableElement)[index].getBoundingClientRect().height;
+        if (height > 0) this.revealSlot(droppableElement, index, height);
+      };
+      if (list?.scrollUntilMeasured) list.scrollUntilMeasured(reveal);
+      else reveal();
     }
     this.clearCache();
-    return strategy !== null && index >= 0;
+    return index >= 0;
   }
 
   /**

@@ -70,6 +70,8 @@ export interface ListStrategySource {
   excludedIndex: () => number;
   /** The height of the placeholder the list renders for an item dragged in from another list */
   placeholderHeight: () => number;
+  /** Run `scroll`, which scrolls the list, and render the rows there (see `RowMeasurer`) */
+  scrollUntilMeasured?: (scroll: () => void) => void;
 }
 
 /**
@@ -106,6 +108,7 @@ export function bindListStrategy(source: ListStrategySource): void {
         dragIndexCalculator.registerStrategy(droppableId, strategy, {
           keySnapshot: source.keySnapshot,
           placeholderHeight: source.placeholderHeight,
+          scrollUntilMeasured: source.scrollUntilMeasured,
         }),
       );
     }

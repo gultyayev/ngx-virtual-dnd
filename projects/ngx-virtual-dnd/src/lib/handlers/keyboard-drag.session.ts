@@ -143,9 +143,10 @@ export class KeyboardDragSession extends DragSession {
 
   /**
    * Focus the item once it is rendered: the drag hid it, and the drop can move it to another list.
-   * With the environment injector, as that move can destroy the draggable. A virtual list may not
-   * render the item: it scrolls there first. An item its list doesn't have (the app took it
-   * elsewhere) leaves the focus to the first one rendered.
+   * With the environment injector, as that move can destroy the draggable. Its list brings it into
+   * view first (see `revealItem`): `focus()` can't in a virtual list that doesn't render it, and in
+   * Firefox leaves it cut off by an edge. An item its list doesn't have (the app took it elsewhere)
+   * leaves the focus to the first one rendered.
    */
   #restoreFocus(draggableId: string, droppableId: string | null): void {
     const { dragIndexCalculator, envInjector, ngZone, positionCalculator } = this.services;
@@ -164,14 +165,16 @@ export class KeyboardDragSession extends DragSession {
         const focusFirst = (): void =>
           list?.querySelector<HTMLElement>('[data-draggable-id]')?.focus();
 
+        const isRevealed = list !== null && dragIndexCalculator.revealItem(list, draggableId);
         if (focusItem()) {
           return;
         }
-        if (!list || !dragIndexCalculator.revealItem(list, draggableId)) {
+        if (!isRevealed) {
           focusFirst();
           return;
         }
-        // The list renders the item on the scroll event: before the callbacks of the next frame
+        // In a scroll container of the app's own, the list renders the item on the scroll event:
+        // before the callbacks of the next frame
         ngZone.runOutsideAngular(() =>
           requestAnimationFrame(() => {
             if (!focusItem()) focusFirst();

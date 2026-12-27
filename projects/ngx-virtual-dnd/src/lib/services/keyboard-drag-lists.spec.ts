@@ -1,8 +1,10 @@
+import { insertAt } from '../utils/drop-helpers';
 import { PLAIN_LISTS, useListOfRows, VIRTUAL_LISTS } from './keyboard-drag-lists.harness';
 
 describe('KeyboardDragService (in each kind of list)', () => {
   const {
     expectSlotInView,
+    focused,
     moveToIndex,
     nextFrame,
     pickUp,
@@ -17,6 +19,14 @@ describe('KeyboardDragService (in each kind of list)', () => {
 
   // Rows of 80, 20 and 110px, estimated at 50px until they render
   const uneven = Array.from({ length: 60 }, (_, i) => [80, 20, 110][i % 3]);
+
+  /** Expect the focus on the item, and all of it in view. */
+  const expectFocusInView = (id: string): void => {
+    const { top, bottom, ...item } = focused();
+    expect(item.id).toBe(id);
+    expect(top).toBeGreaterThanOrEqual(0);
+    expect(bottom).toBeLessThanOrEqual(200);
+  };
 
   it.each(VIRTUAL_LISTS)(
     'shows the slot in %s, whose rows get measured on the way',
@@ -176,8 +186,7 @@ describe('KeyboardDragService (in each kind of list)', () => {
       press('Escape');
       await settle();
 
-      expect(document.activeElement?.getAttribute('data-draggable-id')).toBe('row-0');
-      expect(scroller().scrollTop).toBe(0);
+      expect(focused()).toEqual({ id: 'row-0', top: 0, bottom: 80 });
     },
   );
 
@@ -193,12 +202,87 @@ describe('KeyboardDragService (in each kind of list)', () => {
       press(' ');
       await settle();
 
-      const focused = document.activeElement;
-      expect(focused?.getAttribute('data-draggable-id')).toBe('row-0');
-      const { top, bottom } = focused!.getBoundingClientRect();
-      const viewTop = scroller().getBoundingClientRect().top;
-      expect(top).toBeGreaterThanOrEqual(viewTop - 1);
-      expect(bottom).toBeLessThanOrEqual(viewTop + 200 + 1);
+      expectFocusInView('row-0');
+    },
+  );
+
+  // The rows there are only measured after the drop, at more than twice the 50px estimated
+  it.each(
+    [...VIRTUAL_LISTS, ...PLAIN_LISTS].flatMap((kind) =>
+      [['End'], ['End', 'PageUp']].map((keys) => [keys, kind] as const),
+    ),
+  )('focuses the item dropped right after %j in %s, in view', async (keys, kind) => {
+    await pickUp(
+      kind,
+      Array.from({ length: 40 }, (_, i) => (i < 30 ? 50 : 120)),
+    );
+
+    for (const key of [...keys, 'Enter']) press(key);
+    await settle();
+
+    expectFocusInView('row-0');
+  });
+
+  it.each([...VIRTUAL_LISTS, ...PLAIN_LISTS])(
+    'shows the top of an item taller than %s once it is dropped',
+    async (kind) => {
+      await pickUp(
+        kind,
+        Array.from({ length: 20 }, (_, i) => (i === 0 ? 260 : 50)),
+      );
+
+      press('End');
+      press('Enter');
+      await settle();
+
+      expect(focused()).toEqual({ id: 'row-0', top: 0, bottom: 260 });
+    },
+  );
+
+  // At the 100px estimated, its row there would end below the view
+  it.each([...VIRTUAL_LISTS, ...PLAIN_LISTS])(
+    'does not scroll %s when an item from another list is dropped in view',
+    async (kind) => {
+      const host = await render(kind, Array(40).fill(30));
+      host.estimate.set(100);
+      host.onDrop = ({ destination }) =>
+        host.rows.update((rows) => insertAt(rows, { id: 'guest', height: 50 }, destination.index));
+      await pickUpItem('guest');
+      press('ArrowRight');
+      for (let i = 0; i < 5; i++) press('ArrowDown');
+      await settle();
+      expect(slot()).toEqual({ top: 150, bottom: 200 });
+
+      press('Enter');
+      await settle();
+
+      expect(focused()).toEqual({ id: 'guest', top: 150, bottom: 200 });
+    },
+  );
+
+  // As a dialog that closes, or a tab: the page stays where it is
+  it.each([...VIRTUAL_LISTS, ...PLAIN_LISTS])(
+    'does not scroll to the item when the drop hides %s',
+    async (kind) => {
+      onTestFinished(() => {
+        document.body.style.height = '';
+        window.scrollTo(0, 0);
+      });
+      document.body.style.height = '5000px';
+      const host = await pickUp(kind, uneven);
+      host.covered.set(30);
+      const { onDrop } = host;
+      host.onDrop = (event) => {
+        onDrop(event);
+        scroller().style.display = 'none';
+      };
+      press('End');
+      await settle();
+
+      press('Enter');
+      await settle();
+
+      expect(window.scrollY).toBe(0);
     },
   );
 
@@ -215,9 +299,8 @@ describe('KeyboardDragService (in each kind of list)', () => {
 
       press('Escape');
       await settle();
-      expect(document.activeElement?.getAttribute('data-draggable-id')).toBe('row-0');
-      // The browser scrolls a plain list to what gets the focus, smoothly
-      await expect.poll(() => scroller().scrollTop).toBe(0);
+      expect(focused().id).toBe('row-0');
+      expect(scroller().scrollTop).toBe(0);
     },
   );
 
