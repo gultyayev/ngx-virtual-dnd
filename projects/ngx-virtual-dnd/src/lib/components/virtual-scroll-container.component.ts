@@ -436,6 +436,7 @@ export class VirtualScrollContainerComponent<T>
     strategy: this.#strategy,
     enabled: () => this.dynamicItemHeight(),
     rows: () => this.#measurableRows(),
+    updateScrollRange: () => this.#writeSpacerHeight(),
   });
 
   /** Runs a scroll to a row once the list has rendered its inputs */
@@ -679,12 +680,7 @@ export class VirtualScrollContainerComponent<T>
       }
     });
 
-    effect(() => {
-      const spacer = this.spacer()?.nativeElement;
-      if (spacer) {
-        spacer.style.height = `${this.totalHeight()}px`;
-      }
-    });
+    effect(() => this.#writeSpacerHeight());
 
     // Last, so it renders what the effects above scrolled to. Component effects run before the
     // component's own view is checked, which has nothing to update: the template has no bindings.
@@ -810,6 +806,12 @@ export class VirtualScrollContainerComponent<T>
    */
   #renderNow(): void {
     this.#ngZone.run(() => untracked(() => this.#render()));
+  }
+
+  /** Give the browser the scroll range of all the rows, by the heights measured so far. */
+  #writeSpacerHeight(): void {
+    const spacer = this.spacer()?.nativeElement;
+    if (spacer) spacer.style.height = `${this.totalHeight()}px`;
   }
 
   /**
@@ -1085,8 +1087,8 @@ export class VirtualScrollContainerComponent<T>
    */
   scrollToIndex(index: number): void {
     this.#requestScroll(() =>
-      this.#rowMeasurer.scrollToRow(index, (offset) => {
-        this.#scrollAtOnce(offset);
+      this.#rowMeasurer.scrollUntilMeasured(() => {
+        this.#scrollAtOnce(this.#strategy().getOffsetForIndex(index));
         this.#renderNow();
       }),
     );

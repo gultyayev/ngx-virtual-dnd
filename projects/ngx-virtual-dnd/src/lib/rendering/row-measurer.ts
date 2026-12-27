@@ -13,6 +13,8 @@ export interface RowMeasurerSource {
   enabled: () => boolean;
   /** The rendered rows */
   rows: () => Iterable<MeasurableRow>;
+  /** Give the browser the scroll range of all the rows now, by the strategy's heights */
+  updateScrollRange: () => void;
 }
 
 /** Measures the rendered rows of a virtual list while its heights are dynamic. */
@@ -28,14 +30,15 @@ export interface RowMeasurer {
    */
   update(): void;
   /**
-   * Scroll to the row at `index`: `scrollTo` scrolls to its offset and renders the rows there. While
-   * heights are dynamic, those rows have their estimates until then, and the ones above the target
-   * move it with their real heights: measure them right away, and go again until it stays.
+   * Run `scroll`, which scrolls to a row by the strategy's offsets and renders the rows there. While
+   * heights are dynamic, rows that just rendered have their estimates until their ResizeObserver
+   * reports them, and their real heights move that row: measure them right away, before the first
+   * scroll and after each, and go again until it stays.
    */
-  scrollToRow(index: number, scrollTo: (offset: number) => void): void;
+  scrollUntilMeasured(scroll: () => void): void;
 }
 
-/** How often `scrollToRow` goes again at most: near the end of a list, more rows can come in */
+/** How often `scrollUntilMeasured` goes again at most: near a list's end, more rows can come in */
 const MAX_SCROLL_PASSES = 5;
 
 /**
@@ -91,23 +94,22 @@ export function createRowMeasurer(source: RowMeasurerSource): RowMeasurer {
     if (current) untracked(() => observeRows(current));
   };
 
-  const scrollToRow = (index: number, scrollTo: (offset: number) => void): void => {
+  const scrollUntilMeasured = (scroll: () => void): void => {
     // Nothing scrolls during server rendering: the browser shows its HTML from the top
     if (!isBrowser) return;
     // Untracked: consumers may call this from an effect of theirs
     untracked(() => {
       const strategy = source.strategy();
-      let previous: number | null = null;
+      let scrolledBy: number | null = null;
       for (let pass = 0; pass < MAX_SCROLL_PASSES; pass++) {
-        const version = strategy.version();
-        scrollTo(strategy.getOffsetForIndex(index));
-        // Not before it scrolled by the same heights twice: the first time, the scroll range was
-        // still that of the heights before, and may have been too short
-        if (!observer || version === previous) return;
-        previous = version;
-        for (const [element, key] of observed) {
-          setHeight(strategy, key, layoutHeight(element));
+        if (observer) {
+          for (const [element, key] of observed) setHeight(strategy, key, layoutHeight(element));
         }
+        if (strategy.version() === scrolledBy) return;
+        scrolledBy = strategy.version();
+        // Those heights changed it, and the browser scrolls no further
+        source.updateScrollRange();
+        scroll();
       }
     });
   };
@@ -139,5 +141,5 @@ export function createRowMeasurer(source: RowMeasurerSource): RowMeasurer {
     });
   });
 
-  return { update, scrollToRow };
+  return { update, scrollUntilMeasured };
 }

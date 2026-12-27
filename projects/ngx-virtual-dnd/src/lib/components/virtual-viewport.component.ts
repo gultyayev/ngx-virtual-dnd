@@ -1,5 +1,6 @@
 import {
   ChangeDetectionStrategy,
+  ChangeDetectorRef,
   Component,
   computed,
   effect,
@@ -123,6 +124,7 @@ import { createHeightStrategy } from '../strategies/strategy-binding';
 })
 export class VirtualViewportComponent implements VdndVirtualViewport, VdndScrollContainer, OnInit {
   readonly #elementRef = inject(ElementRef<HTMLElement>);
+  readonly #changeDetector = inject(ChangeDetectorRef);
 
   /** The content wrapper (cannot use ES private with viewChild) */
   private readonly content = viewChild<ElementRef<HTMLElement>>('content');
@@ -256,6 +258,12 @@ export class VirtualViewportComponent implements VdndVirtualViewport, VdndScroll
   /** Called by VirtualForDirective with the gap its placeholder opens (see placeholderGap). */
   setPlaceholderGap(height: number): void {
     this.placeholderGap.set(height);
+  }
+
+  /** Called by VirtualForDirective before it scrolls to a row it may have measured just now. */
+  updateScrollRange(): void {
+    // Its own template only: the rows are in the consumer's
+    this.#changeDetector.detectChanges();
   }
 
   getOffsetForIndex(index: number): number {

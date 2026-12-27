@@ -1,5 +1,6 @@
 import {
   ChangeDetectionStrategy,
+  ChangeDetectorRef,
   Component,
   computed,
   contentChild,
@@ -128,6 +129,7 @@ import { hasViewportChanges, ViewportChangeListeners } from '../utils/viewport-c
 })
 export class VirtualContentComponent implements VdndInFlowViewport, VdndScrollContainer {
   readonly #elementRef = inject(ElementRef<HTMLElement>);
+  readonly #changeDetector = inject(ChangeDetectorRef);
   readonly #ngZone = inject(NgZone);
   readonly #isBrowser = isPlatformBrowser(inject(PLATFORM_ID));
 
@@ -283,6 +285,12 @@ export class VirtualContentComponent implements VdndInFlowViewport, VdndScrollCo
   /** Called by VirtualForDirective with the gap its placeholder opens (see rowsHeight). */
   setPlaceholderGap(height: number): void {
     this.#placeholderGap.set(height);
+  }
+
+  /** Called by VirtualForDirective before it scrolls to a row it may have measured just now. */
+  updateScrollRange(): void {
+    // Its own template only: the rows are in the consumer's
+    this.#changeDetector.detectChanges();
   }
 
   /**

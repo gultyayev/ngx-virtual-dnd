@@ -232,6 +232,20 @@ describe('Server rendering with renderApplication', () => {
     expect(typeof window).toBe('undefined');
   });
 
+  // What follows a vdnd-virtual-content shows where it will be in the browser, and the other lists
+  // scroll as far before the app runs there
+  it.each([
+    ['vdnd-virtual-content', contentHost, 'vdnd-virtual-area'],
+    ['vdnd-virtual-viewport', viewportHost, 'vdnd-viewport-spacer'],
+    ['vdnd-virtual-scroll', scrollContainerHost, 'vdnd-virtual-scroll-spacer'],
+    ['vdnd-sortable-list', sortableListHost, 'vdnd-virtual-scroll-spacer'],
+  ])('renders %s as tall as all its rows', async (_name, host, className) => {
+    const html = await render(host(true));
+
+    const style = new RegExp(`class="${className}" style="([^"]*)"`).exec(html)?.[1];
+    expect(style).toContain(`height: ${ROW_COUNT * 50}px`);
+  });
+
   describe.each([
     ['vdnd-virtual-viewport', viewportHost],
     ['vdnd-virtual-content (page scroll)', contentHost],

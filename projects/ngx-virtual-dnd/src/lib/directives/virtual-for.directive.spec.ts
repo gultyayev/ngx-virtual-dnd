@@ -6,6 +6,8 @@ import {
   Component,
   DestroyRef,
   Directive,
+  effect,
+  ElementRef,
   inject,
   input,
   OnDestroy,
@@ -2658,6 +2660,20 @@ describe('VirtualForDirective (removed with a leave animation)', () => {
   });
 });
 
+/** Reads its size when the height of the rows changes, before the list has rendered them */
+@Directive({ selector: '[vdndTestHeading]' })
+class HeadingDirective {
+  readonly vdndTestHeading = input.required<number>();
+
+  constructor() {
+    const element = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+    effect(() => {
+      this.vdndTestHeading();
+      element.getBoundingClientRect();
+    });
+  }
+}
+
 /** Calls a function when Angular destroys the view it is in */
 @Directive({ selector: '[vdndTestLeaving]' })
 class LeavingDirective implements OnDestroy {
@@ -2672,6 +2688,7 @@ class LeavingDirective implements OnDestroy {
   template: `
     @if (kind() === 'vdnd-virtual-viewport') {
       <vdnd-virtual-viewport class="view" [itemHeight]="rowHeight()">
+        <div [vdndTestHeading]="rowHeight()"></div>
         @if (!isLoading()) {
           <i [vdndTestLeaving]="onLeave()"></i>
           <div
@@ -2682,7 +2699,9 @@ class LeavingDirective implements OnDestroy {
       </vdnd-virtual-viewport>
     } @else {
       <div class="view" vdndScrollable>
-        <vdnd-virtual-content [itemHeight]="rowHeight()">
+        <!-- Clipped, as a card with round corners -->
+        <vdnd-virtual-content style="overflow: hidden" [itemHeight]="rowHeight()">
+          <div [vdndTestHeading]="rowHeight()"></div>
           @if (!isLoading()) {
             <i [vdndTestLeaving]="onLeave()"></i>
             <div
@@ -2696,6 +2715,7 @@ class LeavingDirective implements OnDestroy {
   `,
   styles: '.view { height: 400px; overflow: auto }',
   imports: [
+    HeadingDirective,
     LeavingDirective,
     ScrollableDirective,
     VirtualContentComponent,
@@ -2714,6 +2734,26 @@ class RowHeightHostComponent {
 }
 
 describe('VirtualForDirective (row height changed at runtime)', () => {
+  // A shorter scroll range in between, and the browser moves the view for good
+  it.each(['vdnd-virtual-viewport', 'vdnd-virtual-content'])(
+    'keeps the scroll position of %s when something reads the layout meanwhile',
+    async (kind) => {
+      const fixture = TestBed.createComponent(RowHeightHostComponent);
+      fixture.componentInstance.kind.set(kind);
+      fixture.autoDetectChanges();
+      const view: HTMLElement = fixture.nativeElement.querySelector('.view');
+      view.scrollTop = 4000;
+      await nextAnimationFrame();
+      await fixture.whenStable();
+
+      fixture.componentInstance.rowHeight.set(30);
+      await fixture.whenStable();
+
+      expect(view.scrollTop).toBe(4000);
+      expect(view.scrollHeight).toBe(6000);
+    },
+  );
+
   // An app that shows the row it changed once the server has answered
   it.each(['vdnd-virtual-viewport', 'vdnd-virtual-content'])(
     'scrolls nothing for a list that has left %s meanwhile',

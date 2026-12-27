@@ -36,7 +36,12 @@ describe('createRowMeasurer', () => {
 
   const create = (): void => {
     measurer = TestBed.runInInjectionContext(() =>
-      createRowMeasurer({ strategy, enabled, rows: () => rows }),
+      createRowMeasurer({
+        strategy,
+        enabled,
+        rows: () => rows,
+        updateScrollRange: () => undefined,
+      }),
     );
     TestBed.tick();
   };

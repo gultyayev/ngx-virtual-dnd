@@ -140,8 +140,10 @@ class EarlyDirective implements OnInit, AfterViewInit {
             [style.height.px]="view()"
             [scrollInsetTop]="covered()"
           >
+            <!-- Clipped, as a card with round corners -->
             <vdnd-virtual-content
               [vdndEarly]="[estimate(), rows()]"
+              style="overflow: hidden"
               [itemHeight]="estimate()"
               [dynamicItemHeight]="measured()"
             >
@@ -335,6 +337,28 @@ describe('scrollToIndex', () => {
     await settle();
 
     expect(topOf(55)).toBe(0);
+  });
+
+  // The first call measures rows, which make the list longer
+  it.each(LISTS)('reaches the last row of %s right after going to another', async (kind) => {
+    await render(kind, { view: 300, rowHeight: 200 });
+
+    scrollToIndex(30);
+    scrollToIndex(59);
+
+    expect(topOf(59)).toBe(100);
+    await settle();
+    expect(topOf(59)).toBe(100);
+  });
+
+  // The rows it rendered first are still to be measured, as those of new items are
+  it.each(LISTS)('reaches the last row of %s right after the first render', async (kind) => {
+    renderFirst(kind, { view: 300, rowHeight: 200 });
+
+    scrollToIndex(59);
+    await settle();
+
+    expect(topOf(59)).toBe(100);
   });
 
   it.each(LISTS)('goes by fractional heights in %s', async (kind) => {

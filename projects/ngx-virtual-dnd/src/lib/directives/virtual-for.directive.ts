@@ -296,6 +296,10 @@ export class VirtualForDirective<T> implements OnInit, OnDestroy {
     enabled: () =>
       this.vdndVirtualForDynamicItemHeight() || this.#strategy() instanceof DynamicHeightStrategy,
     rows: () => this.#rowRenderer.measurableRows(({ key }) => key),
+    updateScrollRange: () => {
+      this.#writeSpacerHeight();
+      this.#roomyViewport?.updateScrollRange();
+    },
   });
 
   /** Runs a scroll to a row once the list has rendered the items and strategy it has now */
@@ -424,9 +428,10 @@ export class VirtualForDirective<T> implements OnInit, OnDestroy {
       const container = this.#scrollContainer;
       const scrollElement = this.#inFlowViewport?.scrollElement ?? container.nativeElement;
       const rowsTop = untracked(() => this.#rowsTop()) - readScrollInset(scrollElement, 'top');
-      this.#rowMeasurer.scrollToRow(index, (offset) => {
+      this.#rowMeasurer.scrollUntilMeasured(() => {
         this.#positionScrollContainer();
-        container.scrollTo({ top: rowsTop + offset, behavior: 'instant' });
+        const top = rowsTop + this.#strategy().getOffsetForIndex(index);
+        container.scrollTo({ top, behavior: 'instant' });
       });
     });
   }
@@ -566,6 +571,11 @@ export class VirtualForDirective<T> implements OnInit, OnDestroy {
     return current.every((value) => rendered.includes(value));
   }
 
+  /** Give the browser the scroll range of all the rows, by the heights measured so far. */
+  #writeSpacerHeight(): void {
+    if (this.#spacer) this.#spacer.style.height = `${this.#rowWindow.rowsHeight()}px`;
+  }
+
   /**
    * Render the rows of a scroll position or size the scroll container committed (in its scroll
    * event or resize observer callback): before the browser paints the frame that first shows it.
@@ -624,8 +634,7 @@ export class VirtualForDirective<T> implements OnInit, OnDestroy {
     // Snapshot positions before the DOM changes so displaced items can slide
     this.#shiftAnimator?.beforeUpdate(isDragging, gap?.index ?? -1);
 
-    // With the rows, not in an effect: scrollToIndex() measures rows and goes on from the new range
-    if (this.#spacer) this.#spacer.style.height = `${rowsHeight}px`;
+    this.#writeSpacerHeight();
 
     // Notify viewport of render start index for wrapper positioning
     this.#notifyViewportRenderStart(start);

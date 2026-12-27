@@ -60,6 +60,8 @@ export const VDND_VIRTUAL_VIEWPORT = new InjectionToken<VdndVirtualViewport>(
 interface VdndRoomyViewport extends VdndVirtualViewport {
   /** The height of the gap that placeholder opens among its rows, 0 without one */
   setPlaceholderGap(height: number): void;
+  /** Give the browser the scroll range of all the rows now, not with the next change detection */
+  updateScrollRange(): void;
 }
 
 /** A viewport whose rows start `rowsOffset()` px down its scroll area (internal). */
