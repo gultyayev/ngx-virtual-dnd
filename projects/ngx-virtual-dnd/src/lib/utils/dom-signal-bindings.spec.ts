@@ -171,6 +171,21 @@ describe('DOM signal bindings', () => {
       expect(onCommit).not.toHaveBeenCalled();
     });
 
+    it('should hand on a resize that was committed before the observer reports it', () => {
+      const height = signal(0);
+      const onCommit = vi.fn();
+      const binding = bindResizeObserverHeightSignal({ element, ngZone, height, onCommit });
+
+      shownHeight = 300;
+      binding.commit();
+      expect(height()).toBe(300);
+      expect(onCommit).not.toHaveBeenCalled();
+      resize(300);
+      resize(300);
+
+      expect(onCommit).toHaveBeenCalledTimes(1);
+    });
+
     it('should not touch a scroll offset it was not given', () => {
       const height = signal(0);
       const scrollTop = signal(500);
@@ -214,6 +229,20 @@ describe('DOM signal bindings', () => {
       scrollTo(400);
 
       expect(committed).toBe(400);
+    });
+
+    it('should hand on a scroll that was committed before its event', () => {
+      // By the library, which scrolled it. Lists the app checks by hand render only when told
+      const scrollTop = signal(-1);
+      const onCommit = vi.fn();
+      bindScrollTopSignal({ element, ngZone, scrollTop, onCommit });
+
+      scrollTop.set(400);
+      scrollTo(400);
+      scrollTo(402);
+
+      expect(onCommit).toHaveBeenCalledTimes(1);
+      expect(onCommit).toHaveBeenCalledWith(400);
     });
 
     it('should not commit a scroll below the threshold', () => {

@@ -1,4 +1,12 @@
-import { Component, computed, Directive, ElementRef, inject, signal } from '@angular/core';
+import {
+  afterNextRender,
+  Component,
+  computed,
+  Directive,
+  ElementRef,
+  inject,
+  signal,
+} from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, expect } from 'vitest';
 import { DragPreviewComponent } from '../components/drag-preview.component';
@@ -31,6 +39,18 @@ export const VIRTUAL_LISTS = [
 export const PLAIN_LISTS = ['rows that scroll themselves', 'rows in a page that scrolls'];
 /** A virtual list whose scroll container is the app's own, which only hears of scrolls by event */
 export const OWN_SCROLL_LIST = 'a scroll container of the app';
+
+/** What the render hook of each row hands to its next phase, or undefined while it hasn't run */
+export const rowHooks = new Map<Element, unknown>();
+
+@Directive({ selector: '[vdndDraggable]' })
+class RowHookDirective {
+  constructor() {
+    const row = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+    rowHooks.set(row, undefined);
+    afterNextRender({ earlyRead: () => 'read', write: (value) => void rowHooks.set(row, value) });
+  }
+}
 
 @Directive({
   selector: '[vdndOwnScroll]',
@@ -133,8 +153,15 @@ class OwnScrollDirective implements VdndScrollContainer {
             (drop)="onDrop($event)"
             style="height: 200px; overflow: auto"
           >
-            <ng-container *vdndVirtualFor="let row of rows(); trackBy: trackBy; itemHeight: 50">
-              <div [vdndDraggable]="row.id" style="height: 50px"></div>
+            <ng-container
+              *vdndVirtualFor="
+                let row of rows();
+                trackBy: trackBy;
+                itemHeight: estimate();
+                dynamicItemHeight: measured()
+              "
+            >
+              <div [vdndDraggable]="row.id" [style.height.px]="row.height"></div>
             </ng-container>
           </div>
         }
@@ -184,6 +211,7 @@ class OwnScrollDirective implements VdndScrollContainer {
     DroppableGroupDirective,
     OwnScrollDirective,
     PlaceholderComponent,
+    RowHookDirective,
     ScrollableDirective,
     VirtualContentComponent,
     VirtualForDirective,

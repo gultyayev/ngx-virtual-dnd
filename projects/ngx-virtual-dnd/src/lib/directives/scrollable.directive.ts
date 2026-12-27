@@ -137,6 +137,16 @@ export class ScrollableDirective implements VdndScrollContainer, OnInit {
     return this.#scrollArea.viewportChanges.onViewportChange(listener);
   }
 
+  /**
+   * Called by `*vdndVirtualFor` after it scrolled: take over the position and size there is now,
+   * before the browser tells them.
+   *
+   * @internal
+   */
+  commitViewport(): void {
+    this.#scrollArea.commit();
+  }
+
   // ========== Additional API ==========
 
   /** Get the measured container height */

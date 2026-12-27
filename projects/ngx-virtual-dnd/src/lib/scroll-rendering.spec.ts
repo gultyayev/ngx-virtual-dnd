@@ -114,13 +114,20 @@ class MeasuredVirtualScrollHostComponent {
 @Component({
   template: `
     <ng-template #row let-row>
-      <div class="row" [attr.data-id]="row.id" [vdndDraggable]="row.id">{{ row.id }}</div>
+      <div
+        class="row"
+        [attr.data-id]="row.id"
+        [style.height.px]="rowHeight()"
+        [vdndDraggable]="row.id"
+      >
+        {{ row.id }}
+      </div>
     </ng-template>
     <vdnd-virtual-scroll
       [items]="rows"
       [itemHeight]="50"
       [dynamicItemHeight]="true"
-      [containerHeight]="300"
+      [containerHeight]="height()"
       [itemIdFn]="rowId"
       [itemTemplate]="row"
     />
@@ -129,6 +136,9 @@ class MeasuredVirtualScrollHostComponent {
 })
 class DynamicVirtualScrollHostComponent {
   readonly rows = ROWS;
+  readonly height = signal(300);
+  /** As high as its text until it is set */
+  readonly rowHeight = signal<number | null>(null);
   readonly rowId = (row: Row): string => row.id;
 }
 
@@ -456,6 +466,38 @@ describe('rendering a resize in its resize observer callback', () => {
       fixture.destroy();
     });
   }
+
+  // A window made larger both ways: the text of the rows wraps less often
+  it('renders the rows a taller list shows once they are lower, in the same frame', () => {
+    const fixture = setUp(DynamicVirtualScrollHostComponent);
+    const { height, rowHeight } = fixture.componentInstance;
+    /** Lay the rows out, and have one observer after the other report, the oldest first. */
+    const layOut = (): void => {
+      const scroller = query(fixture, 'vdnd-virtual-scroll');
+      const elements = [...scroller.querySelectorAll('[data-draggable-id]'), scroller];
+      for (const observer of MockResizeObserver.instances) {
+        for (const element of elements) observer.report(element, viewportHeight);
+      }
+    };
+    rowHeight.set(100);
+    fixture.detectChanges();
+    layOut();
+    fixture.detectChanges();
+    // Rows 0-3 are in view
+    expect(renderedIds(fixture)).toEqual(rowIds(0, 6));
+
+    viewportHeight = 600;
+    height.set(600);
+    rowHeight.set(50);
+    fixture.detectChanges();
+    // Angular renders them by the heights of before: rows 0-6 would be in view
+    expect(renderedIds(fixture)).toEqual(rowIds(0, 9));
+    layOut();
+
+    // Rows 0-12 are in view
+    expect(renderedIds(fixture)).toEqual(rowIds(0, 15));
+    fixture.destroy();
+  });
 
   it('stops measuring the rows the render takes out of the DOM, in that render', () => {
     // A row out of the DOM reports a size of 0, at a depth the browser can't deliver while it is

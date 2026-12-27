@@ -344,6 +344,19 @@ export class VirtualContentComponent implements VdndInFlowViewport, VdndScrollCo
     };
   }
 
+  /**
+   * Called by `*vdndVirtualFor` when it scrolls to a row: takes over where the rows start now, and
+   * the parent scroll container the position and size it has now, before the browser tells them (a
+   * custom one doesn't).
+   *
+   * @internal
+   */
+  commitViewport(): void {
+    if (this.headerDirective()) this.#updateRowsOffset();
+    const parent = this.#parentScrollContainer;
+    if (hasViewportChanges(parent)) parent.commitViewport();
+  }
+
   // ========== Private Methods ==========
 
   /** Move the content wrapper to the first rendered row's offset, unless it is there already. */
@@ -375,33 +388,32 @@ export class VirtualContentComponent implements VdndInFlowViewport, VdndScrollCo
         return;
       }
 
-      const header = dir.elementRef.nativeElement;
-      const container = this.#parentScrollContainer.nativeElement;
-      /** Returns whether the offset changed */
-      const measure = (): boolean => {
-        const offset = this.#measureRowsOffset(container);
-        if (offset === null || offset === untracked(this.#measuredRowsOffset)) {
-          return false;
-        }
-        this.#measuredRowsOffset.set(offset);
-        return true;
-      };
       // In change detection: the lists' effects render it in this pass
-      measure();
+      this.#updateRowsOffset();
 
       let observer: ResizeObserver | null = null;
       this.#ngZone.runOutsideAngular(() => {
         observer = new ResizeObserver(() => {
-          if (measure()) {
+          if (this.#updateRowsOffset()) {
             this.#headerChanges.notify();
           }
         });
-        observer.observe(header, { box: 'border-box' });
-        observer.observe(container);
+        observer.observe(dir.elementRef.nativeElement, { box: 'border-box' });
+        observer.observe(this.scrollElement);
       });
 
       onCleanup(() => observer?.disconnect());
     });
+  }
+
+  /** Measure where the rows start below a projected header. Returns whether that changed. */
+  #updateRowsOffset(): boolean {
+    const offset = this.#measureRowsOffset(this.scrollElement);
+    if (offset === null || offset === untracked(this.#measuredRowsOffset)) {
+      return false;
+    }
+    this.#measuredRowsOffset.set(offset);
+    return true;
   }
 
   /**

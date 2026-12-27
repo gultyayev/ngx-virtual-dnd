@@ -30,10 +30,19 @@ export interface RowMeasurer {
    */
   update(): void;
   /**
+   * Give the strategy the heights the rendered rows have now, before their ResizeObserver reports
+   * them. While heights are fixed, it does nothing.
+   */
+  measure(): void;
+  /**
    * Run `scroll`, which scrolls to a row by the strategy's offsets and renders the rows there. While
    * heights are dynamic, rows that just rendered have their estimates until their ResizeObserver
    * reports them, and their real heights move that row: measure them right away, before the first
    * scroll and after each, and go again until it stays.
+   *
+   * Call it in a render hook only: a call of the app's can come from the code of a row, while the
+   * list renders it (see `createScrollRequest`). In `earlyRead`: rows that come in later miss the
+   * phases of their own render hooks that are over.
    */
   scrollUntilMeasured(scroll: () => void): void;
 }
@@ -94,24 +103,23 @@ export function createRowMeasurer(source: RowMeasurerSource): RowMeasurer {
     if (current) untracked(() => observeRows(current));
   };
 
+  const measure = (): void => {
+    if (!observer) return;
+    const strategy = source.strategy();
+    for (const [element, key] of observed) setHeight(strategy, key, layoutHeight(element));
+  };
+
   const scrollUntilMeasured = (scroll: () => void): void => {
-    // Nothing scrolls during server rendering: the browser shows its HTML from the top
-    if (!isBrowser) return;
-    // Untracked: consumers may call this from an effect of theirs
-    untracked(() => {
-      const strategy = source.strategy();
-      let scrolledBy: number | null = null;
-      for (let pass = 0; pass < MAX_SCROLL_PASSES; pass++) {
-        if (observer) {
-          for (const [element, key] of observed) setHeight(strategy, key, layoutHeight(element));
-        }
-        if (strategy.version() === scrolledBy) return;
-        scrolledBy = strategy.version();
-        // Those heights changed it, and the browser scrolls no further
-        source.updateScrollRange();
-        scroll();
-      }
-    });
+    const strategy = source.strategy();
+    let scrolledBy: number | null = null;
+    for (let pass = 0; pass < MAX_SCROLL_PASSES; pass++) {
+      measure();
+      if (strategy.version() === scrolledBy) return;
+      scrolledBy = strategy.version();
+      // Those heights changed it, and the browser scrolls no further
+      source.updateScrollRange();
+      scroll();
+    }
   };
 
   // Heights can become dynamic (or fixed) at runtime, and the strategy is replaced when the height
@@ -141,5 +149,11 @@ export function createRowMeasurer(source: RowMeasurerSource): RowMeasurer {
     });
   });
 
-  return { update, scrollUntilMeasured };
+  return {
+    update,
+    measure,
+    // The listeners of a row run in the zone it is created in, and render hooks run outside
+    // Angular's
+    scrollUntilMeasured: (scroll) => ngZone.run(() => scrollUntilMeasured(scroll)),
+  };
 }

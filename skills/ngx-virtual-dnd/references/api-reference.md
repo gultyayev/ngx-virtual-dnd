@@ -56,7 +56,7 @@ High-level component combining droppable, virtual scroll, and placeholder. Defau
 
 | Method | Signature | Description |
 |--------|-----------|-------------|
-| `scrollToIndex` | `(index: number) => void` | Scroll an item to the top of the list and render its row right away, even where the CSS scrolls smoothly. After changing the items, call it in `afterNextRender()` |
+| `scrollToIndex` | `(index: number) => void` | Scroll an item to the top of the list, at once even where the CSS scrolls smoothly. Goes by the items the list renders next, so call it right after changing them. The row is there after that render: focus it in `afterNextRender()` |
 
 ---
 
@@ -95,7 +95,7 @@ Low-level virtual scroll container. Use with `DroppableDirective` for custom lay
 | Method | Signature | Description |
 |--------|-----------|-------------|
 | `scrollTo` | `(position: number) => void` | Scroll to absolute position |
-| `scrollToIndex` | `(index: number) => void` | Scroll an item to the top of the list and render its row right away, even where the CSS scrolls smoothly. After changing the items, call it in `afterNextRender()` |
+| `scrollToIndex` | `(index: number) => void` | Scroll an item to the top of the list, at once even where the CSS scrolls smoothly. Goes by the items the list renders next, so call it right after changing them. The row is there after that render: focus it in `afterNextRender()` |
 | `scrollBy` | `(delta: number) => void` | Scroll by relative delta |
 | `getScrollTop` | `() => number` | Get current scroll position |
 | `getScrollHeight` | `() => number` | Get total scroll height |
@@ -349,7 +349,7 @@ Structural directive that renders only the visible items. Must be inside `vdnd-v
 
 | Method | Signature | Description |
 |--------|-----------|-------------|
-| `scrollToIndex` | `(index: number) => void` | Scroll an item to the top of the scroll container (below its `scrollInsetTop`) and render its row right away, even where the CSS scrolls smoothly. After changing the items, call it in `afterNextRender()` |
+| `scrollToIndex` | `(index: number) => void` | Scroll an item to the top of the scroll container (below its `scrollInsetTop`), at once even where the CSS scrolls smoothly. Goes by the items the list renders next, so call it right after changing them. The row is there after that render: focus it in `afterNextRender()` |
 
 ---
 
@@ -725,6 +725,8 @@ interface VdndScrollContainer {
 ```
 
 Provided by: `VirtualViewportComponent`, `VirtualContentComponent`, `ScrollableDirective`
+
+In a scroll container of your own, `scrollTo()` must update `scrollTop()` before it returns (`el.scrollTo(options); this.scrollTop.set(el.scrollTop)`): then `scrollToIndex()` has the row there for the next `afterNextRender()`. When `scrollTop()` only follows the `scroll` event, the row comes a frame later.
 
 `scrollTop()` is the rendered scroll position (reactive): the built-in containers commit it in the scroll event, after a move of 5px or more, so it can lag the scrolling element. Read that element's `scrollTop` for a position to compute from: `nativeElement` for `VirtualViewportComponent` and `ScrollableDirective`. `VirtualContentComponent`'s host does not scroll and its `scrollTop()` is relative to where its list starts: use the parent scroll container's element `scrollTop` minus the content offset, clamped at 0. The same holds for `VdndVirtualViewport.scrollTop()`.
 

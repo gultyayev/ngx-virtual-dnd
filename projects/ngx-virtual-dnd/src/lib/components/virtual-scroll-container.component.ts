@@ -39,6 +39,7 @@ import type { VirtualScrollStrategy } from '../models/virtual-scroll-strategy';
 import { bindListStrategy, createHeightStrategy } from '../strategies/strategy-binding';
 import { mapByAttribute } from '../utils/attribute-selectors';
 import { injectShiftAnimator, ShiftAnimationEntry } from '../utils/shift-animator';
+import { createFrameRender } from '../rendering/frame-render';
 import { createRowMeasurer, MeasurableRow } from '../rendering/row-measurer';
 import { createScrollRequest } from '../rendering/scroll-request';
 import { RowEntry, RowRenderer } from '../rendering/row-renderer';
@@ -52,6 +53,7 @@ import {
   validScrollInset,
 } from '../utils/scroll-insets';
 import { scrollAtOnce } from '../utils/scroll-at-once';
+import { noteScrollCall } from '../utils/scroll-calls';
 
 // Record only the declarations we change. A later binding on the row takes precedence.
 function liftRow(style: CSSStyleDeclaration) {
@@ -435,6 +437,14 @@ export class VirtualScrollContainerComponent<T>
     excludedIndex: () => this.#draggedItemIndex(),
   });
 
+  /** Renders the rows of a scroll or resize that the browser tells, before it paints it */
+  readonly #renderNow = createFrameRender({
+    scrollTop: () => this.#scrollTop(),
+    viewportHeight: () => this.effectiveHeight(),
+    strategy: this.#strategy,
+    render: () => this.#render(),
+  });
+
   /** Measures the rows in dynamic height mode */
   readonly #rowMeasurer = createRowMeasurer({
     strategy: this.#strategy,
@@ -443,8 +453,18 @@ export class VirtualScrollContainerComponent<T>
     updateScrollRange: () => this.#writeSpacerHeight(),
   });
 
-  /** Runs a scroll to a row once the list has rendered its inputs */
-  readonly #requestScroll = createScrollRequest(() => !this.#viewCheckPending);
+  /** Scrolls to a row, which the next render brings in (see `createScrollRequest`) */
+  readonly #requestScroll = createScrollRequest({
+    scrollElement: () => this.#elementRef.nativeElement,
+    // The rows start below the top scroll inset, and so does what it leaves uncovered
+    rowTop: (index) => this.#strategy().getOffsetForIndex(index),
+    scrollTo: (top) => scrollAtOnce(this.#elementRef.nativeElement, { top }),
+    commit: () => this.#heightBinding?.commit(),
+    isRendered: () => !this.#viewCheckPending,
+    rendered: () => this.#rowEntries(),
+    measure: () => this.#rowMeasurer.measure(),
+    scrollUntilMeasured: (scroll) => this.#scrollUntilMeasured(scroll),
+  });
 
   /**
    * Height of the scroll content (for the scrollbar): all items, the room the placeholder adds
@@ -715,7 +735,7 @@ export class VirtualScrollContainerComponent<T>
       height: this.#measuredHeight,
       minDeltaPx: 1,
       scrollTop: this.#scrollTop,
-      onCommit: () => this.#renderNow(),
+      onCommit: this.#renderNow,
     });
 
     // Scroll listener outside Angular zone: a template event binding would mark the component
@@ -725,7 +745,7 @@ export class VirtualScrollContainerComponent<T>
       ngZone: this.#ngZone,
       scrollTop: this.#scrollTop,
       thresholdPx: 5,
-      onCommit: () => this.#renderNow(),
+      onCommit: this.#renderNow,
     });
   }
 
@@ -799,18 +819,6 @@ export class VirtualScrollContainerComponent<T>
       return { hiddenTop, hiddenBottom };
     }
     return { hiddenTop: shown.top - rect.top, hiddenBottom: rect.top + height - shown.bottom };
-  }
-
-  /**
-   * Render the rows of a scroll position or size committed in the scroll event or the resize
-   * observer callback: before the browser paints the frame that first shows it. Rendered later
-   * (the effect runs in the change detection the commit schedules, after that frame), a fast
-   * scroll would paint blank space wherever it moved past the overscan, and a list shown again or
-   * grown taller would paint where it has no rows. Run in Angular's zone, as change detection is:
-   * the listeners of the rows it creates run there. The effect then finds nothing left to render.
-   */
-  #renderNow(): void {
-    this.#ngZone.run(() => untracked(() => this.#render()));
   }
 
   /** Give the browser the scroll range of all the rows, by the heights measured so far. */
@@ -1072,6 +1080,7 @@ export class VirtualScrollContainerComponent<T>
   scrollTo(position: number): void {
     const element = this.#elementRef.nativeElement;
     element.scrollTop = position;
+    noteScrollCall(element);
     // Store where the browser actually scrolled. It clamps to the scrollable range, and if that
     // leaves the element where it was, no scroll event arrives to correct an out-of-range value.
     this.#scrollTop.set(element.scrollTop);
@@ -1084,27 +1093,25 @@ export class VirtualScrollContainerComponent<T>
     this.#scrollTop.set(element.scrollTop);
   }
 
-  /** Scroll with `scroll` and render the rows there, until they are measured (see RowMeasurer). */
+  /**
+   * In a render hook: scroll with `scroll` and render the rows there, until they are measured (see
+   * RowMeasurer).
+   */
   #scrollUntilMeasured(scroll: () => void): void {
     this.#rowMeasurer.scrollUntilMeasured(() => {
       scroll();
       this.#heightBinding?.commit();
-      this.#renderNow();
+      this.#render();
     });
   }
 
   /**
    * Scroll to the item at `index`: its row starts at the top of the part `scrollInsetTop` leaves
-   * uncovered. The row is rendered when this returns, so it can take the focus. Called before the
-   * list has rendered (its new items or height, too), it scrolls right after that, unless it was
-   * called again by then.
+   * uncovered. It goes by the items the list renders next, so it can be called right after changing
+   * them. The row is there after that render: focus it in `afterNextRender()`.
    */
   scrollToIndex(index: number): void {
-    this.#requestScroll(() =>
-      this.#scrollUntilMeasured(() =>
-        this.#scrollAtOnce(this.#strategy().getOffsetForIndex(index)),
-      ),
-    );
+    this.#requestScroll(index);
   }
 
   /**

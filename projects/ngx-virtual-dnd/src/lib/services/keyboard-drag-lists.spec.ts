@@ -1,8 +1,10 @@
+import { afterNextRender, Injector } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { insertAt } from '../utils/drop-helpers';
 import {
   OWN_SCROLL_LIST,
   PLAIN_LISTS,
+  rowHooks,
   useListOfRows,
   VIRTUAL_LISTS,
 } from './keyboard-drag-lists.harness';
@@ -196,6 +198,21 @@ describe('KeyboardDragService (in each kind of list)', () => {
     },
   );
 
+  // Rows that measure their text and then write its width
+  it('runs each phase of the render hooks of the rows a cancelled far move brings back', async () => {
+    await pickUp('vdnd-sortable-list', uneven);
+    press('End');
+    await settle();
+    rowHooks.clear();
+
+    press('Escape');
+    await settle();
+
+    expect(focused().id).toBe('row-0');
+    const handed = [...rowHooks].filter(([row]) => row.isConnected).map(([, value]) => value);
+    expect(new Set(handed)).toEqual(new Set(['read']));
+  });
+
   // It renders the item once it hears of the scroll, in the next frame
   it('focuses the item again after a far move in a scroll container of the app was cancelled', async () => {
     await pickUp(OWN_SCROLL_LIST);
@@ -208,19 +225,28 @@ describe('KeyboardDragService (in each kind of list)', () => {
     await expect.poll(() => focused()).toEqual({ id: 'row-0', top: 0, bottom: 50 });
   });
 
-  it('leaves the focus with what the app gave it before that list rendered the item', async () => {
-    await pickUp(OWN_SCROLL_LIST);
-    press('End');
-    await settle();
-    press('Escape');
-    TestBed.tick();
-    expect(focused().id).toBeNull();
+  // In a render hook as that list renders the item: an editor that the app opens by then, say
+  it.each(['before', 'as'])(
+    'leaves the focus with what the app gave it %s that list rendered the item',
+    async (when) => {
+      await pickUp(OWN_SCROLL_LIST);
+      press('End');
+      await settle();
+      press('Escape');
+      TestBed.tick();
+      expect(focused().id).toBeNull();
 
-    document.querySelector<HTMLElement>('[data-draggable-id="guest"]')!.focus();
-    await settle();
+      const focus = (): void =>
+        document.querySelector<HTMLElement>('[data-draggable-id="guest"]')!.focus();
+      const focusOnceRendered = (): void =>
+        void afterNextRender({ write: focus }, { injector: TestBed.inject(Injector) });
+      if (when === 'before') focus();
+      else requestAnimationFrame(focusOnceRendered);
+      await settle();
 
-    expect(focused().id).toBe('guest');
-  });
+      expect(focused().id).toBe('guest');
+    },
+  );
 
   it.each([...VIRTUAL_LISTS, ...PLAIN_LISTS])(
     'focuses the item dropped in %s where the user had scrolled away from',
@@ -240,7 +266,7 @@ describe('KeyboardDragService (in each kind of list)', () => {
 
   // The rows there are only measured after the drop, at more than twice the 50px estimated
   it.each(
-    [...VIRTUAL_LISTS, ...PLAIN_LISTS].flatMap((kind) =>
+    [...VIRTUAL_LISTS, OWN_SCROLL_LIST, ...PLAIN_LISTS].flatMap((kind) =>
       [['End'], ['End', 'PageUp']].map((keys) => [keys, kind] as const),
     ),
   )('focuses the item dropped right after %j in %s, in view', async (keys, kind) => {

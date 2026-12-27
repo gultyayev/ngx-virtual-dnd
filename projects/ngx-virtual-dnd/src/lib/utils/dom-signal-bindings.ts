@@ -1,4 +1,4 @@
-import { NgZone, untracked, type WritableSignal } from '@angular/core';
+import { NgZone, type WritableSignal } from '@angular/core';
 
 /** A layout value, or 0 where there is no layout (server rendering leaves them undefined). */
 function layoutValue(value: number): number {
@@ -12,9 +12,9 @@ export interface HeightBinding {
    * the browser tells them. Its scroll event comes with the next frame, or not at all when the
    * scroll range kept it where it was. Its ResizeObserver reports in the next frame too: until
    * then, a list shown for the first time, or one with a max-height whose rows just rendered, has
-   * the height it had before. A hidden element has a height of 0, and keeps what it showed.
+   * the height it had before. A hidden element keeps what it showed.
    *
-   * Render the rows right after this: those reports then find nothing changed, and render nothing.
+   * It doesn't call `onCommit`, which those reports still do.
    */
   commit(): void;
   /** Stop following the element. */
@@ -41,13 +41,17 @@ export function bindScrollTopSignal(options: {
 }): () => void {
   const { element, ngZone, scrollTop, thresholdPx = 5, onCommit } = options;
 
-  // The threshold is measured from the signal, not from this listener's last commit: the
-  // signal is also set elsewhere (a resize re-reads the offset, programmatic scrolls set it).
+  // The threshold is measured from the signal, which is also set elsewhere (a resize re-reads the
+  // offset, programmatic scrolls set it), and from this listener's last commit: those who set the
+  // signal don't tell `onCommit`.
+  let committed = layoutValue(element.scrollTop);
   const onScroll = () => {
     const currentScrollTop = element.scrollTop;
-    if (Math.abs(currentScrollTop - scrollTop()) < thresholdPx) {
+    const isNear = (position: number) => Math.abs(currentScrollTop - position) < thresholdPx;
+    if (isNear(scrollTop()) && isNear(committed)) {
       return;
     }
+    committed = currentScrollTop;
     scrollTop.set(currentScrollTop);
     onCommit?.(currentScrollTop);
   };
@@ -56,7 +60,7 @@ export function bindScrollTopSignal(options: {
     element.addEventListener('scroll', onScroll, { passive: true });
   });
 
-  scrollTop.set(layoutValue(element.scrollTop));
+  scrollTop.set(committed);
 
   return () => {
     element.removeEventListener('scroll', onScroll);
@@ -89,31 +93,31 @@ export function bindResizeObserverHeightSignal(options: {
 }): HeightBinding {
   const { element, ngZone, height, minDeltaPx = 1, scrollTop, onCommit } = options;
   let observer: ResizeObserver | null = null;
+  /** Whether commit() took over something `onCommit` has yet to hear of */
+  let isUntold = false;
+
+  /** Take over the height and scroll position the element has now, and tell which changed. */
+  const read = (): { isResized: boolean; isScrolled: boolean } => {
+    // Hidden from layout: keep what it showed, for when it shows again
+    if (element.getClientRects().length === 0) return { isResized: false, isScrolled: false };
+    // The height the element shows (its padding box), as the first read below: rows scroll
+    // through a scroll container's padding too, which the observer's content rect leaves out
+    const nextHeight = layoutValue(element.clientHeight);
+    const isResized = Math.abs(nextHeight - height()) > minDeltaPx;
+    if (isResized) height.set(nextHeight);
+    const isScrolled = scrollTop !== undefined && element.scrollTop !== scrollTop();
+    if (isScrolled) scrollTop.set(element.scrollTop);
+    return { isResized, isScrolled };
+  };
 
   ngZone.runOutsideAngular(() => {
     // Server rendering has none
     if (typeof ResizeObserver === 'undefined') return;
     observer = new ResizeObserver(() => {
-      // Hidden from layout: keep what it showed, for when it shows again
-      if (element.getClientRects().length === 0) {
-        return;
-      }
-      let changed = false;
-      // The height the element shows (its padding box), as the first read below: rows scroll
-      // through a scroll container's padding too, which the entry's content rect leaves out.
-      // Read right after the layout the observer reports, as the scroll offset below.
-      const nextHeight = layoutValue(element.clientHeight);
-      if (Math.abs(nextHeight - height()) > minDeltaPx) {
-        height.set(nextHeight);
-        changed = true;
-      }
-      if (scrollTop && element.scrollTop !== scrollTop()) {
-        scrollTop.set(element.scrollTop);
-        changed = true;
-      }
-      if (changed) {
-        onCommit?.();
-      }
+      const { isResized, isScrolled } = read();
+      if (!isResized && !isScrolled && !isUntold) return;
+      isUntold = false;
+      onCommit?.();
     });
     observer.observe(element);
   });
@@ -122,11 +126,9 @@ export function bindResizeObserverHeightSignal(options: {
 
   return {
     commit: () => {
-      scrollTop?.set(element.scrollTop);
-      const { clientHeight } = element;
-      // Untracked: consumers may call this from an effect of theirs
-      if (clientHeight === 0 || clientHeight === untracked(height)) return;
-      height.set(clientHeight);
+      const { isResized, isScrolled } = read();
+      isUntold ||= isResized || isScrolled;
+      if (!isResized) return;
       // The observer says nothing when the element is back at the size it reported last. Observed
       // anew, it reports any. Not right here: in the callback of another observer, the browser
       // would raise a ResizeObserver loop error.

@@ -5,9 +5,11 @@ import {
   afterEveryRender,
   Component,
   Directive,
+  DoCheck,
   EnvironmentInjector,
   NgZone,
   provideZoneChangeDetection,
+  viewChild,
 } from '@angular/core';
 import { ComponentFixtureAutoDetect, TestBed } from '@angular/core/testing';
 import { DraggableDirective } from './draggable.directive';
@@ -100,11 +102,17 @@ const CLICK_ROWS: ClickRow[] = Array.from({ length: 1000 }, (_, i) => ({ id: `ro
   `,
   imports: [VirtualScrollContainerComponent],
 })
-class ScrolledRowsHostComponent {
+class ScrolledRowsHostComponent implements DoCheck {
   readonly rows = CLICK_ROWS;
   readonly rowId = (row: ClickRow): string => row.id;
+  readonly list = viewChild.required(VirtualScrollContainerComponent);
   // A plain field, not a signal: with zone.js only a render triggered by the zone shows it
   clicks = 0;
+  checks = 0;
+
+  ngDoCheck(): void {
+    this.checks++;
+  }
 }
 
 @Component({
@@ -120,10 +128,23 @@ class ScrolledRowsHostComponent {
   `,
   imports: [ScrollableDirective, VirtualForDirective],
 })
-class ScrolledVirtualForHostComponent {
+class ScrolledVirtualForHostComponent implements DoCheck {
   readonly rows = CLICK_ROWS;
   readonly trackById = (_index: number, row: ClickRow): string => row.id;
+  readonly list = viewChild.required(VirtualForDirective);
   clicks = 0;
+  checks = 0;
+
+  ngDoCheck(): void {
+    this.checks++;
+  }
+}
+
+interface ScrollHost {
+  readonly list: () => { scrollToIndex(index: number): void };
+  readonly clicks: number;
+  /** How often Angular checked the app */
+  checks: number;
 }
 
 describe('rows rendered by a scroll in a zone.js app', () => {
@@ -155,7 +176,7 @@ describe('rows rendered by a scroll in a zone.js app', () => {
     ['*vdndVirtualFor', ScrolledVirtualForHostComponent, '.scroller'],
   ] as const) {
     it(`runs the listeners of the rows a scroll renders in the zone (${name})`, async () => {
-      const fixture = TestBed.createComponent<{ clicks: number }>(host);
+      const fixture = TestBed.createComponent<ScrollHost>(host);
       await fixture.whenStable();
       const element: HTMLElement = fixture.nativeElement;
       const scroller = element.querySelector<HTMLElement>(scrollerSelector);
@@ -177,6 +198,38 @@ describe('rows rendered by a scroll in a zone.js app', () => {
       Zone.root.run(() => row.click());
 
       expect(element.querySelector('[data-testid="clicks"]')?.textContent).toBe('1');
+      fixture.destroy();
+    });
+
+    // It renders them in a render hook, which Angular runs outside the zone
+    it(`runs the listeners of the rows scrollToIndex() renders in the zone (${name})`, async () => {
+      const fixture = TestBed.createComponent<ScrollHost>(host);
+      await fixture.whenStable();
+      const element: HTMLElement = fixture.nativeElement;
+
+      // Angular renders on the way out of the zone, before the scroll event
+      TestBed.inject(NgZone).run(() => fixture.componentInstance.list().scrollToIndex(100));
+      const row = element.querySelector<HTMLElement>('[data-id="row-109"]');
+      Zone.root.run(() => row?.click());
+
+      expect(element.querySelector('[data-testid="clicks"]')?.textContent).toBe('1');
+      fixture.destroy();
+    });
+
+    // Angular has rendered the rows there by the time the browser tells of the scroll
+    it(`checks the app once for each scroll of the library's own (${name})`, async () => {
+      const fixture = TestBed.createComponent<ScrollHost>(host);
+      await fixture.whenStable();
+      const scroller = (fixture.nativeElement as HTMLElement).querySelector(scrollerSelector)!;
+      fixture.componentInstance.checks = 0;
+
+      for (const index of [100, 101, 500]) {
+        TestBed.inject(NgZone).run(() => fixture.componentInstance.list().scrollToIndex(index));
+        Zone.root.run(() => scroller.dispatchEvent(new Event('scroll')));
+        await fixture.whenStable();
+      }
+
+      expect(fixture.componentInstance.checks).toBe(3);
       fixture.destroy();
     });
   }

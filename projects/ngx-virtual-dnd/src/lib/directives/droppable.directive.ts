@@ -26,6 +26,7 @@ import { createEffectiveGroupSignal } from '../utils/group-resolution';
 import { createAutoScrollRegistration } from '../utils/auto-scroll-registration';
 import { placeholderToInsertionIndex } from '../utils/index-semantics';
 import { listItems } from '../utils/list-draggables';
+import { noteScrollCall } from '../utils/scroll-calls';
 
 /**
  * Marks an element as a valid drop target within the virtual scroll drag-and-drop system.
@@ -365,7 +366,9 @@ export class DroppableDirective implements OnDestroy {
    * Manually scroll this droppable.
    */
   scrollBy(delta: number): void {
-    this.#elementRef.nativeElement.scrollTop += delta;
+    const element = this.#elementRef.nativeElement;
+    element.scrollTop += delta;
+    noteScrollCall(element);
   }
 
   /**

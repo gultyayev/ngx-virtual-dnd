@@ -7,6 +7,7 @@ import {
   bindScrollTopSignal,
   type HeightBinding,
 } from './dom-signal-bindings';
+import { noteScrollCall } from './scroll-calls';
 import { refreshDragOnScrollInsetChange } from './scroll-insets-refresh';
 import { ViewportChangeListeners } from './viewport-changes';
 
@@ -34,7 +35,9 @@ export interface ScrollArea {
   readonly viewportChanges: ViewportChangeListeners;
   /** Start to follow the element. Call it in `ngOnInit`: the first render needs its height. */
   follow(): void;
-  /** Scroll, and render the rows there right away: its scroll event comes with the next frame. */
+  /** Take over the position and height the element has now (see `HeightBinding`). */
+  commit(): void;
+  /** Scroll. The lists inside render the rows there in its scroll event, before they are painted. */
   scrollTo(options: ScrollToOptions): void;
   /** Scroll by `delta` px, no further than the scroll range. */
   scrollBy(delta: number): void;
@@ -73,9 +76,7 @@ export function createScrollArea(idPrefix: string, host: ScrollAreaHost): Scroll
     // The elements of server rendering have no scrollTo()
     if (!isBrowser) return;
     host.nativeElement.scrollTo(options);
-    // Where the browser went: it clamps to the scroll range, and scrolls smoothly if asked to
-    heightBinding?.commit();
-    onCommit();
+    noteScrollCall(host.nativeElement);
   };
 
   return {
@@ -94,6 +95,7 @@ export function createScrollArea(idPrefix: string, host: ScrollAreaHost): Scroll
       });
       destroyRef.onDestroy(heightBinding.stop);
     },
+    commit: () => heightBinding?.commit(),
     scrollTo,
     scrollBy: (delta) => {
       // The element's position, not scrollTop(): that signal is the rendered position, which lags

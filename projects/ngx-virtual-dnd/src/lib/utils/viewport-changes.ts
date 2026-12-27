@@ -13,6 +13,12 @@ import type { VdndScrollContainer } from '../tokens/scroll-container.token';
 export interface VdndViewportChanges {
   /** Call `listener` after each change of what the container shows. Returns the unsubscribe. */
   onViewportChange(listener: () => void): () => void;
+  /**
+   * Take over the scroll position and size the element has now, before the browser tells them. For
+   * a list that scrolled it: the effects of all the lists inside render their rows there with the
+   * next change detection. The listeners hear of it as ever, when the browser tells.
+   */
+  commitViewport(): void;
 }
 
 /** Whether a scroll container tells about the changes of what it shows (the built-in ones do). */
@@ -23,7 +29,7 @@ export function hasViewportChanges(
 }
 
 /** The listeners of a scroll container's viewport changes. */
-export class ViewportChangeListeners implements VdndViewportChanges {
+export class ViewportChangeListeners {
   readonly #listeners = new Set<() => void>();
 
   onViewportChange(listener: () => void): () => void {

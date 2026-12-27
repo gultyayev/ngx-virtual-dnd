@@ -108,11 +108,11 @@ Structural directive that renders only the visible items. Use it inside `<vdnd-v
 
 Template context (`VirtualForContext<T>`): `$implicit`, `index`, `first`, `last`, `count`.
 
-| Method          | Signature                 | Description                                                                                                                                       |
-| --------------- | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `scrollToIndex` | `(index: number) => void` | Scroll an item to the top of the scroll container (below its `scrollInsetTop`) and render its row right away, even where the CSS scrolls smoothly |
+| Method          | Signature                 | Description                                                                                                                 |
+| --------------- | ------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `scrollToIndex` | `(index: number) => void` | Scroll an item to the top of the scroll container (below its `scrollInsetTop`), at once even where the CSS scrolls smoothly |
 
-Get the instance with `viewChild(VirtualForDirective)`. After changing the items, call it in `afterNextRender()`: the list goes by the items it has rendered. A call before its first render waits for that.
+Get the instance with `viewChild(VirtualForDirective)`. You can call it right after changing the items: the list goes by the ones it renders next. The item's row is there after that render, so focus it in `afterNextRender()`.
 
 It always recycles rows: the view of a row that scrolls out renders a row that scrolls in. See [Row recycling](/guide/features/performance#row-recycling).
 

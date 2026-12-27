@@ -164,6 +164,8 @@ interface VdndGroupContext {
 }
 ```
 
+In a scroll container of your own, have `scrollTop()` give the new position before `scrollTo()` returns. `scrollToIndex()` then has the row there for your next `afterNextRender()`, to focus it. When `scrollTop()` only follows the `scroll` event, the row comes a frame later.
+
 `scrollTop()` on both interfaces is the rendered scroll position, a reactive value for computing what to render. The built-in containers commit it in the scroll event, after a move of 5px or more, so it can lag the scrolling element. To compute a position (for example a scroll target), read that element's `scrollTop`. For `VirtualViewportComponent` and `ScrollableDirective` it is `nativeElement`. `VirtualContentComponent`'s host does not scroll, and its `scrollTop()` is relative to where its list starts: take the parent scroll container's element `scrollTop`, subtract the content offset, and clamp at 0.
 
 ## Constants

@@ -209,7 +209,8 @@ export class VirtualSortableListComponent<T> {
 
   /**
    * Scroll to the item at `index`: its row starts at the top of the part `scrollInsetTop` leaves
-   * uncovered. The row is rendered when this returns, so it can take the focus.
+   * uncovered. It goes by the items the list renders next, so it can be called right after changing
+   * them. The row is there after that render: focus it in `afterNextRender()`.
    */
   scrollToIndex(index: number): void {
     this.scroller().scrollToIndex(index);

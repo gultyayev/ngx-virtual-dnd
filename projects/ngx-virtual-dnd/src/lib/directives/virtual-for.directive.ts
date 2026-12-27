@@ -34,6 +34,7 @@ import { bindListStrategy, createHeightStrategy } from '../strategies/strategy-b
 import { parentAcrossShadow } from '../utils/composed-dom';
 import { injectShiftAnimator } from '../utils/shift-animator';
 import { onceRemoved } from '../utils/once-removed';
+import { createFrameRender } from '../rendering/frame-render';
 import { createRowMeasurer } from '../rendering/row-measurer';
 import { createScrollRequest } from '../rendering/scroll-request';
 import { createRowWindow, PlaceholderGap } from '../rendering/row-window';
@@ -173,8 +174,8 @@ export class VirtualForDirective<T> implements OnInit, OnDestroy {
   /** Stops rendering the scroll container's viewport changes before they are painted */
   #viewportChangeCleanup: (() => void) | null = null;
 
-  /** What the last #updateViews rendered from (see there) */
-  #rendered: readonly unknown[] | null = null;
+  /** What the last #updateViews rendered from (see there): nothing before the first one */
+  #rendered: readonly unknown[] = [];
 
   // ========== Inputs ==========
 
@@ -290,6 +291,14 @@ export class VirtualForDirective<T> implements OnInit, OnDestroy {
     excludedIndex: () => this.#excludedDraggedIndex(),
   });
 
+  /** Renders the rows of a scroll or resize that the scroll container tells, before it is painted */
+  readonly #renderNow = createFrameRender({
+    scrollTop: () => this.#scrollContainer.scrollTop(),
+    viewportHeight: () => this.#scrollContainer.containerHeight(),
+    strategy: this.#strategy,
+    render: () => this.#updateViews(),
+  });
+
   /** Measures the rows in dynamic height mode: the directive's own, or that of its viewport */
   readonly #rowMeasurer = createRowMeasurer({
     strategy: this.#strategy,
@@ -302,8 +311,21 @@ export class VirtualForDirective<T> implements OnInit, OnDestroy {
     },
   });
 
-  /** Runs a scroll to a row once the list has rendered the items and strategy it has now */
-  readonly #requestScroll = createScrollRequest(() => this.#isRendered());
+  /** Scrolls to a row, which the next render brings in (see `createScrollRequest`) */
+  readonly #requestScroll = createScrollRequest({
+    scrollElement: () => this.#scrollElement(),
+    rowTop: (index) => this.#rowTop(index),
+    scrollTo: (top) => {
+      // vdnd-virtual-content counts from where its list starts
+      const listTop = this.#inFlowViewport?.effectiveContentOffset() ?? 0;
+      this.#scrollContainer.scrollTo({ top: top - listTop, behavior: 'instant' });
+    },
+    commit: () => this.#commitViewport(),
+    isRendered: () => this.#isRendered(),
+    rendered: () => this.#rendered,
+    measure: () => this.#rowMeasurer.measure(),
+    scrollUntilMeasured: (scroll) => this.#scrollUntilMeasured(scroll),
+  });
 
   /**
    * Every item's track key, in order. Computed once per items change, and only when something
@@ -375,15 +397,7 @@ export class VirtualForDirective<T> implements OnInit, OnDestroy {
       excludedIndex: this.#excludedDraggedIndex,
       // The dragged item's (see #rowWindow)
       placeholderHeight: () => this.#dragState.draggedItem()?.height ?? 0,
-      scrollUntilMeasured: (scroll) => {
-        this.#rowMeasurer.scrollUntilMeasured(() => {
-          scroll();
-          // It stays there, and renders the rows without waiting for its scroll event
-          if (hasViewportChanges(this.#scrollContainer)) {
-            this.#scrollContainer.scrollTo({ behavior: 'instant' });
-          }
-        });
-      },
+      scrollUntilMeasured: (scroll) => this.#scrollUntilMeasured(scroll),
     });
 
     // React to changes and update views
@@ -428,21 +442,45 @@ export class VirtualForDirective<T> implements OnInit, OnDestroy {
 
   /**
    * Scroll to the item at `index`: its row starts at the top of the part the scroll container's
-   * `scrollInsetTop` leaves uncovered. The row is rendered when this returns, so it can take the
-   * focus. Called before the list has rendered (its new items or height, too), it scrolls right
-   * after that, unless it was called again by then.
+   * `scrollInsetTop` leaves uncovered. It goes by the items the list renders next, so it can be
+   * called right after changing them. The row is there after that render: focus it in
+   * `afterNextRender()`.
    */
   scrollToIndex(index: number): void {
-    this.#requestScroll(() => {
-      const container = this.#scrollContainer;
-      const scrollElement = this.#inFlowViewport?.scrollElement ?? container.nativeElement;
-      const rowsTop = untracked(() => this.#rowsTop()) - readScrollInset(scrollElement, 'top');
-      this.#rowMeasurer.scrollUntilMeasured(() => {
-        this.#positionScrollContainer();
-        const top = rowsTop + this.#strategy().getOffsetForIndex(index);
-        container.scrollTo({ top, behavior: 'instant' });
-      });
+    this.#requestScroll(index);
+  }
+
+  /** Where the element that scrolls has to be for a row to start below its `scrollInsetTop`. */
+  #rowTop(index: number): number {
+    this.#positionScrollContainer();
+    const listTop = this.#inFlowViewport?.effectiveContentOffset() ?? this.#rowsTop();
+    const covered = readScrollInset(this.#scrollElement(), 'top');
+    return listTop + this.#strategy().getOffsetForIndex(index) - covered;
+  }
+
+  /** The element that scrolls: around a vdnd-virtual-content, that of its scroll container. */
+  #scrollElement(): HTMLElement {
+    return this.#inFlowViewport?.scrollElement ?? this.#scrollContainer.nativeElement;
+  }
+
+  /**
+   * In a render hook: scroll with `scroll` and render the rows there, until they are measured (see
+   * RowMeasurer).
+   */
+  #scrollUntilMeasured(scroll: () => void): void {
+    this.#rowMeasurer.scrollUntilMeasured(() => {
+      scroll();
+      this.#commitViewport();
+      this.#updateViews();
     });
+  }
+
+  /**
+   * Have the scroll container take over the position and size it has now. One of the app's own
+   * tells its new position only in its scroll event.
+   */
+  #commitViewport(): void {
+    if (hasViewportChanges(this.#scrollContainer)) this.#scrollContainer.commitViewport();
   }
 
   ngOnInit(): void {
@@ -473,7 +511,7 @@ export class VirtualForDirective<T> implements OnInit, OnDestroy {
     // container that doesn't tell about them leaves it to the effect.
     const scrollContainer = this.#scrollContainer;
     if (hasViewportChanges(scrollContainer)) {
-      this.#viewportChangeCleanup = scrollContainer.onViewportChange(() => this.#renderNow());
+      this.#viewportChangeCleanup = scrollContainer.onViewportChange(this.#renderNow);
     }
   }
 
@@ -575,7 +613,7 @@ export class VirtualForDirective<T> implements OnInit, OnDestroy {
   #isRendered(): boolean {
     const rendered = this.#rendered;
     // Before the first render, its inputs may not be set
-    if (!rendered) return false;
+    if (rendered.length === 0) return false;
     const current = untracked(() => [this.vdndVirtualForOf(), this.#strategy()]);
     return current.every((value) => rendered.includes(value));
   }
@@ -583,19 +621,6 @@ export class VirtualForDirective<T> implements OnInit, OnDestroy {
   /** Give the browser the scroll range of all the rows, by the heights measured so far. */
   #writeSpacerHeight(): void {
     if (this.#spacer) this.#spacer.style.height = `${this.#rowWindow.rowsHeight()}px`;
-  }
-
-  /**
-   * Render the rows of a scroll position or size the scroll container committed (in its scroll
-   * event or resize observer callback): before the browser paints the frame that first shows it.
-   * Rendered later (the effect runs in the change detection the commit schedules, after that
-   * frame), a fast scroll would paint blank space wherever it moved past the overscan, and a list
-   * shown again or grown taller would paint where it has no rows. Run in Angular's zone, as change
-   * detection is: the listeners of the rows it creates run there. The effect then finds nothing
-   * left to render.
-   */
-  #renderNow(): void {
-    this.#ngZone.run(() => untracked(() => this.#updateViews()));
   }
 
   /**
@@ -637,7 +662,7 @@ export class VirtualForDirective<T> implements OnInit, OnDestroy {
       rowsHeight,
     ];
     const previous = this.#rendered;
-    if (previous && rendered.every((value, i) => Object.is(value, previous[i]))) return;
+    if (rendered.every((value, i) => Object.is(value, previous[i]))) return;
     this.#rendered = rendered;
 
     // Snapshot positions before the DOM changes so displaced items can slide

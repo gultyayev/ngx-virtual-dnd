@@ -159,27 +159,39 @@ export class KeyboardDragSession extends DragSession {
     framesLeft = MAX_FRAMES_TO_RENDER,
   ): void {
     const { dragIndexCalculator, envInjector, ngZone, positionCalculator } = this.services;
+    const isFocusTaken = (): boolean => {
+      const { activeElement, body } = document;
+      const isFocusElsewhere = activeElement !== null && activeElement !== body;
+      return framesLeft < MAX_FRAMES_TO_RENDER && isFocusElsewhere;
+    };
     afterNextRender(
-      () => {
-        const { activeElement, body } = document;
-        const isFocusElsewhere = activeElement !== null && activeElement !== body;
-        if (framesLeft < MAX_FRAMES_TO_RENDER && isFocusElsewhere) return;
-        const list = droppableId ? positionCalculator.getDroppableById(droppableId) : null;
-        const isRevealed = list !== null && dragIndexCalculator.revealItem(list, draggableId);
-        // The list comes from the droppable registry, so the item is found inside a shadow root
-        // too; a document query covers an item rendered outside its list
-        const item =
-          (list && queryByAttribute<HTMLElement>(list, 'data-draggable-id', draggableId)) ??
-          queryByAttribute<HTMLElement>(document, 'data-draggable-id', draggableId);
-        if (!item && isRevealed && framesLeft > 0) {
-          const goAgain = (): void => {
-            if (envInjector.destroyed) return;
-            ngZone.run(() => this.#restoreFocus(draggableId, droppableId, framesLeft - 1));
-          };
-          ngZone.runOutsideAngular(() => requestAnimationFrame(goAgain));
-          return;
-        }
-        (item ?? list?.querySelector<HTMLElement>('[data-draggable-id]'))?.focus();
+      {
+        // In the first phase, so the rows it renders run every phase of their own render hooks
+        earlyRead: () => {
+          if (isFocusTaken()) return null;
+          const list = droppableId ? positionCalculator.getDroppableById(droppableId) : null;
+          const isRevealed = list !== null && dragIndexCalculator.revealItem(list, draggableId);
+          return { list, isRevealed };
+        },
+        mixedReadWrite: (revealed) => {
+          // The app can take it in a hook between the two
+          if (!revealed || isFocusTaken()) return;
+          const { list, isRevealed } = revealed;
+          // The list comes from the droppable registry, so the item is found inside a shadow root
+          // too; a document query covers an item rendered outside its list
+          const item =
+            (list && queryByAttribute<HTMLElement>(list, 'data-draggable-id', draggableId)) ??
+            queryByAttribute<HTMLElement>(document, 'data-draggable-id', draggableId);
+          if (!item && isRevealed && framesLeft > 0) {
+            const goAgain = (): void => {
+              if (envInjector.destroyed) return;
+              ngZone.run(() => this.#restoreFocus(draggableId, droppableId, framesLeft - 1));
+            };
+            ngZone.runOutsideAngular(() => requestAnimationFrame(goAgain));
+            return;
+          }
+          (item ?? list?.querySelector<HTMLElement>('[data-draggable-id]'))?.focus();
+        },
       },
       { injector: envInjector },
     );

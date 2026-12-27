@@ -85,6 +85,8 @@ export const VDND_OFFSET_ROWS_VIEWPORT = new InjectionToken<VdndOffsetRowsViewpo
 export interface VdndInFlowViewport extends VdndRoomyViewport {
   /** The element it scrolls in */
   readonly scrollElement: HTMLElement;
+  /** How far down what scrolls its rows start */
+  effectiveContentOffset(): number;
 }
 
 /**

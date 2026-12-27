@@ -3072,6 +3072,7 @@ describe('VirtualScrollContainerComponent (measured rows)', () => {
     };
 
     list.componentInstance.scrollToIndex(20);
+    TestBed.tick();
 
     expect(topOf('Item 20')).toBe(0);
     // Nor does it move once the browser reports the rows

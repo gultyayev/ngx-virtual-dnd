@@ -1,13 +1,4 @@
-import {
-  afterNextRender,
-  ChangeDetectionStrategy,
-  Component,
-  computed,
-  inject,
-  Injector,
-  signal,
-  viewChild,
-} from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, signal, viewChild } from '@angular/core';
 import {
   DragPreviewComponent,
   DraggableDirective,
@@ -100,7 +91,6 @@ interface Task {
   `,
 })
 export class MoveButtonsExampleComponent {
-  readonly #injector = inject(Injector);
   readonly list = viewChild.required<VirtualSortableListComponent<Task>>(
     VirtualSortableListComponent,
   );
@@ -126,9 +116,7 @@ export class MoveButtonsExampleComponent {
     // The change a drop makes: take the task out, then put it back in at its new index
     this.tasks.update((tasks) => insertAt(removeAt(tasks, from), tasks[from], to));
 
-    // Once the list has rendered the new order, show where the task went, with three rows above it
-    afterNextRender(() => this.list().scrollToIndex(Math.max(to - 3, 0)), {
-      injector: this.#injector,
-    });
+    // Show where it went, with three rows above it
+    this.list().scrollToIndex(Math.max(to - 3, 0));
   }
 }

@@ -27,7 +27,11 @@ export interface VdndScrollContainer {
   /** Current container height in pixels (reactive) */
   containerHeight(): number;
 
-  /** Scroll to a specific position */
+  /**
+   * Scroll to a specific position. Have scrollTop() tell the new one before it returns: then
+   * scrollToIndex() has the row rendered for the app's next render hooks. When scrollTop() only
+   * follows the scroll event, the row comes a frame later.
+   */
   scrollTo(options: ScrollToOptions): void;
 }
 
