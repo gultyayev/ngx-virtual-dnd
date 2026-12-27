@@ -15,6 +15,7 @@ import {
   scrollAncestors,
   uncoveredRect,
 } from '../utils/scroll-insets';
+import { scrollAtOnce } from '../utils/scroll-at-once';
 import { isStyleVisible } from '../utils/style-visibility';
 
 /**
@@ -508,14 +509,12 @@ export class AutoScrollService {
 
     let scrolled = false;
 
-    // Use direct property assignment for guaranteed synchronous scroll
-    // scrollBy() with 'instant' behavior may have async issues in Safari
     if (scrollY !== 0) {
       const canScrollUp = direction.y < 0 && element.scrollTop > 0;
       const canScrollDown = direction.y > 0 && element.scrollTop < maxScrollY;
       if (canScrollUp || canScrollDown) {
         const before = element.scrollTop;
-        element.scrollTop += scrollY;
+        scrollAtOnce(element, { top: before + scrollY });
         if (element.scrollTop !== before) {
           scrolled = true;
         }
@@ -527,7 +526,7 @@ export class AutoScrollService {
       const canScrollRight = direction.x > 0 && element.scrollLeft < maxScrollX;
       if (canScrollLeft || canScrollRight) {
         const before = element.scrollLeft;
-        element.scrollLeft += scrollX;
+        scrollAtOnce(element, { left: before + scrollX });
         if (element.scrollLeft !== before) {
           scrolled = true;
         }

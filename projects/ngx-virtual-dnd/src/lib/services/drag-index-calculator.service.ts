@@ -19,6 +19,7 @@ import {
   uncoveredRect,
   visibleRect,
 } from '../utils/scroll-insets';
+import { scrollAtOnce } from '../utils/scroll-at-once';
 
 /**
  * Whether `element` can't scroll further towards `edge`. scrollTop is fractional on WebKit and at
@@ -295,7 +296,9 @@ export class DragIndexCalculatorService {
     if (shown) {
       const slotY = rect.top + slotTop - scrollTop;
       const delta = revealDelta(slotY - shown.top, slotY + height - shown.bottom);
-      if (delta !== 0) scrollContainer.scrollTop += delta;
+      if (delta !== 0) {
+        scrollAtOnce(scrollContainer, { top: scrollContainer.scrollTop + delta });
+      }
     }
 
     // The list scrolls the slot no further than its own scroll range: at its first slot, a

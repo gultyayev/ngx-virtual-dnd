@@ -187,6 +187,21 @@ describe('AutoScrollService', () => {
     });
   });
 
+  // As with `* { scroll-behavior: smooth }`, where a scrollTop assignment only starts to scroll
+  it('should scroll a container that scrolls smoothly at once, and tell about it', () => {
+    const scroller = nestedScroller();
+    scroller.style.scrollBehavior = 'smooth';
+    setupDrag({ x: 150, y: 440 });
+    service.registerContainer('test-container', scroller);
+    const onScroll = vi.fn();
+    startMonitoringWithScheduler(onScroll);
+
+    flushRAF();
+
+    expect(scroller.scrollTop).toBeGreaterThan(200);
+    expect(onScroll).toHaveBeenCalled();
+  });
+
   describe('unregisterContainer', () => {
     it('should stop a container from being scrolled after unregistration', () => {
       setupDrag({ x: 150, y: 480 });

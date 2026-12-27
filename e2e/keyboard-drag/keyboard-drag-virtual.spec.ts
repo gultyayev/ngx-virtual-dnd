@@ -86,6 +86,24 @@ test.describe('Keyboard Drag - Virtual Scroll Integration', () => {
     });
   }
 
+  test('should show each slot at once where everything scrolls smoothly', async ({ page }) => {
+    await page.addStyleTag({ content: '* { scroll-behavior: smooth }' });
+    const draggedId = await demoPage.getItemId('list1', 0);
+    await demoPage.startKeyboardDrag('list1', 0);
+    await expect(demoPage.dragPreview).toBeVisible();
+
+    for (const key of ['End', 'PageUp', 'Home', 'PageDown', 'PageDown']) {
+      await page.keyboard.press(key);
+      // Two frames to render it, not the length of an animation
+      await waitForFrames(page, 2);
+      expect(await demoPage.isPlaceholderInView('list1')).toBe(true);
+    }
+    await page.keyboard.press('Space');
+
+    await expect(demoPage.host).toHaveAttribute('data-last-drop-destination-index', '14');
+    await expect(page.locator(':focus')).toHaveAttribute('data-draggable-id', draggedId!);
+  });
+
   test('should scroll smoothly without jumps during continuous navigation', async ({ page }) => {
     await demoPage.startKeyboardDrag('list1', 0);
     await expect(demoPage.dragPreview).toBeVisible();

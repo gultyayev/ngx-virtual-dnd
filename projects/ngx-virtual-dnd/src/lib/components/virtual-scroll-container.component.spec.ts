@@ -1342,6 +1342,15 @@ describe('VirtualScrollContainerComponent', () => {
         expect(virtualScrollEl.scrollTop).toBe(1000 - 300);
       });
 
+      it('should show a dropped row at once in a list that scrolls smoothly', async () => {
+        virtualScrollEl.scrollTop = 700;
+        virtualScrollEl.style.scrollBehavior = 'smooth';
+
+        await dropFromOtherListAt(20);
+
+        expect(virtualScrollEl.scrollTop).toBe(1050 - 300);
+      });
+
       it('should show a dropped row clear of the space covered at its edges', async () => {
         // 230px of the 300px show between the insets: rows [750, 980) at scrollTop 750. The
         // row dropped at [1000, 1050) renders under the footer.

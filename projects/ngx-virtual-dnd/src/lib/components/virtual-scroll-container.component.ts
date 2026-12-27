@@ -46,6 +46,7 @@ import {
   scrollAncestors,
   validScrollInset,
 } from '../utils/scroll-insets';
+import { scrollAtOnce } from '../utils/scroll-at-once';
 
 // Record only the declarations we change. A later binding on the row takes precedence.
 function liftRow(style: CSSStyleDeclaration) {
@@ -762,7 +763,7 @@ export class VirtualScrollContainerComponent<T>
     const viewportBottom = currentScrollTop + height - hiddenBottom;
 
     const delta = revealDelta(targetTop - viewportTop, targetBottom - viewportBottom);
-    if (delta !== 0) this.scrollTo(currentScrollTop + delta);
+    if (delta !== 0) this.#scrollAtOnce(currentScrollTop + delta);
 
     // The list scrolls the placeholder no further than its own scroll range: at its first slot,
     // a page's sticky header can still cover it. The containers around it reveal the rest.
@@ -1014,8 +1015,7 @@ export class VirtualScrollContainerComponent<T>
           } else {
             return;
           }
-          element.scrollTop = target;
-          this.#scrollTop.set(element.scrollTop);
+          this.#scrollAtOnce(target);
         },
       },
       { injector: this.#injector },
@@ -1066,6 +1066,13 @@ export class VirtualScrollContainerComponent<T>
     this.#scrollTop.set(element.scrollTop);
   }
 
+  /** Like scrollTo(), but it doesn't scroll smoothly where the page's CSS asks for that. */
+  #scrollAtOnce(position: number): void {
+    const element = this.#elementRef.nativeElement;
+    scrollAtOnce(element, { top: position });
+    this.#scrollTop.set(element.scrollTop);
+  }
+
   /**
    * Scroll to the item at `index`: its row starts at the top of the part `scrollInsetTop` leaves
    * uncovered. The row is rendered when this returns, so it can take the focus. Called before the
@@ -1080,7 +1087,7 @@ export class VirtualScrollContainerComponent<T>
       return;
     }
     this.#rowMeasurer.scrollToRow(index, (offset) => {
-      this.scrollTo(offset);
+      this.#scrollAtOnce(offset);
       this.#renderNow();
     });
   }

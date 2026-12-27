@@ -409,6 +409,18 @@ describe('visible part of an element', () => {
       expect(scroller.scrollLeft).toBe(to);
     });
 
+    it('should show a list at once in a board that scrolls smoothly', () => {
+      const scroller = document.createElement('div');
+      scroller.style.cssText = 'width: 500px; overflow-x: auto; scroll-behavior: smooth';
+      scroller.innerHTML = '<div style="width: 200px; height: 10px; margin-left: 600px"></div>';
+      document.body.append(scroller);
+      created.push(scroller);
+
+      revealSideways(scroller.firstElementChild!);
+
+      expect(scroller.scrollLeft).toBe(300);
+    });
+
     it('should leave a container alone that clips its content without scrolling', () => {
       const { scroller, list } = board(500, 600, 200);
       scroller.style.overflowX = 'hidden';

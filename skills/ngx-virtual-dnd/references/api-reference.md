@@ -56,7 +56,7 @@ High-level component combining droppable, virtual scroll, and placeholder. Defau
 
 | Method | Signature | Description |
 |--------|-----------|-------------|
-| `scrollToIndex` | `(index: number) => void` | Scroll an item to the top of the list and render its row right away. After changing the items, call it in `afterNextRender()` |
+| `scrollToIndex` | `(index: number) => void` | Scroll an item to the top of the list and render its row right away, even where the CSS scrolls smoothly. After changing the items, call it in `afterNextRender()` |
 
 ---
 
@@ -95,7 +95,7 @@ Low-level virtual scroll container. Use with `DroppableDirective` for custom lay
 | Method | Signature | Description |
 |--------|-----------|-------------|
 | `scrollTo` | `(position: number) => void` | Scroll to absolute position |
-| `scrollToIndex` | `(index: number) => void` | Scroll an item to the top of the list and render its row right away. After changing the items, call it in `afterNextRender()` |
+| `scrollToIndex` | `(index: number) => void` | Scroll an item to the top of the list and render its row right away, even where the CSS scrolls smoothly. After changing the items, call it in `afterNextRender()` |
 | `scrollBy` | `(delta: number) => void` | Scroll by relative delta |
 | `getScrollTop` | `() => number` | Get current scroll position |
 | `getScrollHeight` | `() => number` | Get total scroll height |
@@ -349,7 +349,7 @@ Structural directive that renders only the visible items. Must be inside `vdnd-v
 
 | Method | Signature | Description |
 |--------|-----------|-------------|
-| `scrollToIndex` | `(index: number) => void` | Scroll an item to the top of the scroll container (below its `scrollInsetTop`) and render its row right away. After changing the items, call it in `afterNextRender()` |
+| `scrollToIndex` | `(index: number) => void` | Scroll an item to the top of the scroll container (below its `scrollInsetTop`) and render its row right away, even where the CSS scrolls smoothly. After changing the items, call it in `afterNextRender()` |
 
 ---
 

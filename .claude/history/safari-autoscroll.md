@@ -66,6 +66,13 @@ re-introducing the flush behind a targeted condition rather than unconditionally
 the scroll state: the callback may end the drag (a drag whose group disappears is cancelled), and the tick
 must not write "scrolling" over the reset of `stopMonitoring()`. Same frame, same order relative to the scroll.
 
+**Update (Dec 2026):** The assignment moved to `scrollAtOnce()` (`lib/utils/scroll-at-once.ts`). Where the CSS makes
+scrolling smooth (`scroll-behavior: smooth`), assigning `scrollTop` only starts an animation: right after the write it
+had not changed yet, so the tick counted as no scroll and the callback did not run, and as each tick started the
+animation again, autoscroll went at a third of its speed in Chromium and a tenth in Firefox. There, and only there, it
+calls `element.scrollTo({ top, behavior: 'instant' })`, which is synchronous in Chromium, WebKit and Firefox (tested
+with a keyboard drag in `keyboard-drag-virtual.spec.ts`).
+
 ## Key Insights
 
 1. **The placeholder formula is correct as-is.** `relativeY = previewCenterY - rect.top + currentScrollTop` properly converts viewport coordinates to logical list position. Don't add "corrections" to it.

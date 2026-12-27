@@ -428,7 +428,7 @@ export class VirtualForDirective<T> implements OnInit, OnDestroy {
     const rowsTop = untracked(() => this.#rowsTop()) - readScrollInset(scrollElement, 'top');
     this.#rowMeasurer.scrollToRow(index, (offset) => {
       this.#positionScrollContainer();
-      container.scrollTo({ top: rowsTop + offset });
+      container.scrollTo({ top: rowsTop + offset, behavior: 'instant' });
     });
   }
 

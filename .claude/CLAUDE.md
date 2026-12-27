@@ -162,7 +162,7 @@ Attach programmatic listeners inside `runOutsideAngular` and remove each one on 
 
 ### Safari Autoscroll
 
-Use direct `element.scrollTop += delta` (not `scrollBy()`) with synchronous callback — no RAF delay. See `.claude/history/safari-autoscroll.md` for details.
+Scroll with `scrollAtOnce` (`lib/utils/scroll-at-once.ts`), never `scrollBy()`, with a synchronous callback — no RAF delay. It assigns `scrollTop`, except where the CSS makes scrolling smooth (`scroll-behavior`): there an assignment only starts an animation, and what goes on from the new position goes on from the old one. Every scroll of the library's own uses it, or passes `behavior: 'instant'` to the `scrollTo()` of a scroll container (`*vdndVirtualFor.scrollToIndex`); only the public `scrollTo()` and `scrollBy()` do as the CSS says. See `.claude/history/safari-autoscroll.md` for details.
 
 ### Keyboard Drag
 

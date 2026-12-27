@@ -233,7 +233,7 @@ describe('scrollToIndex', () => {
   const scrollToIndex = (index: number): void =>
     fixture.componentInstance.list().scrollToIndex(index);
 
-  const viewOf = (row: Element): Element =>
+  const viewOf = (row: Element): HTMLElement =>
     row.closest('.vdnd-virtual-scroll, .vdnd-virtual-viewport, .vdnd-scrollable')!;
 
   const rowAt = (index: number): Element | null =>
@@ -326,6 +326,16 @@ describe('scrollToIndex', () => {
 
     // Browsers scroll by whole pixels
     expect(Math.abs(topOf(30)!)).toBeLessThan(1);
+  });
+
+  // As Bootstrap sets it on the page, and some apps on everything
+  it.each(LISTS)('does not wait for %s to scroll smoothly', async (kind) => {
+    await render(kind);
+    viewOf(rowAt(0)!).style.scrollBehavior = 'smooth';
+
+    scrollToIndex(30);
+
+    expect(topOf(30)).toBe(0);
   });
 
   it.each(

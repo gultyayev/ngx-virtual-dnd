@@ -202,6 +202,25 @@ describe('KeyboardDragService (in each kind of list)', () => {
     },
   );
 
+  // As Bootstrap sets it on the page, and some apps on everything
+  it.each([...VIRTUAL_LISTS, ...PLAIN_LISTS])(
+    'shows the slot and focuses the item in %s that scrolls smoothly',
+    async (kind) => {
+      await pickUp(kind, uneven);
+      scroller().style.scrollBehavior = 'smooth';
+
+      moveToIndex(40);
+      await settle();
+      expectSlotInView();
+
+      press('Escape');
+      await settle();
+      expect(document.activeElement?.getAttribute('data-draggable-id')).toBe('row-0');
+      // The browser scrolls a plain list to what gets the focus, smoothly
+      await expect.poll(() => scroller().scrollTop).toBe(0);
+    },
+  );
+
   it.each([...VIRTUAL_LISTS, ...PLAIN_LISTS])('starts with the whole slot in %s', async (kind) => {
     await render(kind);
     scroller().scrollTop = 20;

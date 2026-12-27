@@ -1,5 +1,6 @@
 import { closestAcrossShadow, parentAcrossShadow } from './composed-dom';
 import { listVirtualScroll } from './list-draggables';
+import { scrollAtOnce } from './scroll-at-once';
 
 /**
  * The space (px) content pinned over a scroll container's top and bottom edges covers, such as a
@@ -352,7 +353,7 @@ export function revealRange(element: Element, top: number, bottom: number): void
       continue;
     }
     const before = container.scrollTop;
-    container.scrollTop = before + delta;
+    scrollAtOnce(container, { top: before + delta });
     const moved = container.scrollTop - before;
     top -= moved;
     bottom -= moved;
@@ -401,7 +402,7 @@ export function revealSideways(list: Element): void {
       continue;
     }
     const before = container.scrollLeft;
-    container.scrollLeft = before + delta;
+    scrollAtOnce(container, { left: before + delta });
     const moved = container.scrollLeft - before;
     left -= moved;
     right -= moved;
