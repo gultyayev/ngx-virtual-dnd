@@ -104,10 +104,10 @@ class EarlyDirective implements OnInit, AfterViewInit {
         @case ('vdnd-virtual-scroll') {
           <vdnd-virtual-scroll
             [vdndEarly]="[estimate(), rows()]"
+            [style.height.px]="view()"
             [items]="rows()"
             [itemHeight]="estimate()"
             [dynamicItemHeight]="measured()"
-            [containerHeight]="view()"
             [scrollInsetTop]="covered()"
             [itemIdFn]="idOf"
             [trackByFn]="trackBy"
@@ -137,7 +137,8 @@ class EarlyDirective implements OnInit, AfterViewInit {
           <div
             vdndScrollable
             style="overflow: auto"
-            [style.height.px]="view()"
+            [style.height.px]="fitsRows() ? null : view()"
+            [style.max-height.px]="view()"
             [scrollInsetTop]="covered()"
           >
             <!-- Clipped, as a card with round corners -->
@@ -203,6 +204,8 @@ class Lists {
   readonly kind = signal('');
   readonly rows = signal(Array.from({ length: 60 }, (_, i) => `row-${i}`));
   readonly view = signal(200);
+  /** As tall as its rows, up to view() */
+  readonly fitsRows = signal(false);
   readonly covered = signal(0);
   readonly offset = signal(0);
   readonly measured = signal(false);
@@ -212,7 +215,7 @@ class Lists {
   readonly trackBy = (_index: number, id: string): string => id;
 
   private readonly sortable = viewChild(VirtualSortableListComponent);
-  private readonly scroll = viewChild(VirtualScrollContainerComponent);
+  readonly scroll = viewChild(VirtualScrollContainerComponent);
   private readonly virtualFor = viewChild(VirtualForDirective);
   readonly containers = viewChildren(ScrollableDirective);
   readonly list = computed(() => this.sortable() ?? this.scroll() ?? this.virtualFor()!);
@@ -232,16 +235,25 @@ describe('scrollToIndex', () => {
   /** Render a list, as far as the browser hasn't reported any size yet. */
   const renderFirst = (
     kind: string,
-    options: { view?: number; covered?: number; offset?: number; rowHeight?: number } = {},
+    options: {
+      view?: number;
+      fitsRows?: boolean;
+      hidden?: boolean;
+      covered?: number;
+      offset?: number;
+      rowHeight?: number;
+    } = {},
   ): void => {
     fixture = TestBed.createComponent(Lists);
     const lists = fixture.componentInstance;
     lists.kind.set(kind);
     lists.view.set(options.view ?? 200);
+    lists.fitsRows.set(options.fitsRows ?? false);
     lists.covered.set(options.covered ?? 0);
     lists.offset.set(options.offset ?? 0);
     lists.measured.set(options.rowHeight !== undefined);
     lists.rowHeight.set(options.rowHeight ?? 50);
+    if (options.hidden) fixture.nativeElement.style.display = 'none';
     fixture.autoDetectChanges();
   };
 
@@ -359,6 +371,105 @@ describe('scrollToIndex', () => {
     await settle();
 
     expect(topOf(59)).toBe(100);
+  });
+
+  // A panel with a max-height, opened at its last row: before its rows rendered it had no height
+  it.each([50, 70])(
+    'reaches the last row of a list as tall as its rows right after the first render (%ipx)',
+    async (rowHeight) => {
+      renderFirst('vdnd-virtual-content', { view: 400, fitsRows: true, rowHeight });
+
+      scrollToIndex(59);
+
+      expect(topOf(59)).toBe(400 - rowHeight);
+      await settle();
+      expect(topOf(59)).toBe(400 - rowHeight);
+    },
+  );
+
+  // A tab opened at its last row: it was created hidden, without a height
+  it.each(LISTS)('reaches the last row of %s right after it is first shown', async (kind) => {
+    renderFirst(kind, { view: 400, hidden: true, rowHeight: 70 });
+    await settle();
+
+    fixture.nativeElement.style.display = '';
+    scrollToIndex(59);
+
+    expect(topOf(59)).toBe(330);
+    await settle();
+    expect(topOf(59)).toBe(330);
+  });
+
+  // "Loading" above the list while it scrolls to its top, and the answer in the same frame: the
+  // browser reports no other size
+  it.each(LISTS)('fills %s when it is as tall as before again right after', async (kind) => {
+    await render(kind, { view: 600 });
+    const { view } = fixture.componentInstance;
+
+    view.set(200);
+    TestBed.tick();
+    scrollToIndex(0);
+    view.set(600);
+    TestBed.tick();
+    await settle();
+
+    expect(topOf(11)).toBe(550);
+  });
+
+  // An app that keeps a row in place when the list gets another size. Its observer is older than
+  // the list's, so the browser calls it first
+  it.each(LISTS)('raises no error in a ResizeObserver callback (%s)', async (kind) => {
+    const errors: string[] = [];
+    const onError = (event: ErrorEvent): void => {
+      errors.push(event.message);
+      event.preventDefault();
+    };
+    window.addEventListener('error', onError);
+    const observer = new ResizeObserver(() => scrollToIndex(30));
+    await render(kind);
+    observer.observe(viewOf(rowAt(0)!));
+
+    fixture.componentInstance.view.set(400);
+    await settle();
+    observer.disconnect();
+    window.removeEventListener('error', onError);
+
+    expect(errors).toEqual([]);
+    expect(topOf(30)).toBe(0);
+    expect(topOf(37)).toBe(350);
+  });
+
+  // In a tab the user has left
+  it.each(LISTS)('keeps the rows of %s while it is hidden', async (kind) => {
+    await render(kind);
+    fixture.nativeElement.style.display = 'none';
+    await settle();
+
+    scrollToIndex(0);
+
+    expect(rowAt(4)).not.toBeNull();
+    await settle();
+    expect(rowAt(4)).not.toBeNull();
+  });
+
+  // The browser reports the size of the list after the app's animation frame, and then paints
+  it('shows the rows scrollTo() goes to in the frame that first shows the list', async () => {
+    renderFirst('vdnd-virtual-scroll', { hidden: true });
+    await settle();
+
+    const painted = await new Promise<number | null>((resolve) =>
+      requestAnimationFrame(() => {
+        fixture.nativeElement.style.display = '';
+        fixture.componentInstance.scroll()!.scrollTo(1500);
+        // Told after the list's own observer
+        new ResizeObserver((_entries, observer) => {
+          observer.disconnect();
+          resolve(topOf(30));
+        }).observe(fixture.nativeElement);
+      }),
+    );
+
+    expect(painted).toBe(0);
   });
 
   it.each(LISTS)('goes by fractional heights in %s', async (kind) => {
@@ -495,6 +606,7 @@ describe('scrollToIndex', () => {
     expect(topOf(30)).toBe(0);
 
     container.nativeElement.scrollTop = 600;
+    fixture.componentInstance.view.set(300);
     await settle();
 
     expect(topOf(12)).toBe(0);

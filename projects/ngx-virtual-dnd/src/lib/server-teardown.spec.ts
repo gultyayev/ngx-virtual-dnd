@@ -61,10 +61,10 @@ describe('Server rendering (no global document)', () => {
     it('should read a missing height as 0', () => {
       const height = signal(-1);
 
-      const cleanup = bindResizeObserverHeightSignal({ element: serverElement(), ngZone, height });
+      const binding = bindResizeObserverHeightSignal({ element: serverElement(), ngZone, height });
 
       expect(height()).toBe(0);
-      expect(() => cleanup()).not.toThrow();
+      expect(() => binding.stop()).not.toThrow();
     });
   });
 });

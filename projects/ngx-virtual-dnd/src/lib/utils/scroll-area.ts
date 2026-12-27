@@ -2,7 +2,11 @@ import { isPlatformBrowser } from '@angular/common';
 import { DestroyRef, inject, NgZone, PLATFORM_ID, signal, type Signal } from '@angular/core';
 import { AutoScrollConfig, AutoScrollService } from '../services/auto-scroll.service';
 import { createAutoScrollRegistration } from './auto-scroll-registration';
-import { bindResizeObserverHeightSignal, bindScrollTopSignal } from './dom-signal-bindings';
+import {
+  bindResizeObserverHeightSignal,
+  bindScrollTopSignal,
+  type HeightBinding,
+} from './dom-signal-bindings';
 import { refreshDragOnScrollInsetChange } from './scroll-insets-refresh';
 import { ViewportChangeListeners } from './viewport-changes';
 
@@ -51,6 +55,7 @@ export function createScrollArea(idPrefix: string, host: ScrollAreaHost): Scroll
   const viewportChanges = new ViewportChangeListeners();
   const onCommit = (): void => viewportChanges.notify();
   const generatedId = `${idPrefix}-${Math.random().toString(36).slice(2, 9)}`;
+  let heightBinding: HeightBinding | undefined;
 
   createAutoScrollRegistration({
     autoScrollService: inject(AutoScrollService),
@@ -67,10 +72,9 @@ export function createScrollArea(idPrefix: string, host: ScrollAreaHost): Scroll
   const scrollTo = (options: ScrollToOptions): void => {
     // The elements of server rendering have no scrollTo()
     if (!isBrowser) return;
-    const element = host.nativeElement;
-    element.scrollTo(options);
+    host.nativeElement.scrollTo(options);
     // Where the browser went: it clamps to the scroll range, and scrolls smoothly if asked to
-    scrollTop.set(element.scrollTop);
+    heightBinding?.commit();
     onCommit();
   };
 
@@ -81,15 +85,14 @@ export function createScrollArea(idPrefix: string, host: ScrollAreaHost): Scroll
     follow: () => {
       const element = host.nativeElement;
       destroyRef.onDestroy(bindScrollTopSignal({ element, ngZone, scrollTop, onCommit }));
-      destroyRef.onDestroy(
-        bindResizeObserverHeightSignal({
-          element,
-          ngZone,
-          height: containerHeight,
-          scrollTop,
-          onCommit,
-        }),
-      );
+      heightBinding = bindResizeObserverHeightSignal({
+        element,
+        ngZone,
+        height: containerHeight,
+        scrollTop,
+        onCommit,
+      });
+      destroyRef.onDestroy(heightBinding.stop);
     },
     scrollTo,
     scrollBy: (delta) => {

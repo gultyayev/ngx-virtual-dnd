@@ -29,7 +29,11 @@ import { DragStateService } from '../services/drag-state.service';
 import { AutoScrollConfig, AutoScrollService } from '../services/auto-scroll.service';
 import { KeyboardDragService } from '../services/keyboard-drag.service';
 import { DragPlaceholderComponent } from './drag-placeholder.component';
-import { bindResizeObserverHeightSignal, bindScrollTopSignal } from '../utils/dom-signal-bindings';
+import {
+  bindResizeObserverHeightSignal,
+  bindScrollTopSignal,
+  type HeightBinding,
+} from '../utils/dom-signal-bindings';
 import { createAutoScrollRegistration } from '../utils/auto-scroll-registration';
 import type { VirtualScrollStrategy } from '../models/virtual-scroll-strategy';
 import { bindListStrategy, createHeightStrategy } from '../strategies/strategy-binding';
@@ -203,7 +207,7 @@ export class VirtualScrollContainerComponent<T>
 
   /** Cleanup function for scroll listener */
   #scrollCleanup: (() => void) | null = null;
-  #resizeCleanup: (() => void) | null = null;
+  #heightBinding: HeightBinding | null = null;
 
   /** Measured height from ResizeObserver (used when containerHeight is not provided) */
   readonly #measuredHeight = signal(0);
@@ -705,7 +709,7 @@ export class VirtualScrollContainerComponent<T>
   ngAfterViewInit(): void {
     const element = this.#elementRef.nativeElement;
 
-    this.#resizeCleanup = bindResizeObserverHeightSignal({
+    this.#heightBinding = bindResizeObserverHeightSignal({
       element,
       ngZone: this.#ngZone,
       height: this.#measuredHeight,
@@ -951,7 +955,7 @@ export class VirtualScrollContainerComponent<T>
   ngOnDestroy(): void {
     for (const row of this.#liftedRows.values()) row.restore();
     this.#scrollCleanup?.();
-    this.#resizeCleanup?.();
+    this.#heightBinding?.stop();
     this.#rowRenderer.destroy();
     // Created outside this view, so not destroyed with it
     this.#placeholder?.destroy();
@@ -1084,8 +1088,7 @@ export class VirtualScrollContainerComponent<T>
   #scrollUntilMeasured(scroll: () => void): void {
     this.#rowMeasurer.scrollUntilMeasured(() => {
       scroll();
-      // Its scroll event comes with the next frame
-      this.#scrollTop.set(this.#elementRef.nativeElement.scrollTop);
+      this.#heightBinding?.commit();
       this.#renderNow();
     });
   }

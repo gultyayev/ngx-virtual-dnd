@@ -1,8 +1,24 @@
-import { NgZone, type WritableSignal } from '@angular/core';
+import { NgZone, untracked, type WritableSignal } from '@angular/core';
 
 /** A layout value, or 0 where there is no layout (server rendering leaves them undefined). */
 function layoutValue(value: number): number {
   return Number.isFinite(value) ? value : 0;
+}
+
+/** What keeps a list in step with the size of its element: see `bindResizeObserverHeightSignal`. */
+export interface HeightBinding {
+  /**
+   * Commit the height and scroll position the element has now that the library scrolled it, before
+   * the browser tells them. Its scroll event comes with the next frame, or not at all when the
+   * scroll range kept it where it was. Its ResizeObserver reports in the next frame too: until
+   * then, a list shown for the first time, or one with a max-height whose rows just rendered, has
+   * the height it had before. A hidden element has a height of 0, and keeps what it showed.
+   *
+   * Render the rows right after this: those reports then find nothing changed, and render nothing.
+   */
+  commit(): void;
+  /** Stop following the element. */
+  stop(): void;
 }
 
 /**
@@ -70,17 +86,13 @@ export function bindResizeObserverHeightSignal(options: {
   minDeltaPx?: number;
   scrollTop?: WritableSignal<number>;
   onCommit?: () => void;
-}): () => void {
+}): HeightBinding {
   const { element, ngZone, height, minDeltaPx = 1, scrollTop, onCommit } = options;
-
-  if (typeof ResizeObserver === 'undefined') {
-    height.set(layoutValue(element.clientHeight));
-    return () => undefined;
-  }
-
   let observer: ResizeObserver | null = null;
 
   ngZone.runOutsideAngular(() => {
+    // Server rendering has none
+    if (typeof ResizeObserver === 'undefined') return;
     observer = new ResizeObserver(() => {
       // Hidden from layout: keep what it showed, for when it shows again
       if (element.getClientRects().length === 0) {
@@ -108,8 +120,26 @@ export function bindResizeObserverHeightSignal(options: {
 
   height.set(layoutValue(element.clientHeight));
 
-  return () => {
-    observer?.disconnect();
-    observer = null;
+  return {
+    commit: () => {
+      scrollTop?.set(element.scrollTop);
+      const { clientHeight } = element;
+      // Untracked: consumers may call this from an effect of theirs
+      if (clientHeight === 0 || clientHeight === untracked(height)) return;
+      height.set(clientHeight);
+      // The observer says nothing when the element is back at the size it reported last. Observed
+      // anew, it reports any. Not right here: in the callback of another observer, the browser
+      // would raise a ResizeObserver loop error.
+      ngZone.runOutsideAngular(() =>
+        requestAnimationFrame(() => {
+          observer?.unobserve(element);
+          observer?.observe(element);
+        }),
+      );
+    },
+    stop: () => {
+      observer?.disconnect();
+      observer = null;
+    },
   };
 }
