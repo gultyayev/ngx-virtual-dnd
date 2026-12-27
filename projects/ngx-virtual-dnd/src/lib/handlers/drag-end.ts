@@ -76,12 +76,17 @@ export function endDrag(
   const { dragState, ngZone } = services;
   const event = createDragEndEvent(services, host, end);
   release?.();
+  // A dragEnd listener can end the drag itself, or start another one, which goes on
+  let isOver = false;
+  dragState.onDragEnded(() => (isOver = true));
   ngZone.run(() => {
     host.onDragEnd(event);
-    if (end.cancelled) {
-      dragState.cancelDrag();
-    } else {
-      dragState.endDrag();
+    if (!isOver) {
+      if (end.cancelled) {
+        dragState.cancelDrag();
+      } else {
+        dragState.endDrag();
+      }
     }
     after?.();
   });

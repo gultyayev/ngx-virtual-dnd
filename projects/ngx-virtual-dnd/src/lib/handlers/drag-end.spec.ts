@@ -16,6 +16,7 @@ describe('drag end', () => {
         sourceDroppableId: () => sourceDroppableId,
         activeDroppableId: () => 'list',
         placeholderIndex: () => 4,
+        onDragEnded: vi.fn(),
         endDrag: vi.fn(),
         cancelDrag: vi.fn(),
       },

@@ -37,7 +37,7 @@ Example: `[A, B, C, D]`, dragging B (source 1) to the end. Placeholder index 4, 
 | `handlers/drag-source.ts`                     | Picking up: measure the item, its list and source index before it's hidden (`measureDragSource`), clone the preview and build the `DraggedItem` and `dragStart` event; then follow the item through plain rows, cancelling once no row renders it (`followSourceIndex`) (both modalities) |
 | `handlers/drag-end.ts`                        | Ending: the `dragEnd` event (live or picked-up item, source list, insertion index) and the order dragEnd → drag-state end (synchronous drop) → focus restore, in one zone entry (both modalities)                                                                                         |
 
-A session ends once, whoever ends it. `drop()` and `cancel()` stop what it runs, emit `dragEnd`, then end the drag state; `destroy()` is a cancel that leaves the focus alone. When the app ends the drag state itself (`cancelDrag()`/`endDrag()`), or replaces the drag (`startDrag()`), its `onDragEnded` hook only stops what it runs. `drag-gestures.spec.ts` tests every way a drag can end.
+A session ends once, whoever ends it. `drop()` and `cancel()` stop what it runs, emit `dragEnd`, then end the drag state, unless a `dragEnd` listener did: a drag it starts goes on. `destroy()` is a cancel that leaves the focus alone. When the app ends the drag state itself (`cancelDrag()`/`endDrag()`), or replaces the drag (`startDrag()`), its `onDragEnded` hook only stops what it runs. `drag-gestures.spec.ts` tests every way a drag can end.
 
 Keep modality-specific behaviour (thresholds, navigation, focus) in its session; move a decision into `DragSession` or the shared functions only when both modalities make it the same way.
 

@@ -106,6 +106,12 @@ describe('DragGestures', () => {
     keyboard: (): void => gestures.startKeyboardDrag(),
   };
 
+  const drop = {
+    mouse: (): boolean => document.dispatchEvent(mouse('mouseup', 20, 30)),
+    touch: (): boolean => document.dispatchEvent(touch('touchend', 20, 30)),
+    keyboard: (): boolean => press('Enter'),
+  };
+
   const hidePage = (): void => {
     Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true });
     try {
@@ -250,6 +256,28 @@ describe('DragGestures', () => {
         expect(services.dragState.draggedItem()?.data).toBe('a group');
         expect(host.onDragEnd).not.toHaveBeenCalled();
       });
+
+      for (const cancelled of [false, true]) {
+        it(`leaves alone the drag the app starts in the dragEnd of a ${cancelled ? 'cancel' : 'drop'}`, () => {
+          start[gesture]();
+          const deliverDrop = vi.spyOn(TestBed.inject(DroppableRegistryService), 'deliverDrop');
+          const item = services.dragState.draggedItem()!;
+          // The same item, picked up again
+          vi.mocked(host.onDragEnd).mockImplementation(() =>
+            services.dragState.startDrag(item, undefined, undefined, null, 'list'),
+          );
+
+          if (cancelled) gestures.cancel();
+          else drop[gesture]();
+
+          expect(host.onDragEnd).toHaveBeenCalledTimes(1);
+          expect(host.onDragEnd).toHaveBeenCalledWith(expect.objectContaining({ cancelled }));
+          expect(services.dragState.draggedItem()).toBe(item);
+          expect(services.dragState.isKeyboardDrag()).toBe(false);
+          expect(deliverDrop).not.toHaveBeenCalled();
+          services.dragState.cancelDrag();
+        });
+      }
 
       it('leaves the drag of another item alone once it has ended', () => {
         start[gesture]();
