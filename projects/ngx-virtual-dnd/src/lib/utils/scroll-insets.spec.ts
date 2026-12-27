@@ -2,6 +2,8 @@ import {
   noteScrollPositions,
   pageHeight,
   readScrollInset,
+  revealRange,
+  revealRangeAround,
   revealSideways,
   scrollAncestors,
   showsIn,
@@ -308,6 +310,10 @@ describe('visible part of an element', () => {
 
   describe('a list in a page that scrolls', () => {
     const page = document.documentElement;
+    const reveals = [
+      { name: 'revealRange', reveal: revealRange },
+      { name: 'revealRangeAround', reveal: revealRangeAround },
+    ];
 
     /** Rows of `rowsHeight` px in a list of 200 by 200px, in a panel 2000px down the page */
     function listInPage(rowsHeight: number) {
@@ -327,6 +333,54 @@ describe('visible part of an element', () => {
     }
 
     afterEach(() => window.scrollTo(0, 0));
+
+    it.each(reveals.flatMap((by) => [50, 400].map((height) => ({ ...by, height }))))(
+      'should be scrolled into view as far as it shows a slot of $height px ($name)',
+      ({ reveal, height }) => {
+        const { list } = listInPage(250);
+        list.scrollTop = 50;
+        window.scrollBy(0, list.getBoundingClientRect().bottom - page.clientHeight - 80);
+
+        // The slot after its last row, for which it has no room before the placeholder renders
+        const { top, bottom } = list.getBoundingClientRect();
+        const slotTop = Math.max(top, bottom + 50 - height);
+        reveal(list, slotTop, slotTop + height);
+
+        expect(list.getBoundingClientRect().bottom).toBe(page.clientHeight);
+      },
+    );
+
+    it.each(reveals)('should not scroll the page behind a panel it is in ($name)', ({ reveal }) => {
+      const { list, panel } = listInPage(900);
+      // Half out of the window at its lower right corner
+      const { clientWidth, clientHeight } = page;
+      panel.style.cssText = `position: fixed; left: ${clientWidth - 100}px; top: ${clientHeight - 100}px`;
+      window.scrollTo(300, 500);
+
+      const { bottom } = list.getBoundingClientRect();
+      reveal(list, bottom - 50, bottom);
+      revealSideways(list);
+
+      expect([window.scrollX, window.scrollY]).toEqual([300, 500]);
+    });
+
+    // Such as a page that slides in: what is fixed in it moves along, and scrolls with it, too
+    it.each(reveals)(
+      'should scroll the page for a panel that a transformed element holds ($name)',
+      ({ reveal }) => {
+        const { list, panel } = listInPage(900);
+        panel.parentElement!.style.transform = 'translateX(0)';
+        const { clientWidth, clientHeight } = page;
+        panel.style.cssText = `position: fixed; left: ${clientWidth - 100}px; top: ${clientHeight - 100}px`;
+
+        const { bottom } = list.getBoundingClientRect();
+        reveal(list, bottom - 50, bottom);
+        revealSideways(list);
+
+        const shown = list.getBoundingClientRect();
+        expect([shown.right, shown.bottom]).toEqual([clientWidth, clientHeight]);
+      },
+    );
 
     it('should tell a scroll of the user from one that keeps it in place', () => {
       const { list, above } = listInPage(900);

@@ -307,6 +307,28 @@ export function revealDelta(top: number, bottom: number): number {
 }
 
 /**
+ * The element around `element` whose scrolling can move it. One with `position: fixed` (a modal
+ * dialog) stays where it is when the page behind it scrolls, unless an element around it holds it
+ * (by a transform, say): its `offsetParent`.
+ */
+function parentItScrollsWith(element: Element): Element | null {
+  return getComputedStyle(element).position === 'fixed'
+    ? ((element as Partial<HTMLElement>).offsetParent ?? null)
+    : parentAcrossShadow(element);
+}
+
+/**
+ * The part of the range `top`..`bottom` to show in what is around a list that shows `view`, once
+ * the list has scrolled. What is still below the view (a slot after the last row, before the
+ * placeholder makes room for it) shows once the list can scroll there, and not before.
+ */
+function rangeInView(view: DOMRect | null, top: number, bottom: number): [number, number] {
+  return view && bottom > view.bottom
+    ? [Math.max(view.top, top - (bottom - view.bottom)), view.bottom]
+    : [top, bottom];
+}
+
+/**
  * Scroll the containers around `element` (itself included), nearest first and the page last, so
  * the vertical range `top`..`bottom` (viewport px) shows in the part of each nothing pinned over
  * its edges covers (see `uncoveredRect`), and of the scroll containers around it as far as they
@@ -317,7 +339,7 @@ export function revealRange(element: Element, top: number, bottom: number): void
   for (
     let container: Element | null = element;
     container;
-    container = parentAcrossShadow(container)
+    container = parentItScrollsWith(container)
   ) {
     if (!scrollsVertically(container)) {
       continue;
@@ -349,14 +371,14 @@ export function revealRange(element: Element, top: number, bottom: number): void
       shownBottom = own.bottom;
     }
     const delta = revealDelta(top - shownTop, bottom - shownBottom);
-    if (delta === 0) {
-      continue;
+    if (delta !== 0) {
+      const before = container.scrollTop;
+      scrollAtOnce(container, { top: before + delta });
+      const moved = container.scrollTop - before;
+      top -= moved;
+      bottom -= moved;
     }
-    const before = container.scrollTop;
-    scrollAtOnce(container, { top: before + delta });
-    const moved = container.scrollTop - before;
-    top -= moved;
-    bottom -= moved;
+    [top, bottom] = rangeInView(own, top, bottom);
   }
 }
 
@@ -382,9 +404,9 @@ function scrollsSideways(element: Element): boolean {
 export function revealSideways(list: Element): void {
   let { left, right } = list.getBoundingClientRect();
   for (
-    let container = parentAcrossShadow(list);
+    let container = parentItScrollsWith(list);
     container;
-    container = parentAcrossShadow(container)
+    container = parentItScrollsWith(container)
   ) {
     if (!scrollsSideways(container)) {
       continue;
@@ -438,8 +460,8 @@ export function noteScrollPositions(scroller: Element, list: Element): () => boo
  * shows still covers the range (a page's sticky header over the list's first slot).
  */
 export function revealRangeAround(element: Element, top: number, bottom: number): void {
-  const parent = parentAcrossShadow(element);
+  const parent = parentItScrollsWith(element);
   if (parent) {
-    revealRange(parent, top, bottom);
+    revealRange(parent, ...rangeInView(uncoveredRect(element), top, bottom));
   }
 }
