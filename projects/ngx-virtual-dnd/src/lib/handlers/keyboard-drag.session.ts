@@ -152,7 +152,7 @@ export class KeyboardDragSession extends DragSession {
    * Firefox leaves it cut off by an edge. In a scroll container of the app's own, the list renders
    * the item only once that has told its new position, in the scroll event of the next frame: go
    * again after that. An item its list doesn't have (the app took it elsewhere) leaves the focus to
-   * the first one rendered.
+   * the first one in view.
    *
    * What the app has focused by then keeps the focus, such as an editor it opened for the item. What
    * was `focused` as the drag ended doesn't: right after the pick-up, that is still the item.
@@ -196,7 +196,13 @@ export class KeyboardDragSession extends DragSession {
             ngZone.runOutsideAngular(() => requestAnimationFrame(goAgain));
             return;
           }
-          (item ?? list?.querySelector<HTMLElement>('[data-draggable-id]'))?.focus();
+          if (item) {
+            item.focus();
+          } else if (list) {
+            // Without the item the list stays where it is. The browser would scroll to the end of a
+            // row that is only partly in view
+            dragIndexCalculator.firstItemInView(list)?.focus({ preventScroll: true });
+          }
         },
       },
       { injector: envInjector },

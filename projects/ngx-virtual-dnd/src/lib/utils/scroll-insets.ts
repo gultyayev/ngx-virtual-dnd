@@ -247,12 +247,15 @@ function inTopLayer(element: Element): boolean {
 }
 
 /**
- * Whether the box `rect` (viewport px), laid out in `scroller`, shows: neither that element, when it
- * scrolls, nor a scroll container around it hides all of its height, but for a sliver (a row that
- * ends right at an edge can reach a fraction of a pixel past it). Nor all of it does an element
- * that clips its overflow, from `inside` (the list the box is in) out, or the viewport.
+ * What shows of the box `rect` (viewport px), laid out in `scroller`: the part that neither that
+ * element, when it scrolls, nor a scroll container around it hides, nor an element that clips its
+ * overflow, from `inside` (the list the box is in) out, nor the viewport. Null when nothing does.
  */
-export function showsIn(scroller: Element, rect: DOMRect, inside: Element = scroller): boolean {
+export function shownPart(
+  scroller: Element,
+  rect: DOMRect,
+  inside: Element = scroller,
+): DOMRect | null {
   const ancestors = scrollAncestors(scroller);
   let shown = clipToScrollContainers(
     // An empty placeholder has no width in a flex column that doesn't stretch it
@@ -266,6 +269,15 @@ export function showsIn(scroller: Element, rect: DOMRect, inside: Element = scro
   if (view) {
     shown = intersectRects(shown, new DOMRect(0, 0, view.innerWidth, view.innerHeight));
   }
+  return shown;
+}
+
+/**
+ * Whether the box `rect` shows (see `shownPart`), with more than a sliver: a row that ends right at
+ * an edge can reach a fraction of a pixel past it.
+ */
+export function showsIn(scroller: Element, rect: DOMRect, inside: Element = scroller): boolean {
+  const shown = shownPart(scroller, rect, inside);
   return shown !== null && shown.height > 1;
 }
 

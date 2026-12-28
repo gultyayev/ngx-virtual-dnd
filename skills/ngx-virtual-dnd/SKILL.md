@@ -491,7 +491,7 @@ Useful signals: `isDragging`, `draggedItem`, `draggedItemId`, `sourceDroppableId
 - `Space` and `Enter` act once per press (auto-repeat is ignored): holding the key that picked an item up doesn't drop it. The keys that move the target repeat while held.
 - The keys a drag uses don't reach the page's own listeners: the `Escape` that cancels a drag (pointer or keyboard) leaves a dialog around the list open. While the focus is in a text field, `select`, checkbox or editable content outside the item, keys go there and only `Escape` acts on the drag.
 - A list disabled or hidden (`display: none`, `visibility: hidden`) after a keyboard drag moved into it takes no drop: `Space` or `Enter` ends the drag with no destination, and focus returns to the item in its own list.
-- Managed automatically: `tabindex` (`0`, or `-1` when disabled) on draggables, and focus returns to the moved item after a keyboard drag, unless your app focuses something else when the drag ends.
+- Managed automatically: `tabindex` (`0`, or `-1` when disabled) on draggables, and focus returns to the moved item after a keyboard drag (or goes to the first item in view when your app took it out of the list), unless your app focuses something else when the drag ends.
 - The library also sets `aria-grabbed` on draggables and `aria-dropeffect="move"` on droppables, but both are deprecated since ARIA 1.1 and most screen readers ignore them: add instructions and announcements yourself.
 
 **Instructions.** Nothing tells a screen reader user that Space picks an item up. Describe the keys in a hidden element and reference it from every draggable with `aria-describedby`.

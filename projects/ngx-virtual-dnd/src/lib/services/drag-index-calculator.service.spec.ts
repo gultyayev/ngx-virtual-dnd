@@ -597,6 +597,37 @@ describe('DragIndexCalculatorService', () => {
     });
   });
 
+  describe('firstItemInView', () => {
+    /** A list that shows 100px at once, `top` px down the page. A row without a height is hidden */
+    const listOf = (top: number, heights: (number | null)[], scrollTop: number): HTMLElement => {
+      const list = document.createElement('div');
+      list.setAttribute('data-droppable-id', 'rows');
+      list.style.cssText = `position: fixed; top: ${top}px; width: 100px; height: 100px; overflow: auto`;
+      heights.forEach((height, i) => {
+        const row = list.appendChild(document.createElement('div'));
+        row.setAttribute('data-draggable-id', `row-${i}`);
+        row.style.cssText = height === null ? 'display: none' : `height: ${height}px`;
+      });
+      document.body.append(list);
+      onTestFinished(() => list.remove());
+      list.scrollTop = scrollTop;
+      return list;
+    };
+
+    it.each([
+      ['starts in view', 0, [40, 40, 40, 40], 30, 'row-1'],
+      ['starts at the edge, but for a fraction of a pixel', 0, [39.6, 40, 40, 40], 40, 'row-1'],
+      ['shows, not a hidden one', 0, [null, 40, 40, 40], 0, 'row-1'],
+      ['shows, not a collapsed one', 0, [40, 0, 40, 40, 40], 30, 'row-2'],
+      ['covers the view, when none starts in it', 0, [40, 300, 40], 80, 'row-1'],
+      ['the list has, when it is out of view', -200, [40, 40, 40, 40], 40, 'row-0'],
+    ])('is the first one that %s', (_, top, heights, scrollTop, expected) => {
+      const item = service.firstItemInView(listOf(top, heights, scrollTop));
+
+      expect(item?.getAttribute('data-draggable-id')).toBe(expected);
+    });
+  });
+
   describe('constrained edge snap on a scrollable list', () => {
     // 50 rows of 50px in a 400px list: max scrollTop = 2500 - 400 = 2100.
     const ROW = 50;

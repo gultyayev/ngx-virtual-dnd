@@ -15,6 +15,7 @@ import {
   revealRange,
   revealRangeAround,
   scrollAncestors,
+  shownPart,
   showsIn,
   uncoveredRect,
   visibleRect,
@@ -340,6 +341,29 @@ export class DragIndexCalculatorService {
     }
     this.clearCache();
     return index >= 0;
+  }
+
+  /**
+   * The first item of a droppable that starts in view, or else the one that covers the view (a row
+   * taller than it), or else its first one. For after a drag, as `revealItem`.
+   */
+  firstItemInView(droppableElement: HTMLElement): HTMLElement | undefined {
+    const { scrollContainer } = this.#resolveDroppable(droppableElement);
+    this.clearCache();
+    const listRect = droppableElement.getBoundingClientRect();
+    const shown = shownPart(scrollContainer, listRect, droppableElement);
+    const items = listItems(droppableElement);
+    if (!shown) return items[0];
+    let covering: HTMLElement | undefined;
+    for (const item of items) {
+      const { top, bottom } = item.getBoundingClientRect();
+      // A hidden or collapsed row has no height
+      if (bottom <= top || bottom <= shown.top || top >= shown.bottom) continue;
+      // A row right at the edge can start a fraction of a pixel past it
+      if (top > shown.top - 1) return item;
+      covering ??= item;
+    }
+    return covering ?? items[0];
   }
 
   /**

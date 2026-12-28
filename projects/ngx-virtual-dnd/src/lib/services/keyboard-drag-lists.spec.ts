@@ -303,6 +303,61 @@ describe('KeyboardDragService (in each kind of list)', () => {
     },
   );
 
+  // It deletes the item, say, or adds it to the list once the server has answered
+  it.each([...VIRTUAL_LISTS, ...PLAIN_LISTS])(
+    'keeps %s where it is, with the focus on a row in view, when the app takes the dropped item out',
+    async (kind) => {
+      const host = await render(kind);
+      host.onDrop = ({ source }) =>
+        host.rows.update((rows) => rows.filter((_, i) => i !== source.index));
+      await pickUpItem('row-0');
+      moveToIndex(10);
+      await settle();
+      const { scrollTop } = scroller();
+      expect(scrollTop).toBeGreaterThan(0);
+
+      press(' ');
+      await settle();
+
+      expect(scroller().scrollTop).toBe(scrollTop);
+      expectFocusInView(focused().id!);
+    },
+  );
+
+  it.each([...VIRTUAL_LISTS, ...PLAIN_LISTS])(
+    'focuses the row that covers all of %s when the app takes the dropped item out',
+    async (kind) => {
+      const host = await render(kind, [...Array(12).fill(50), 420]);
+      host.onDrop = ({ source }) =>
+        host.rows.update((rows) => rows.filter((_, i) => i !== source.index));
+      await pickUpItem('row-3');
+      press('End');
+      await settle();
+
+      press(' ');
+      await settle();
+
+      expect(focused()).toEqual({ id: 'row-12', top: -220, bottom: 200 });
+    },
+  );
+
+  it.each([...VIRTUAL_LISTS, ...PLAIN_LISTS, OWN_SCROLL_LIST])(
+    'leaves %s in place when the row that gets the focus instead ends below it',
+    async (kind) => {
+      const host = await render(kind, [150, 150, 150, 150, 180, 150, 150, 150]);
+      host.onDrop = ({ source }) =>
+        host.rows.update((rows) => rows.filter((_, i) => i !== source.index));
+      await pickUpItem('row-0');
+      moveToIndex(3);
+      await settle();
+
+      press(' ');
+      await settle();
+
+      expect(focused()).toEqual({ id: 'row-4', top: 50, bottom: 230 });
+    },
+  );
+
   // The rows there are only measured after the drop, at more than twice the 50px estimated
   it.each(
     [...VIRTUAL_LISTS, OWN_SCROLL_LIST, ...PLAIN_LISTS].flatMap((kind) =>

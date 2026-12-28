@@ -81,6 +81,7 @@ describe('KeyboardDragSession', () => {
       getStrategyForDroppable: vi.fn().mockReturnValue({ findIndexAtOffset: () => 0 }),
       warnIfNotItemHeight: vi.fn(),
       revealItem: vi.fn().mockReturnValue(false),
+      firstItemInView: vi.fn((list: HTMLElement) => list.querySelector('[data-draggable-id]')),
     };
 
     mockElementClone = {
