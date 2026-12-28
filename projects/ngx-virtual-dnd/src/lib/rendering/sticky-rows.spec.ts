@@ -32,7 +32,8 @@ const LISTS = [
           class="scroller"
           droppableId="list"
           [items]="ids"
-          [itemHeight]="50"
+          [itemHeight]="estimate() ?? 50"
+          [dynamicItemHeight]="estimate() !== null"
           [itemIdFn]="idOf"
           [itemTemplate]="controlFlow() ? controlFlowRow : row"
           [stickyItemIds]="stickyIds()"
@@ -46,7 +47,8 @@ const LISTS = [
               let id of ids;
               let first = first;
               let last = last;
-              itemHeight: 50;
+              itemHeight: estimate() ?? 50;
+              dynamicItemHeight: estimate() !== null;
               trackBy: trackById;
               stickyItemIds: stickyIds();
               droppableId: 'list'
@@ -60,7 +62,11 @@ const LISTS = [
         </div>
       }
       @case ('vdnd-virtual-viewport') {
-        <vdnd-virtual-viewport class="scroller" [itemHeight]="50">
+        <vdnd-virtual-viewport
+          class="scroller"
+          [itemHeight]="estimate() ?? 50"
+          [dynamicItemHeight]="estimate() !== null"
+        >
           <div
             *vdndVirtualFor="
               let id of ids;
@@ -77,7 +83,10 @@ const LISTS = [
       }
       @case ('vdnd-virtual-content') {
         <div class="scroller" vdndScrollable>
-          <vdnd-virtual-content [itemHeight]="50">
+          <vdnd-virtual-content
+            [itemHeight]="estimate() ?? 50"
+            [dynamicItemHeight]="estimate() !== null"
+          >
             <div
               *vdndVirtualFor="
                 let id of ids;
@@ -119,6 +128,8 @@ class StickyRowsHostComponent {
   readonly trackById = (_index: number, id: string): string => id;
   readonly stickyIds = signal(['22']);
   readonly controlFlow = signal(false);
+  /** The list measures its rows, and counts those it has not rendered yet at this height */
+  readonly estimate = signal<number | null>(null);
 }
 
 describe.each(LISTS)('sticky rows (%s)', (list) => {
@@ -203,6 +214,13 @@ describe.each(LISTS)('sticky rows (%s)', (list) => {
     await fixture.whenStable();
 
     expect(rows()).toEqual(inPlace(3, 22, ...range(37, 49), 70));
+  });
+
+  it('move with the measured heights of the rows before them', async () => {
+    fixture.componentInstance.estimate.set(52);
+
+    // Rows 0-9 render, and 12 more are before it
+    await expect.poll(() => topOf(row('22')!)).toBe(10 * 50 + 12 * 52);
   });
 
   if (list === 'vdndScrollable') {

@@ -851,6 +851,8 @@ export class VirtualScrollContainerComponent<T>
     const padding = `${this.rowsBottomSpace()}px`;
     const rendersPlaceholder = this.#rowWindow.placeholderSlot() >= 0;
     const placeholderHeight = rendersPlaceholder ? this.placeholderHeight() : 0;
+    // A sticky row out of view moves with the measured heights of the rows before it
+    if (this.stickyItemIds().length > 0) this.#strategy().version();
 
     // Untracked: the signals the rows' templates read must not become this effect's
     untracked(() => {
