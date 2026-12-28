@@ -46,6 +46,7 @@ import { createRowMeasurer, MeasurableRow } from '../rendering/row-measurer';
 import { createScrollRequest } from '../rendering/scroll-request';
 import { RowEntry, RowRenderer } from '../rendering/row-renderer';
 import { createRowWindow } from '../rendering/row-window';
+import { createStickyRows } from '../rendering/sticky-rows';
 import { refreshDragOnScrollInsetChange } from '../utils/scroll-insets-refresh';
 import {
   clipToScrollContainers,
@@ -57,36 +58,6 @@ import {
 import { scrollAtOnce } from '../utils/scroll-at-once';
 import { noteScrollCall } from '../utils/scroll-calls';
 import { untrackedInZone } from '../utils/viewport-changes';
-
-// Record only the declarations we change. A later binding on the row takes precedence.
-function liftRow(style: CSSStyleDeclaration) {
-  const saved = ['position', 'left', 'right', 'top'].map((property) => ({
-    property,
-    value: style.getPropertyValue(property),
-    priority: style.getPropertyPriority(property),
-  }));
-  const applied: Record<string, string> = { position: 'absolute', left: '0px', right: '0px' };
-  Object.assign(style, applied);
-  return {
-    move(top: string) {
-      if (applied['top'] !== undefined && style.top !== applied['top']) return;
-      if (applied['top'] !== top) {
-        style.top = top;
-        applied['top'] = style.top;
-      }
-    },
-    restore() {
-      for (const { property, value, priority } of saved) {
-        if (
-          style.getPropertyValue(property) === applied[property] &&
-          !style.getPropertyPriority(property)
-        ) {
-          style.setProperty(property, value, priority);
-        }
-      }
-    },
-  };
-}
 
 /**
  * Context provided to the item template.
@@ -268,9 +239,6 @@ export class VirtualScrollContainerComponent<T>
   /** The content wrapper's bottom padding last set (see #render) */
   #contentPaddingSet: string | null = null;
 
-  /** Sticky rows outside the rendered range, out of the rows' flow (see #placeStickyRows) */
-  #liftedRows = new Map<HTMLElement, ReturnType<typeof liftRow>>();
-
   /** Template for rendering each item - passed as input instead of content child for reliability */
   itemTemplate = input.required<TemplateRef<VirtualScrollItemContext<T>>>();
 
@@ -442,6 +410,14 @@ export class VirtualScrollContainerComponent<T>
     placeholderIndex: () => this.placeholderIndex(),
     placeholderHeight: () => this.placeholderHeight(),
     excludedIndex: () => this.#draggedItemIndex(),
+  });
+
+  /** Places the sticky rows outside the rendered range */
+  readonly #placeStickyRows = createStickyRows({
+    rowWindow: this.#rowWindow,
+    strategy: this.#strategy,
+    rows: () => this.#rowRenderer.rows,
+    draggedIndex: () => this.#draggedItemIndex(),
   });
 
   /** Renders the rows of a scroll or resize that the browser tells, before it paints it */
@@ -927,37 +903,6 @@ export class VirtualScrollContainerComponent<T>
   }
 
   /**
-   * Take each sticky row outside the rendered range out of the rows' flow, to its own place: in
-   * the flow it would show after the last row, and make the list a row longer. Back in the range,
-   * it joins the flow again. Placed, not hidden: it stays rendered to keep its state, such as the
-   * focus of a field in it.
-   */
-  #placeStickyRows(): void {
-    // The automatic sticky row is already hidden by its draggable and takes no space.
-    if (!this.#liftedRows.size && !this.stickyItemIds().length) return;
-    const { start, end } = this.#rowWindow.range();
-    // The content wrapper, in which they are placed, starts there
-    const wrapperOffset = this.#strategy().getOffsetForIndex(start);
-    const lifted = new Map<HTMLElement, ReturnType<typeof liftRow>>();
-    for (const { view } of this.#rowRenderer.rows) {
-      const { index, isSticky } = view.context;
-      if (!isSticky || (index >= start && index <= end) || index === this.#draggedItemIndex())
-        continue;
-      const element = view.rootNodes.find(
-        (node: Node): node is HTMLElement => node.nodeType === Node.ELEMENT_NODE,
-      );
-      if (!element) continue;
-      const row = this.#liftedRows.get(element) ?? liftRow(element.style);
-      lifted.set(element, row);
-      row.move(`${this.#rowWindow.rowOffset(index) - wrapperOffset}px`);
-    }
-    for (const [element, row] of this.#liftedRows) {
-      if (!lifted.has(element)) row.restore();
-    }
-    this.#liftedRows = lifted;
-  }
-
-  /**
    * Put the placeholder before the item at `index`, or take it out of the DOM (-1). It is a
    * DragPlaceholderComponent of its own, outside this view: moving it or setting its height checks
    * no row.
@@ -981,7 +926,6 @@ export class VirtualScrollContainerComponent<T>
   }
 
   ngOnDestroy(): void {
-    for (const row of this.#liftedRows.values()) row.restore();
     this.#scrollCleanup?.();
     this.#heightBinding?.stop();
     this.#rowRenderer.destroy();

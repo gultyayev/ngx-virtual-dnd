@@ -83,6 +83,22 @@ class StickyRowHostComponent extends RowsHost {}
 @Component({
   selector: 'vdnd-hydration-root',
   template: `
+    <vdnd-virtual-viewport data-scroller [itemHeight]="50">
+      <div
+        *vdndVirtualFor="let row of rows; trackBy: trackById; stickyItemIds: ['row-15']"
+        data-row
+      >
+        {{ row.id }}
+      </div>
+    </vdnd-virtual-viewport>
+  `,
+  imports: [VirtualViewportComponent, VirtualForDirective],
+})
+class ViewportStickyRowHostComponent extends RowsHost {}
+
+@Component({
+  selector: 'vdnd-hydration-root',
+  template: `
     <p data-static>Static</p>
     <div vdndGroup="hydration">
       <vdnd-sortable-list
@@ -304,15 +320,19 @@ describe('Client hydration of server-rendered rows', () => {
   });
 
   // Placed by the server, it would keep those styles as if they were the app's own
-  it('lays out a sticky row with the others once it scrolls into view', async () => {
-    const { document: doc, serverTexts } = await hydrate(StickyRowHostComponent);
-    expect(serverTexts).toEqual(Array.from({ length: 10 }, (_, i) => `row-${i}`));
+  it.each([
+    ['vdnd-virtual-scroll', StickyRowHostComponent],
+    ['*vdndVirtualFor in vdnd-virtual-viewport', ViewportStickyRowHostComponent],
+  ])('%s lays out a sticky row with the others once it scrolls into view', async (_name, host) => {
+    const { document: doc, serverTexts } = await hydrate(host);
+    expect(serverTexts).toEqual(serverTexts.map((_, i) => `row-${i}`));
+    expect(serverTexts).not.toContain('row-15');
     const row = Array.from(doc.querySelectorAll<HTMLElement>('[data-row]')).at(-1)!;
     expect(rowText(row)).toBe('row-15');
     expect([row.style.position, row.style.top]).toEqual(['absolute', '750px']);
 
     const scroller = doc.querySelector('[data-scroller]')!;
-    scroller.scrollTop = 600;
+    scroller.scrollTop = 700;
     scroller.dispatchEvent(new doc.defaultView!.Event('scroll'));
     await appRef!.whenStable();
 

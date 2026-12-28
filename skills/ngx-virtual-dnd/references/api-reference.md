@@ -332,6 +332,7 @@ Structural directive that renders only the visible items. Must be inside `vdnd-v
 | `vdndVirtualForTrackBy` | `trackBy` | `(index: number, item: T) => unknown` | - | Yes | Track-by function |
 | `vdndVirtualForItemHeight` | `itemHeight` | `number` | inherited | No* | Item height. *Required when not inside a viewport component |
 | `vdndVirtualForOverscan` | `overscan` | `number` | `3` | No | Overscan buffer |
+| `vdndVirtualForStickyItemIds` | `stickyItemIds` | `readonly string[]` | `[]` | No | IDs (track keys) of rows to keep mounted offscreen, for example one with an open editor |
 | `vdndVirtualForDroppableId` | `droppableId` | `string` | inherited | No | Droppable ID (inherited from parent) |
 | `vdndVirtualForDynamicItemHeight` | `dynamicItemHeight` | `boolean` | `false` | No | Enable dynamic heights (inherited from parent viewport) |
 

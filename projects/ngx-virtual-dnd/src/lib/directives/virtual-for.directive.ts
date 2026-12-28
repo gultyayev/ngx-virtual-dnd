@@ -38,6 +38,7 @@ import { createFrameRender } from '../rendering/frame-render';
 import { createRowMeasurer } from '../rendering/row-measurer';
 import { createScrollRequest } from '../rendering/scroll-request';
 import { createRowWindow, PlaceholderGap } from '../rendering/row-window';
+import { createStickyRows } from '../rendering/sticky-rows';
 import { rootElements, RowEntry, RowRenderer } from '../rendering/row-renderer';
 import { readScrollInset } from '../utils/scroll-insets';
 import { hasViewportChanges, scrollTopForRows } from '../utils/viewport-changes';
@@ -195,6 +196,12 @@ export class VirtualForDirective<T> implements OnInit, OnDestroy {
   vdndVirtualForOverscan = input<number>(3);
 
   /**
+   * IDs (track keys) of rows to keep rendered while they are out of view, for example one with an
+   * open editor. They still scroll with the list.
+   */
+  vdndVirtualForStickyItemIds = input<readonly string[]>([]);
+
+  /**
    * ID of the droppable this directive belongs to.
    * Required for placeholder positioning during drag operations.
    */
@@ -291,6 +298,14 @@ export class VirtualForDirective<T> implements OnInit, OnDestroy {
     excludedIndex: () => this.#excludedDraggedIndex(),
   });
 
+  /** With a viewport, places the sticky rows outside the rendered range */
+  readonly #placeStickyRows = createStickyRows({
+    rowWindow: this.#rowWindow,
+    strategy: this.#strategy,
+    rows: () => this.#rowRenderer.rows,
+    draggedIndex: () => this.#excludedDraggedIndex(),
+  });
+
   /** Renders the rows of a scroll or resize that the scroll container tells, before it is painted */
   readonly #frameRender = createFrameRender({
     rowWindow: this.#rowWindow,
@@ -328,7 +343,8 @@ export class VirtualForDirective<T> implements OnInit, OnDestroy {
 
   /**
    * Every item's track key, in order. Computed once per items change, and only when something
-   * reads it: a dynamic-height strategy or a drag. A fixed-height strategy needs only the count.
+   * reads it: a dynamic-height strategy, a drag or a sticky row. A fixed-height strategy needs only
+   * the count.
    */
   readonly #keySnapshot = computed(() => {
     const items = this.vdndVirtualForOf();
@@ -337,6 +353,13 @@ export class VirtualForDirective<T> implements OnInit, OnDestroy {
     return computed(() => items.map((item, index) => key(index, item)));
   });
   readonly #itemKeys = () => this.#keySnapshot()();
+
+  /** The index of each sticky row. None on a server: it has no state to keep in rows out of view. */
+  readonly #stickyIndices = computed<readonly number[]>(() => {
+    const ids = new Set<unknown>(this.#isBrowser ? this.vdndVirtualForStickyItemIds() : []);
+    if (ids.size === 0) return [];
+    return this.#itemKeys().flatMap((key, index) => (ids.has(key) ? [index] : []));
+  });
 
   /**
    * Index of the dragged item in this list (-1 if not present or not dragging). The index where
@@ -642,6 +665,7 @@ export class VirtualForDirective<T> implements OnInit, OnDestroy {
     const gap = this.#rowWindow.gap();
     const placeholderSlot = this.#rowWindow.placeholderSlot();
     const rowsHeight = this.#rowWindow.rowsHeight();
+    const stickyIndices = this.#stickyIndices();
 
     // Everything the rows and the placeholder are rendered from. While none of it changed there
     // is nothing to do: the effect's run after #frameRender rendered a change in its scroll event.
@@ -658,6 +682,7 @@ export class VirtualForDirective<T> implements OnInit, OnDestroy {
       gap,
       placeholderSlot,
       rowsHeight,
+      stickyIndices,
     ];
     const previous = this.#rendered;
     if (rendered.every((value, i) => Object.is(value, previous[i]))) return;
@@ -675,13 +700,17 @@ export class VirtualForDirective<T> implements OnInit, OnDestroy {
       items,
       start,
       end,
-      shouldKeepDragged ? draggedIndex : -1,
+      shouldKeepDragged ? [...stickyIndices, draggedIndex] : stickyIndices,
     );
     this.#rowRenderer.render(this.#viewContainer, this.#templateRef, rows, {
       recycle: true,
       viewCheckPending: false,
     });
-    this.#positionRows();
+    if (this.#useViewportPositioning) {
+      this.#placeStickyRows();
+    } else {
+      this.#positionRows();
+    }
     this.#rowMeasurer.update();
     this.#renderPlaceholder(placeholderSlot, gap);
   }
@@ -692,7 +721,6 @@ export class VirtualForDirective<T> implements OnInit, OnDestroy {
    * nodes of a row whose root is in a control flow block (`@if`), or replaces them.
    */
   #positionRows(): void {
-    if (this.#useViewportPositioning) return;
     for (const { view } of this.#rowRenderer.rows) {
       if (view.destroyed) continue;
       this.#positionRow(view, this.#rowWindow.rowOffset(view.context.index));
@@ -724,14 +752,15 @@ export class VirtualForDirective<T> implements OnInit, OnDestroy {
   }
 
   /**
-   * The rows to render: those in range, and the dragged item's (its index, or -1) when it is
-   * scrolled out of range.
+   * The rows to render: those in range, and those of `keptIndices` outside it (sticky rows and the
+   * dragged item's). In the order of the items, so a row stays where it is in the DOM while it
+   * scrolls in and out of the range: moved, it would lose the focus of a field in it.
    */
   #calculateRowsToRender(
     items: T[],
     start: number,
     end: number,
-    draggedIndex: number,
+    keptIndices: readonly number[],
   ): RowEntry<VirtualForContext<T>>[] {
     const trackByFn = this.vdndVirtualForTrackBy();
     const count = items.length;
@@ -751,15 +780,15 @@ export class VirtualForDirective<T> implements OnInit, OnDestroy {
       addRow(key, i, i === start, i === end);
     }
 
-    // Keep dragged item view alive when scrolled out of range
-    if (draggedIndex >= 0 && (draggedIndex < start || draggedIndex > end)) {
-      const key = trackByFn(draggedIndex, items[draggedIndex]);
-      if (!keys.has(key)) {
-        addRow(key, draggedIndex, draggedIndex === 0, draggedIndex === count - 1);
-      }
+    for (const index of keptIndices) {
+      const key = trackByFn(index, items[index]);
+      // In range, or the dragged item's and sticky too
+      if (keys.has(key)) continue;
+      keys.add(key);
+      addRow(key, index, false, false);
     }
 
-    return rows;
+    return rows.sort((a, b) => a.context.index - b.context.index);
   }
 
   /** Only the first item with a key renders, with a warning in dev mode. */

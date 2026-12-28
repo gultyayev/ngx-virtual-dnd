@@ -105,6 +105,7 @@ Structural directive that renders only the visible items. Use it inside `<vdnd-v
 | `dynamicItemHeight` | `boolean`                             | inherited    | Measure rows                                          |
 | `droppableId`       | `string`                              | inherited    | Taken from the enclosing `vdndDroppable`              |
 | `overscan`          | `number`                              | `3`          | Extra rows rendered above and below                   |
+| `stickyItemIds`     | `readonly string[]`                   | `[]`         | Rows to keep rendered while they are out of view      |
 
 Template context (`VirtualForContext<T>`): `$implicit`, `index`, `first`, `last`, `count`.
 
@@ -114,7 +115,7 @@ Template context (`VirtualForContext<T>`): `$implicit`, `index`, `first`, `last`
 
 Get the instance with `viewChild(VirtualForDirective)`. You can call it right after changing the items: the list goes by the ones it renders next. The item's row is there after that render, so focus it in `afterNextRender()`.
 
-It always recycles rows: the view of a row that scrolls out renders a row that scrolls in. See [Row recycling](/guide/features/performance#row-recycling).
+It always recycles rows: the view of a row that scrolls out renders a row that scrolls in. See [Row recycling](/guide/features/performance#row-recycling). Rows in `stickyItemIds` stay rendered, for example [one with an open editor](/guide/features/performance#keep-a-row-rendered).
 
 Used directly in a `vdndScrollable` element (no viewport component), it positions each row absolutely at its offset and opens a gap for the drag placeholder by moving the rows after it down. The rows scroll with the element only if it is their containing block, so when neither the element nor an element between it and the rows is positioned, the directive sets `position: relative` on it.
 

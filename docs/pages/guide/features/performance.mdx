@@ -25,6 +25,18 @@ A scroll step that reuses views checks only the rows that came in (and with `*vd
 
 Turn it on for rows that are costly to create (several components, many elements) and render only from their item.
 
+## Keep a row rendered
+
+A row leaves the DOM when it scrolls out of view, recycled or not. A field in it loses its focus, and text the app has not saved yet is gone. Put the row's ID in `stickyItemIds` to keep it, for example while its editor is open:
+
+```angular-html
+<ng-container *vdndVirtualFor="let task of tasks(); trackBy: trackById; stickyItemIds: editing()">
+  ...
+</ng-container>
+```
+
+The row still scrolls with the list. `<vdnd-virtual-scroll>` has the same input. The row of the dragged item stays without being listed. Every row you list is rendered, so list only those that need it.
+
 ## Overscan
 
 `overscan` is the number of rows rendered beyond the visible area, above and below. The default is `3`.
