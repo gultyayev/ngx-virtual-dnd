@@ -18,12 +18,14 @@ import {
   NgZone,
   OnChanges,
   OnDestroy,
+  PLATFORM_ID,
   signal,
   TemplateRef,
   untracked,
   viewChild,
   ViewContainerRef,
 } from '@angular/core';
+import { isPlatformBrowser } from '@angular/common';
 import { DroppableDirective } from '../directives/droppable.directive';
 import { DragStateService } from '../services/drag-state.service';
 import { AutoScrollConfig, AutoScrollService } from '../services/auto-scroll.service';
@@ -207,6 +209,7 @@ export class VirtualScrollContainerComponent<T>
   readonly #ngZone = inject(NgZone);
   readonly #injector = inject(Injector);
   readonly #environmentInjector = inject(EnvironmentInjector);
+  readonly #isBrowser = isPlatformBrowser(inject(PLATFORM_ID));
 
   /** Cleanup function for scroll listener */
   #scrollCleanup: (() => void) | null = null;
@@ -596,6 +599,9 @@ export class VirtualScrollContainerComponent<T>
       });
       renderedIds.add(id);
     }
+
+    // A server has no state to keep in rows out of view
+    if (!this.#isBrowser) return result;
 
     // Add any sticky items that aren't already rendered
     const missingStickyIndices: { id: string; index: number }[] = [];

@@ -63,6 +63,26 @@ class ScrollContainerHostComponent extends RowsHost {}
 @Component({
   selector: 'vdnd-hydration-root',
   template: `
+    <ng-template #row let-row>
+      <div data-row>{{ row.id }}</div>
+    </ng-template>
+    <vdnd-virtual-scroll
+      data-scroller
+      [items]="rows"
+      [itemHeight]="50"
+      [containerHeight]="300"
+      [itemIdFn]="rowId"
+      [itemTemplate]="row"
+      [stickyItemIds]="['row-15']"
+    />
+  `,
+  imports: [VirtualScrollContainerComponent],
+})
+class StickyRowHostComponent extends RowsHost {}
+
+@Component({
+  selector: 'vdnd-hydration-root',
+  template: `
     <p data-static>Static</p>
     <div vdndGroup="hydration">
       <vdnd-sortable-list
@@ -281,5 +301,22 @@ describe('Client hydration of server-rendered rows', () => {
     ['*vdndVirtualFor in a vdndScrollable', StandaloneHostComponent],
   ])('%s keeps the server rows, in order', async (_name, host) => {
     expectServerRowsKept(await hydrate(host));
+  });
+
+  // Placed by the server, it would keep those styles as if they were the app's own
+  it('lays out a sticky row with the others once it scrolls into view', async () => {
+    const { document: doc, serverTexts } = await hydrate(StickyRowHostComponent);
+    expect(serverTexts).toEqual(Array.from({ length: 10 }, (_, i) => `row-${i}`));
+    const row = Array.from(doc.querySelectorAll<HTMLElement>('[data-row]')).at(-1)!;
+    expect(rowText(row)).toBe('row-15');
+    expect([row.style.position, row.style.top]).toEqual(['absolute', '750px']);
+
+    const scroller = doc.querySelector('[data-scroller]')!;
+    scroller.scrollTop = 600;
+    scroller.dispatchEvent(new doc.defaultView!.Event('scroll'));
+    await appRef!.whenStable();
+
+    expect(rowText(row)).toBe('row-15');
+    expect(row.style.cssText).toBe('');
   });
 });
