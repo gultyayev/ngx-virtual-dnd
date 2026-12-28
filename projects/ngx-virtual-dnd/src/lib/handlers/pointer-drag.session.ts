@@ -19,6 +19,8 @@ export interface PointerPickUp {
 
 /** What a hit test needs of the dragged item */
 interface HitTestItem {
+  /** Where the pointer is, no further than the edge of the area the item is kept inside, if any */
+  readonly pointerY?: number;
   readonly grabOffset: GrabOffset | null;
   readonly draggedItemHeight: number;
   readonly sourceDroppableId: string | null;
@@ -168,24 +170,25 @@ export class PointerDragSession extends DragSession {
   /** Move the drag to where the pointer is */
   #update(): void {
     const { autoScroll, dragState, positionCalculator } = this.services;
-    let position = this.#onFreeAxis(this.#pointer);
+    const pointer = this.#onFreeAxis(this.#pointer);
+    let position = pointer;
+    let pointerY = pointer.y;
     if (this.#constraintElement) {
       // The part of the container that shows: content pinned over its edges (scroll insets) and the
       // scroll containers around it can hide part of it
       const shown = constraintRectOf(this.#constraintElement);
       // Autoscroll goes by the pointer, not by the item: its edge zones must be in reach wherever
       // the user grabbed the item
-      autoScroll.setCursorOverride({
-        x: clamp(position.x, shown.left, shown.right),
-        y: clamp(position.y, shown.top, shown.bottom),
-      });
-      position = this.#withItemInside(shown, position);
+      pointerY = clamp(pointer.y, shown.top, shown.bottom);
+      autoScroll.setCursorOverride({ x: clamp(pointer.x, shown.left, shown.right), y: pointerY });
+      position = this.#withItemInside(shown, pointer);
     }
 
     const list = positionCalculator.findDroppableAtPoint(position.x, position.y, this.#group());
     const slot =
       list &&
       this.#slotIn(list, position, {
+        pointerY,
         grabOffset: dragState.grabOffset(),
         draggedItemHeight: dragState.draggedItem()?.height ?? 50,
         sourceDroppableId: dragState.sourceDroppableId(),

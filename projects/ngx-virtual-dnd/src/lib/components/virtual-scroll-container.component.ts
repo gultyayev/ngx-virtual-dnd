@@ -649,6 +649,7 @@ export class VirtualScrollContainerComponent<T>
     // The strategy's items, registration and dragged-item exclusion
     bindListStrategy({
       strategy: this.#strategy,
+      itemHeight: () => this.itemHeight(),
       itemCount: () => this.items().length,
       itemKeys: this.#itemIds,
       keySnapshot: this.#keySnapshot,

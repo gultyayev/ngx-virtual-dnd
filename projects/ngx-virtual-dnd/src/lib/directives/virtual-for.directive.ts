@@ -60,6 +60,9 @@ export interface VirtualForContext<T> {
   count: number;
 }
 
+/** The row height of a list without its `itemHeight`, a mistake the console points out */
+const DEFAULT_ITEM_HEIGHT = 50;
+
 /**
  * Scroll containers given `position: relative` by a `*vdndVirtualFor`: the directives that rely on
  * it, and the inline position to restore once the last of them is destroyed.
@@ -249,10 +252,10 @@ export class VdndVirtualFor<T> implements OnInit, OnDestroy {
       if (isDevMode()) {
         console.warn(
           '[ngx-virtual-dnd] vdndVirtualFor requires itemHeight when not inside a viewport component ' +
-            '(vdnd-virtual-viewport or vdnd-virtual-content). Falling back to 50px.',
+            `(vdnd-virtual-viewport or vdnd-virtual-content). Falling back to ${DEFAULT_ITEM_HEIGHT}px.`,
         );
       }
-      return new FixedHeightStrategy(50);
+      return new FixedHeightStrategy(DEFAULT_ITEM_HEIGHT);
     }
     return createHeightStrategy(height, this.vdndVirtualForDynamicItemHeight());
   });
@@ -427,6 +430,10 @@ export class VdndVirtualFor<T> implements OnInit, OnDestroy {
     // The strategy's items, registration and dragged-item exclusion
     bindListStrategy({
       strategy: this.#strategy,
+      itemHeight: () =>
+        (this.#viewport?.strategy
+          ? this.#viewport.itemHeight()
+          : this.vdndVirtualForItemHeight()) ?? DEFAULT_ITEM_HEIGHT,
       itemCount: () => this.vdndVirtualForOf().length,
       itemKeys: this.#itemIds,
       keySnapshot: this.#keySnapshot,

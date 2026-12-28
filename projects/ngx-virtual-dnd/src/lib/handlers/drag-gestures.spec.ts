@@ -402,6 +402,47 @@ describe('DragGestures', () => {
     other.remove();
   });
 
+  it('tells the hit test where the pointer is when its item is held back in the list', async () => {
+    list.setAttribute('data-constrain-to-container', '');
+    const hitTest = vi.spyOn(services.dragIndexCalculator, 'calculatePlaceholderIndex');
+    pressMouse();
+
+    const { bottom } = list.getBoundingClientRect();
+    document.dispatchEvent(mouse('mousemove', 20, bottom - 1));
+    await nextFrame();
+    await nextFrame();
+
+    const { position, pointerY } = hitTest.mock.lastCall![0];
+    expect(pointerY).toBe(bottom - 1);
+    expect(position.y).toBeLessThan(bottom - 1);
+  });
+
+  it('goes by no point outside the list that holds its item back', async () => {
+    list.setAttribute('data-constrain-to-container', '');
+    const hitTest = vi.spyOn(services.dragIndexCalculator, 'calculatePlaceholderIndex');
+    const autoScroll = vi.spyOn(services.autoScroll, 'setCursorOverride');
+    pressMouse();
+
+    const { top, right, bottom, left } = list.getBoundingClientRect();
+    for (const [pointer, nearest] of [
+      [
+        { x: right + 50, y: bottom + 200 },
+        { x: right, y: bottom },
+      ],
+      [
+        { x: left - 50, y: top - 200 },
+        { x: left, y: top },
+      ],
+    ]) {
+      document.dispatchEvent(mouse('mousemove', pointer.x, pointer.y));
+      await nextFrame();
+      await nextFrame();
+
+      expect(hitTest.mock.lastCall![0].pointerY).toBe(nearest.y);
+      expect(autoScroll).toHaveBeenLastCalledWith(nearest);
+    }
+  });
+
   it('forgets a press whose draggable lost its group before the drag starts', () => {
     pressMouse();
     vi.mocked(host.groupName).mockReturnValue(null);

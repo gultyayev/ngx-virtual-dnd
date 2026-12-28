@@ -83,6 +83,8 @@ export interface ShownSlot {
 /** A virtual list, as it registers for its droppable ID */
 interface VirtualListRegistration {
   strategy: VirtualScrollStrategy;
+  /** The configured height of its rows: an estimate when they are measured */
+  itemHeight?: () => number;
   /** A lazy reader for the keys of the items as they are now. */
   keySnapshot?: () => () => readonly unknown[];
   /**
@@ -494,6 +496,11 @@ export class DragIndexCalculatorService {
   calculatePlaceholderIndex(args: {
     droppableElement: HTMLElement;
     position: CursorPosition;
+    /**
+     * Where the pointer is, when `position` is held back to keep the item inside an area: no
+     * further than the edge of that area
+     */
+    pointerY?: number;
     grabOffset: GrabOffset | null;
     draggedItemHeight: number;
     sourceDroppableId: string | null;
@@ -502,6 +509,7 @@ export class DragIndexCalculatorService {
     const {
       droppableElement,
       position,
+      pointerY = position.y,
       grabOffset,
       draggedItemHeight,
       sourceDroppableId,
@@ -542,9 +550,12 @@ export class DragIndexCalculatorService {
     // The bottom edge is that of the part of the container nothing pinned over it covers.
     const uncovered = uncoveredRect(cache.scrollContainer, rect);
 
+    // The room below the last row in a list scrolled to its end
+    const slotHeight = this.#placeholderHeightOf(cache, previewHeight);
+
     /**
      * The slot of the preview moved down by `offset` px, the end slot once its probe is at the last
-     * row within a row of `edge`
+     * row within a row or that room of `edge`: rows can be much lower than their estimate
      */
     const slotAt = (offset: number, edge = uncovered?.bottom): number => {
       const index = probePlaceholderIndex({
@@ -563,7 +574,8 @@ export class DragIndexCalculatorService {
       // capped half a row below the preview's top): the center of a preview more than three rows
       // tall is that near while the probe is still on the last row, which would never show.
       const probeY = Math.min(previewCenterY, previewTopY + itemHeight / 2) + offset;
-      const isNearBottomEdge = edge !== undefined && edge - probeY < itemHeight;
+      const isNearBottomEdge =
+        edge !== undefined && edge - probeY < Math.min(itemHeight, slotHeight);
       return isNearBottomEdge && index >= totalItems - 1 ? totalItems : index;
     };
 
@@ -581,15 +593,12 @@ export class DragIndexCalculatorService {
           currentScrollTop +
           (strategy?.getTotalHeight(totalItems) ?? totalItems * itemHeight),
         // A placeholder that takes the dragged item's own slot adds nothing
-        room: isSameList ? 0 : this.#placeholderHeightOf(cache, draggedItemHeight),
+        room: isSameList ? 0 : slotHeight,
         uncovered,
       });
-      const toEnd = Math.max(0, end - position.y);
-      const pointerBelowProbe = position.y - (previewTopY + itemHeight / 2);
-      if (
-        pointerBelowProbe > toEnd &&
-        slotAt(end - position.y - itemHeight / 2, end) < totalItems
-      ) {
+      const toEnd = Math.max(0, end - pointerY);
+      const pointerBelowProbe = pointerY - (previewTopY + itemHeight / 2);
+      if (pointerBelowProbe > toEnd && slotAt(end - pointerY - itemHeight / 2, end) < totalItems) {
         slide = pointerBelowProbe - toEnd;
       }
     }
@@ -609,6 +618,8 @@ export class DragIndexCalculatorService {
       const ancestors = scrollAncestors(droppableElement);
       const shown = constraintRectOf(constraintElementOf(droppableElement));
       const edgeTolerance = 2;
+      // Lower than the preview: the slide above takes the slots next to the end one by one
+      const opensLowerSlot = !isSameList && slotHeight < previewHeight;
       const distanceToTop = Math.abs(previewTopY - shown.top);
       const distanceToBottom = Math.abs(shown.bottom - previewBottomY);
 
@@ -616,7 +627,7 @@ export class DragIndexCalculatorService {
         if (this.#isScrolledToEnd(cache, 'start', own, shown, ancestors)) {
           placeholderIndex = 0;
         }
-      } else if (distanceToBottom <= edgeTolerance) {
+      } else if (distanceToBottom <= edgeTolerance && !opensLowerSlot) {
         if (this.#isScrolledToEnd(cache, 'end', own, shown, ancestors)) {
           placeholderIndex = totalItems;
         }
@@ -660,6 +671,8 @@ export class DragIndexCalculatorService {
 
   /** The list's configured row height, or the dragged item's height (50px without one) */
   #configuredItemHeight(cache: DroppableCache, draggedItemHeight: number): number {
+    const registeredHeight = this.#virtualListOf(cache.droppableId)?.itemHeight?.();
+    if (registeredHeight !== undefined) return registeredHeight;
     const parsedHeight = parseFloat(
       cache.itemHeightElement?.getAttribute('data-item-height') ?? '',
     );

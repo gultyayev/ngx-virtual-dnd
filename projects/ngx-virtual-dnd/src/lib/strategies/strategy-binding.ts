@@ -58,6 +58,8 @@ export function createHeightStrategy(
 export interface ListStrategySource {
   /** The list's strategy; replaced when its height inputs change */
   strategy: () => VirtualScrollStrategy;
+  /** The configured height of the rows: an estimate when they are measured */
+  itemHeight: () => number;
   /** The number of items */
   itemCount: () => number;
   /** Only read when the strategy needs them (see `setStrategyItems`). */
@@ -82,8 +84,8 @@ export interface ListStrategySource {
  * 1. Items: the strategy gets the item count, or their keys (see `setStrategyItems`). Kept apart
  *    from the exclusion, so a drag starting or ending never enumerates the keys again.
  * 2. Registration: drag code finds the strategy by the list's droppable ID
- *    (`DragIndexCalculatorService`), with the item keys and the placeholder's height. A changed
- *    ID or strategy unregisters the old one.
+ *    (`DragIndexCalculatorService`), with the item keys and the heights of the rows and the
+ *    placeholder. A changed ID or strategy unregisters the old one.
  * 3. Exclusion: during a drag from this list, the strategy closes up the dragged item's slot
  *    (`setExcludedIndex`); the total height keeps it.
  * 4. Source index: the list finds the dragged item by its key, so items added or removed above
@@ -106,6 +108,7 @@ export function bindListStrategy(source: ListStrategySource): void {
     if (droppableId) {
       onCleanup(
         dragIndexCalculator.registerStrategy(droppableId, strategy, {
+          itemHeight: source.itemHeight,
           keySnapshot: source.keySnapshot,
           placeholderHeight: source.placeholderHeight,
           scrollUntilMeasured: source.scrollUntilMeasured,

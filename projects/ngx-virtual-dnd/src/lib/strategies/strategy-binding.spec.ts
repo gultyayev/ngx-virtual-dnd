@@ -39,6 +39,7 @@ describe('strategy binding', () => {
       runInInjectionContext(TestBed.inject(Injector), () =>
         bindListStrategy({
           strategy,
+          itemHeight: () => 50,
           itemCount: () => items().length,
           itemKeys: () => {
             keyReads++;
@@ -101,6 +102,7 @@ describe('strategy binding', () => {
         runInInjectionContext(otherList, () =>
           bindListStrategy({
             strategy: () => other,
+            itemHeight: () => 30,
             itemCount: () => 1,
             itemKeys: () => ['x'],
             droppableId: otherId,

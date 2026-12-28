@@ -1934,43 +1934,92 @@ describe('DragIndexCalculatorService', () => {
 describe('DragIndexCalculatorService (over each kind of virtual list)', () => {
   const { render, scroller, settle } = useListOfRows();
 
-  // 20 rows of 50px in 200px, scrolled to the end. Held near its bottom edge, the card is probed
-  // far above the pointer, and with fixed heights the list makes room for one row, not the card.
-  it.each(VIRTUAL_LISTS)('lets a card of three rows reach the last slot of %s', async (kind) => {
-    await render(kind);
+  /** Hold an item from another list over the list, scrolled to its end: 200px of it show */
+  const holdOverEnd = async (height: number): Promise<void> => {
     TestBed.inject(DragStateService).startDrag(
       {
         draggableId: 'guest',
         droppableId: 'other',
         element: document.createElement('div'),
-        height: 150,
+        height,
         width: 100,
       },
       { x: 0, y: 0 },
-      { x: 10, y: 140 },
+      { x: 0, y: 0 },
       null,
       'list',
       19,
       null,
     );
-    TestBed.tick();
-    // Directly in vdndScrollable the room only shows with the last rows
+    // Directly in vdndScrollable the room for the slot only shows with the last rows
     for (let times = 0; times < 2; times++) {
+      TestBed.tick();
       scroller().scrollTop = scroller().scrollHeight;
       await settle();
     }
+  };
 
-    const slot = TestBed.inject(DragIndexCalculatorService).calculatePlaceholderIndex({
-      droppableElement: document.querySelector<HTMLElement>('[data-droppable-id="list"]')!,
-      position: { x: 10, y: scroller().getBoundingClientRect().bottom - 10 },
-      grabOffset: { x: 10, y: 140 },
-      draggedItemHeight: 150,
-      sourceDroppableId: 'other',
-      sourceIndex: 0,
-    });
+  /**
+   * The slots of that item as the pointer moves down the list, held `grabY` px below its top: also
+   * where `constrainToContainer` of its own list keeps it inside the scroll container
+   */
+  const slotsOnTheWayDown = (height: number, grabY: number, keptInside = false): number[] => {
+    const { top, bottom } = scroller().getBoundingClientRect();
+    const slots = new Set<number>();
+    for (let y = top; y < bottom; y++) {
+      slots.add(
+        TestBed.inject(DragIndexCalculatorService).calculatePlaceholderIndex({
+          droppableElement: document.querySelector<HTMLElement>('[data-droppable-id="list"]')!,
+          position: { x: 10, y: keptInside ? Math.min(y, bottom - height + grabY) : y },
+          pointerY: y,
+          grabOffset: { x: 10, y: grabY },
+          draggedItemHeight: height,
+          sourceDroppableId: 'other',
+          sourceIndex: 0,
+        }),
+      );
+    }
+    return [...slots];
+  };
 
-    expect(slot).toBe(20);
-  });
+  // Held near its bottom edge, the card is probed far above the pointer, and with fixed heights
+  // the list makes room for one row, not for the card
+  it.each(VIRTUAL_LISTS)(
+    'lets a card of three rows reach each of the last slots of %s',
+    async (kind) => {
+      await render(kind);
+      await holdOverEnd(150);
+
+      expect(slotsOnTheWayDown(150, 140)).toEqual([14, 15, 16, 17, 18, 19, 20]);
+    },
+  );
+
+  // Held near its top edge, the card stops there while the pointer goes on to the end of the list
+  it.each(VIRTUAL_LISTS.flatMap((kind) => [true, false].map((itself) => ({ kind, itself }))))(
+    'lets a card that is kept inside $kind reach the last slots too (constrained itself: $itself)',
+    async ({ kind, itself }) => {
+      await render(kind);
+      document
+        .querySelector('[data-droppable-id="list"]')!
+        .toggleAttribute('data-constrain-to-container', itself);
+      await holdOverEnd(150);
+
+      expect(slotsOnTheWayDown(150, 10, true).slice(-4)).toEqual([17, 18, 19, 20]);
+    },
+  );
+
+  // Both rows and the slot below them are within one estimate of the end
+  it.each(VIRTUAL_LISTS)(
+    'lets an item go between the last rows of %s when they are lower than the estimate',
+    async (kind) => {
+      const list = await render(kind, Array(20).fill(40));
+      list.estimate.set(100);
+      await settle();
+      await holdOverEnd(40);
+
+      expect(slotsOnTheWayDown(40, 20).slice(-3)).toEqual([18, 19, 20]);
+    },
+  );
 });
 
 /** Run `fn` as a production build does: isDevMode() is false while it runs */
