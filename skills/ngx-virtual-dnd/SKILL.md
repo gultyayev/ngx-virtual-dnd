@@ -409,7 +409,7 @@ By default the preview is a styled clone of the dragged element. Supply a templa
 - The default clone keeps the item's `id` attributes and Angular's style scoping attributes, so ID-based rules and the item's component styles still apply (selectors through its ancestors, such as `.board .card` or `:host .card` in the list's component, don't: the clone renders under `<body>`). During a drag the document has each of those IDs twice; a custom template avoids that. Style row elements through their own classes, or use a `previewTemplate`.
 - Scaling the row or an ancestor can shift or crop the default clone. A `previewTemplate` controls the contents of the preview. Its outer box still uses the row's measured size at pickup. Keep the row's dimensions stable and scale an element inside the template.
 
-The drop-position placeholder rendered inside lists is an empty element with the dragged item's height and the classes `vdnd-drag-placeholder vdnd-drag-placeholder-visible`. Style it globally:
+The drop-position placeholder rendered inside lists is an empty element, as tall as the dragged item (with fixed heights, as the list's `itemHeight`), with the classes `vdnd-drag-placeholder vdnd-drag-placeholder-visible`. Style it globally:
 
 ```css
 .vdnd-drag-placeholder {

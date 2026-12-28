@@ -92,6 +92,27 @@ describe('KeyboardDragService (in each kind of list)', () => {
     },
   );
 
+  it.each([...VIRTUAL_LISTS, OWN_SCROLL_LIST])(
+    'opens and shows a slot as tall as the rows of %s, not as the lower item from another list',
+    async (kind) => {
+      const host = await render(kind);
+      host.estimate.set(80);
+      host.rows.update((rows) => rows.map((row) => ({ ...row, height: 80 })));
+      await pickUpItem('guest');
+
+      press('ArrowRight');
+      await settle();
+
+      expect(slot()).toEqual({ top: 0, bottom: 80 });
+
+      press('ArrowDown');
+      press('ArrowDown');
+      await settle();
+
+      expect(slot()).toEqual({ top: 120, bottom: 200 });
+    },
+  );
+
   // Rows that scroll themselves have no room there without a placeholder
   it.each([...VIRTUAL_LISTS, 'rows in a page that scrolls'])(
     'shows the slot at the end of %s to an item from another list',

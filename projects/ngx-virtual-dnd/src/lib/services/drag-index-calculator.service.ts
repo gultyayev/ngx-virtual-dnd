@@ -275,6 +275,11 @@ export class DragIndexCalculatorService {
     return this.#resolveDroppable(droppableElement).scrollContainer;
   }
 
+  /** How tall the slot is that a droppable opens for an item of `draggedItemHeight` px */
+  getSlotHeight(droppableElement: HTMLElement, draggedItemHeight: number): number {
+    return this.#placeholderHeightOf(this.#resolveDroppable(droppableElement), draggedItemHeight);
+  }
+
   /**
    * Scroll a droppable's rows so the slot of `height` px at `index` (where the placeholder renders
    * before the item at that index) shows in full: inside the part of its scroll element that

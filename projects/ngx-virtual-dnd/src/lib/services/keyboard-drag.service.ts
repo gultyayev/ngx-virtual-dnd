@@ -562,10 +562,11 @@ export class KeyboardDragService {
     const list = this.#registry.getById(droppableId);
     const reveal = this.#revealers.get(droppableId);
     const index = this.#dragState.placeholderIndex();
-    const height = this.#dragState.draggedItem()?.height ?? 0;
+    const draggedHeight = this.#dragState.draggedItem()?.height ?? 0;
     if (reveal) {
       reveal();
-    } else if (list && index !== null && height > 0) {
+    } else if (list && index !== null && draggedHeight > 0) {
+      const height = this.#dragIndexCalculator.getSlotHeight(list, draggedHeight);
       this.#dragIndexCalculator.revealSlot(list, index, height);
     }
     if (list) {

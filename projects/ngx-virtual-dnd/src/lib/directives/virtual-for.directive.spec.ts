@@ -1735,12 +1735,13 @@ describe('VdndVirtualFor (recycled draggable rows)', () => {
           *vdndVirtualFor="
             let item of items();
             itemHeight: 50;
+            dynamicItemHeight: measured();
             itemIdFn: itemId;
             droppableId: 'list';
             overscan: overscan()
           "
         >
-          <div class="item" [attr.data-id]="item.key">{{ item.key }}</div>
+          <div class="item" style="height: 50px" [attr.data-id]="item.key">{{ item.key }}</div>
         </ng-container>
       }
     </div>
@@ -1751,6 +1752,7 @@ class StandaloneScrollableHostComponent {
   readonly items = signal(Array.from({ length: 30 }, (_, i) => ({ key: `k${i}` })));
   readonly itemId = (item: { key: string }): string => item.key;
   readonly scrollerPosition = signal<string | null>(null);
+  readonly measured = signal(false);
   readonly overscan = signal(3);
   readonly showList = signal(true);
 }
@@ -1810,7 +1812,8 @@ describe('VdndVirtualFor (in vdnd-virtual-content during a drag)', () => {
 
     startDrag('other', 2, 200);
 
-    expect(heightOf('.vdnd-virtual-area')).toBe('1700px');
+    // By one row: with fixed heights the item takes 50px there too
+    expect(heightOf('.vdnd-virtual-area')).toBe('1550px');
     // The spacer stays as tall as the rows: their number is read from it
     expect(heightOf('.vdnd-content-spacer')).toBe('1500px');
   });
@@ -2012,6 +2015,7 @@ describe('VdndVirtualFor (standalone in vdndScrollable)', () => {
     });
 
     it('renders the rows a gap taller than the overscan pushes into view', () => {
+      host.measured.set(true);
       renderScrolledTo500();
 
       // A 250px gap at index 0 puts k5 at 500-550px and k6 below it
@@ -2094,6 +2098,7 @@ describe('VdndVirtualFor (standalone in vdndScrollable)', () => {
     });
 
     it('renders from the gap when the scroll position is inside it', () => {
+      host.measured.set(true);
       host.overscan.set(0);
       renderScrolledTo500();
 
@@ -2310,7 +2315,7 @@ describe('VdndVirtualFor (row root in a control flow block)', () => {
 
 @Component({
   template: `
-    <vdnd-virtual-viewport [itemHeight]="50">
+    <vdnd-virtual-viewport [itemHeight]="50" [dynamicItemHeight]="measured()">
       <ng-container
         *vdndVirtualFor="
           let item of items;
@@ -2319,13 +2324,14 @@ describe('VdndVirtualFor (row root in a control flow block)', () => {
           overscan: overscan()
         "
       >
-        <div class="item" [attr.data-id]="item">{{ item }}</div>
+        <div class="item" style="height: 50px" [attr.data-id]="item">{{ item }}</div>
       </ng-container>
     </vdnd-virtual-viewport>
   `,
   imports: [VdndVirtualViewport, VdndVirtualFor],
 })
 class SlotOutsideRowsHostComponent {
+  readonly measured = signal(false);
   readonly items = Array.from({ length: 60 }, (_, i) => `k${i}`);
   readonly overscan = signal(3);
   readonly itemId = (item: string): string => item;
@@ -2411,6 +2417,8 @@ describe('VdndVirtualFor (placeholder slot outside the rows of a vdnd-virtual-vi
 
   // A 250px placeholder: the whole list has k(i) at i * 50 + 250 for i >= 2, k25 at the top edge
   it('renders the rows at the top edge with a placeholder taller than the overscan', () => {
+    fixture.componentInstance.measured.set(true);
+    render();
     holdItemFromAnotherList(250);
 
     scrollTo(1500);
@@ -2420,6 +2428,8 @@ describe('VdndVirtualFor (placeholder slot outside the rows of a vdnd-virtual-vi
 
   // The placeholder pushes the last row, k59, to 3200-3250px
   it('renders the last row at the end of the scroll range', () => {
+    fixture.componentInstance.measured.set(true);
+    render();
     holdItemFromAnotherList(250);
 
     scrollTo(2950);

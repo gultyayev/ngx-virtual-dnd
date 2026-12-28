@@ -4,6 +4,8 @@ import { TestBed } from '@angular/core/testing';
 import type { CursorPosition, GrabOffset } from '../models/drag-drop.models';
 import type { VirtualScrollStrategy } from '../models/virtual-scroll-strategy';
 import { DragIndexCalculatorService } from './drag-index-calculator.service';
+import { DragStateService } from './drag-state.service';
+import { useListOfRows, VIRTUAL_LISTS } from './keyboard-drag-lists.harness';
 import { PositionCalculatorService } from './position-calculator.service';
 import { FixedHeightStrategy } from '../strategies/fixed-height.strategy';
 import { DynamicHeightStrategy } from '../strategies/dynamic-height.strategy';
@@ -1926,6 +1928,48 @@ describe('DragIndexCalculatorService', () => {
 
       expect(warn).not.toHaveBeenCalled();
     });
+  });
+});
+
+describe('DragIndexCalculatorService (over each kind of virtual list)', () => {
+  const { render, scroller, settle } = useListOfRows();
+
+  // 20 rows of 50px in 200px, scrolled to the end. Held near its bottom edge, the card is probed
+  // far above the pointer, and with fixed heights the list makes room for one row, not the card.
+  it.each(VIRTUAL_LISTS)('lets a card of three rows reach the last slot of %s', async (kind) => {
+    await render(kind);
+    TestBed.inject(DragStateService).startDrag(
+      {
+        draggableId: 'guest',
+        droppableId: 'other',
+        element: document.createElement('div'),
+        height: 150,
+        width: 100,
+      },
+      { x: 0, y: 0 },
+      { x: 10, y: 140 },
+      null,
+      'list',
+      19,
+      null,
+    );
+    TestBed.tick();
+    // Directly in vdndScrollable the room only shows with the last rows
+    for (let times = 0; times < 2; times++) {
+      scroller().scrollTop = scroller().scrollHeight;
+      await settle();
+    }
+
+    const slot = TestBed.inject(DragIndexCalculatorService).calculatePlaceholderIndex({
+      droppableElement: document.querySelector<HTMLElement>('[data-droppable-id="list"]')!,
+      position: { x: 10, y: scroller().getBoundingClientRect().bottom - 10 },
+      grabOffset: { x: 10, y: 140 },
+      draggedItemHeight: 150,
+      sourceDroppableId: 'other',
+      sourceIndex: 0,
+    });
+
+    expect(slot).toBe(20);
   });
 });
 

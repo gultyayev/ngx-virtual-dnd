@@ -273,6 +273,15 @@ export class VdndVirtualFor<T> implements OnInit, OnDestroy {
     return this.#dragState.placeholderIndex() ?? -1;
   });
 
+  /** How tall the placeholder is: as the item dropped there, with fixed heights as every row */
+  readonly #placeholderHeight = computed(() => {
+    const strategy = this.#strategy();
+    const draggedHeight = this.#dragState.draggedItem()?.height;
+    return draggedHeight && !(strategy instanceof FixedHeightStrategy)
+      ? draggedHeight
+      : strategy.getItemHeight(this.#placeholderIndex());
+  });
+
   // ========== Computed Values ==========
 
   /**
@@ -301,9 +310,7 @@ export class VdndVirtualFor<T> implements OnInit, OnDestroy {
     scrollTop: () => scrollTopForRows(this.#scrollContainer) - this.#rowsTop(),
     viewportHeight: () => this.#scrollContainer.containerHeight(),
     placeholderIndex: this.#placeholderIndex,
-    placeholderHeight: () =>
-      this.#dragState.draggedItem()?.height ??
-      this.#strategy().getItemHeight(this.#placeholderIndex()),
+    placeholderHeight: this.#placeholderHeight,
     excludedIndex: () => this.#excludedDraggedIndex(),
   });
 
@@ -425,8 +432,7 @@ export class VdndVirtualFor<T> implements OnInit, OnDestroy {
       keySnapshot: this.#keySnapshot,
       droppableId: this.#effectiveDroppableId,
       excludedIndex: this.#excludedDraggedIndex,
-      // The dragged item's (see #rowWindow)
-      placeholderHeight: () => this.#dragState.draggedItem()?.height ?? 0,
+      placeholderHeight: this.#placeholderHeight,
       scrollUntilMeasured: (scroll) => this.#scrollUntilMeasured(scroll),
     });
 
