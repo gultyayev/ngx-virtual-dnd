@@ -39,6 +39,9 @@ export class PointerDragSession extends DragSession {
   /** Where the pointer is, before the axis lock and the constraint */
   #pointer: CursorPosition;
 
+  /** The group whose lists the position calculator has the rects of (see `#group`) */
+  #groupName = '';
+
   /** With `constrainToContainer` on the item's list, the element whose shown part it stays in */
   #constraintElement: HTMLElement | null = null;
 
@@ -57,10 +60,11 @@ export class PointerDragSession extends DragSession {
     if (!groupName) {
       return false;
     }
+    this.#groupName = groupName;
 
     // Measured and cloned before the drag state changes, which hides the item (`display: none`): a
     // hidden element's rect is all zeros
-    const source = measureDragSource(services, element, groupName);
+    const source = measureDragSource(services, element);
     const { rect, sourceIndex } = source;
     const item = createDraggedItem(services, host, source);
 
@@ -132,8 +136,8 @@ export class PointerDragSession extends DragSession {
 
   override drop(): void {
     // Where the pointer is now: the release can come right after it entered another (or a disabled)
-    // list, before a frame processed the move. Without a group, the update would cancel the drag.
-    if (this.isActive() && this.host.groupName()) {
+    // list, before a frame processed the move
+    if (this.isActive()) {
       this.#updateInCurrentRects();
     }
     // Hit-testing skips disabled lists, so a list under the pointer takes the drop
@@ -164,13 +168,6 @@ export class PointerDragSession extends DragSession {
   /** Move the drag to where the pointer is */
   #update(): void {
     const { autoScroll, dragState, positionCalculator } = this.services;
-    const groupName = this.host.groupName();
-    if (!groupName) {
-      // It went away mid-drag
-      this.cancel();
-      return;
-    }
-
     let position = this.#onFreeAxis(this.#pointer);
     if (this.#constraintElement) {
       // The part of the container that shows: content pinned over its edges (scroll insets) and the
@@ -185,7 +182,7 @@ export class PointerDragSession extends DragSession {
       position = this.#withItemInside(shown, position);
     }
 
-    const list = positionCalculator.findDroppableAtPoint(position.x, position.y, groupName);
+    const list = positionCalculator.findDroppableAtPoint(position.x, position.y, this.#group());
     const slot =
       list &&
       this.#slotIn(list, position, {
@@ -200,6 +197,16 @@ export class PointerDragSession extends DragSession {
       activeDroppableId: list && positionCalculator.getDroppableId(list),
       placeholderIndex: slot,
     });
+  }
+
+  /** The group the drag goes by: that of the item's list, which the app can rename meanwhile */
+  #group(): string {
+    const groupName = this.host.groupName() ?? this.#groupName;
+    if (groupName !== this.#groupName) {
+      this.#groupName = groupName;
+      this.services.positionCalculator.beginDragSession(groupName);
+    }
+    return groupName;
   }
 
   /**

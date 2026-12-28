@@ -6,6 +6,7 @@ import {
   ElementRef,
   inject,
   input,
+  isDevMode,
   NgZone,
   OnDestroy,
   output,
@@ -21,30 +22,30 @@ import {
   PlaceholderMoveEvent,
 } from '../models/drag-drop.models';
 import { VDND_GROUP_TOKEN } from './droppable-group.directive';
-import { createEffectiveGroupSignal } from '../utils/group-resolution';
 import { createAutoScrollRegistration } from '../utils/auto-scroll-registration';
+import { parentAcrossShadow } from '../utils/composed-dom';
 import { placeholderToInsertionIndex } from '../utils/index-semantics';
 import { listItems } from '../utils/list-draggables';
 import { noteScrollCall } from '../utils/scroll-calls';
 
+/** The group an attribute of the element names: `vdndGroup`, or one of those that did in 3.x */
+function groupNamedOn(element: Element): string | null {
+  return (
+    element.getAttribute('vdndGroup') ||
+    element.getAttribute('vdndDroppableGroup') ||
+    (element.localName === 'vdnd-sortable-list' && element.getAttribute('group')) ||
+    null
+  );
+}
+
 /**
- * Marks an element as a valid drop target within the virtual scroll drag-and-drop system.
+ * Makes an element a list: its draggables can be moved in it, and dropped in the other lists of its
+ * group (see `vdndGroup`).
  *
  * @example
  * ```html
- * <!-- With explicit group -->
- * <div
- *   vdndDroppable="list-1"
- *   vdndDroppableGroup="my-group"
- *   (drop)="onDrop($event)">
+ * <div vdndDroppable="list-1" (drop)="onDrop($event)">
  *   <!-- Draggable items here -->
- * </div>
- *
- * <!-- With inherited group from parent vdndGroup directive -->
- * <div vdndGroup="my-group">
- *   <div vdndDroppable="list-1" (drop)="onDrop($event)">
- *     <!-- Draggable items here -->
- *   </div>
  * </div>
  * ```
  */
@@ -52,7 +53,7 @@ import { noteScrollCall } from '../utils/scroll-calls';
   selector: '[vdndDroppable]',
   host: {
     '[attr.data-droppable-id]': 'resolvedId()',
-    '[attr.data-droppable-group]': 'effectiveGroup()',
+    '[attr.data-droppable-group]': 'group()',
     '[attr.data-droppable-disabled]': 'disabled() || null',
     '[attr.data-constrain-to-container]': 'constrainToContainer() || null',
     '[attr.aria-dropeffect]': '"move"',
@@ -67,7 +68,7 @@ export class DroppableDirective implements OnDestroy {
   readonly #autoScroll = inject(AutoScrollService);
   readonly #registry = inject(DroppableRegistryService);
   readonly #ngZone = inject(NgZone);
-  readonly #parentGroup = inject(VDND_GROUP_TOKEN, { optional: true });
+  readonly #namedGroup = inject(VDND_GROUP_TOKEN, { optional: true });
 
   /** Optional list name for drop events and helpers that address lists by ID. */
   vdndDroppable = input('');
@@ -77,21 +78,10 @@ export class DroppableDirective implements OnDestroy {
   readonly resolvedId = computed(() => this.vdndDroppable() || this.#generatedId);
 
   /**
-   * Drag-and-drop group name.
-   * Optional when a parent `vdndGroup` directive provides the group context.
+   * The group its items move in: that of the `vdndGroup` on this element or around it. Without one,
+   * a group of its own.
    */
-  vdndDroppableGroup = input<string>();
-
-  /**
-   * Resolved group name - uses explicit input or falls back to parent group.
-   * Returns null (and disables dropping) if neither is available.
-   */
-  readonly effectiveGroup = createEffectiveGroupSignal({
-    explicitGroup: this.vdndDroppableGroup,
-    parentGroup: this.#parentGroup,
-    elementId: this.resolvedId,
-    elementType: 'droppable',
-  });
+  protected readonly group = computed(() => this.#namedGroup?.group() || this.#generatedId);
 
   /** Optional data associated with this droppable */
   vdndDroppableData = input<unknown>();
@@ -157,14 +147,15 @@ export class DroppableDirective implements OnDestroy {
       getElement: () => this.#elementRef.nativeElement,
       getId: () => this.resolvedId(),
       enabled: () => this.autoScrollEnabled(),
+      // Also while the list doesn't scroll: it can later (async data, a resize), and its size is
+      // no signal. AutoScrollService checks the live scroll range each tick.
       config: () => this.autoScrollConfig(),
-      // Register whenever a group is resolved; do NOT gate on scrollability. DOM size is
-      // not reactive, so a list that becomes scrollable after init (async data, resize)
-      // would never register. AutoScrollService checks the live scroll range each tick.
-      canRegister: () => Boolean(this.effectiveGroup()),
     });
 
-    afterNextRender(() => (this.#rendered = true));
+    afterNextRender(() => {
+      this.#rendered = true;
+      this.#warnIfGroupIsMissed();
+    });
 
     // Register with the droppable registry, and again under the new key when the ID or group
     // changes. Drag code finds drop targets through the registry instead of querying the
@@ -177,15 +168,11 @@ export class DroppableDirective implements OnDestroy {
     // animation, keyboard focus restore) already find it, and so does a view refreshed only
     // by its own detectChanges(). Nothing reads the registry before change detection ends.
     effect((onCleanup) => {
-      const group = this.effectiveGroup();
-      if (!group) {
-        return;
-      }
       onCleanup(
         this.#registry.register(
           this.#elementRef.nativeElement,
           this.resolvedId(),
-          group,
+          this.group(),
           (endedState) => this.#handleDrop(endedState),
         ),
       );
@@ -211,6 +198,36 @@ export class DroppableDirective implements OnDestroy {
     }
 
     // Auto-scroll and the droppable registry unregister through their effects' cleanup.
+  }
+
+  /**
+   * In dev mode, warn about a group named for this list that it doesn't get. An attribute without its
+   * directive is nothing to Angular, nor is one of 3.x, and a list whose template is declared elsewhere
+   * gets no group from where it is rendered.
+   */
+  #warnIfGroupIsMissed(): void {
+    if (!isDevMode()) {
+      return;
+    }
+    const element: HTMLElement = this.#elementRef.nativeElement;
+    const { parentElement } = element;
+    const host = parentElement?.localName === 'vdnd-sortable-list' ? parentElement : element;
+    let name = groupNamedOn(host);
+    // Around a list that has a group, a bound [vdndGroup] can be nearer: it leaves no attribute. And
+    // a list in the rows of another keeps to itself when its template is declared outside that one.
+    let around = this.#namedGroup ? null : parentAcrossShadow(host);
+    while (!name && around && !around.hasAttribute('data-droppable-id')) {
+      name = groupNamedOn(around);
+      around = parentAcrossShadow(around);
+    }
+    if (name && name !== this.group()) {
+      console.warn(
+        `[ngx-virtual-dnd] The list "${this.resolvedId()}" doesn't get the group "${name}" named on ` +
+          `or around it, so it exchanges no items with that group's lists. Name the group with ` +
+          `vdndGroup, import DroppableGroupDirective in the component that does, and declare the list's template ` +
+          `in that element.`,
+      );
+    }
   }
 
   /**

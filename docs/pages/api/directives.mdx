@@ -11,16 +11,15 @@ description: Inputs and outputs of every ngx-virtual-dnd directive.
 
 Makes an element draggable with mouse, touch and keyboard. See [Drag behavior](/guide/features/drag-behavior).
 
-| Input                | Type                 | Default      | Description                                                                                |
-| -------------------- | -------------------- | ------------ | ------------------------------------------------------------------------------------------ |
-| `vdndDraggable`      | `string`             | **required** | Unique ID across all lists; must equal the list's item ID                                  |
-| `vdndDraggableGroup` | `string`             | —            | Group name. Required unless a `vdndGroup` is in scope where the template is declared       |
-| `vdndDraggableData`  | `unknown`            | —            | Arbitrary data, delivered in drag events, `DropEvent.source.data` and the preview template |
-| `disabled`           | `boolean`            | `false`      | Prevent dragging                                                                           |
-| `dragHandle`         | `string`             | —            | CSS selector; only presses inside a match within the item start a drag                     |
-| `dragThreshold`      | `number`             | `5`          | Distance in px before a drag starts                                                        |
-| `dragDelay`          | `number`             | `0`          | [Hold time](/guide/features/drag-behavior#threshold-and-delay) in ms before pickup         |
-| `lockAxis`           | `'x' \| 'y' \| null` | `null`       | Axis to freeze: `'x'` moves vertically only, `'y'` horizontally only                       |
+| Input               | Type                 | Default      | Description                                                                                |
+| ------------------- | -------------------- | ------------ | ------------------------------------------------------------------------------------------ |
+| `vdndDraggable`     | `string`             | **required** | Unique ID across all lists; must equal the list's item ID                                  |
+| `vdndDraggableData` | `unknown`            | —            | Arbitrary data, delivered in drag events, `DropEvent.source.data` and the preview template |
+| `disabled`          | `boolean`            | `false`      | Prevent dragging                                                                           |
+| `dragHandle`        | `string`             | —            | CSS selector; only presses inside a match within the item start a drag                     |
+| `dragThreshold`     | `number`             | `5`          | Distance in px before a drag starts                                                        |
+| `dragDelay`         | `number`             | `0`          | [Hold time](/guide/features/drag-behavior#threshold-and-delay) in ms before pickup         |
+| `lockAxis`          | `'x' \| 'y' \| null` | `null`       | Axis to freeze: `'x'` moves vertically only, `'y'` horizontally only                       |
 
 | Output      | Type             | Description                                           |
 | ----------- | ---------------- | ----------------------------------------------------- |
@@ -36,7 +35,6 @@ Marks an element as a drop target.
 | Input                  | Type                        | Default   | Description                                                                                      |
 | ---------------------- | --------------------------- | --------- | ------------------------------------------------------------------------------------------------ |
 | `vdndDroppable`        | `string`                    | generated | Use a bare attribute or supply an ID unique across mounted lists                                 |
-| `vdndDroppableGroup`   | `string`                    | —         | Group name. Required unless inherited from a `vdndGroup` ancestor                                |
 | `vdndDroppableData`    | `unknown`                   | —         | Arbitrary data, delivered as `DropEvent.destination.data`                                        |
 | `disabled`             | `boolean`                   | `false`   | Skip this target for pointer and keyboard; releasing over it emits no `drop`                     |
 | `autoScrollEnabled`    | `boolean`                   | `true`    | Scroll when dragging near the edges                                                              |
@@ -61,7 +59,9 @@ For a droppable that is its own scroll container, these methods scroll and measu
 
 **Selector:** `[vdndGroup]`
 
-Provides a group name to every draggable and droppable inside it. Declare item templates inside this element as well.
+Names the group of the lists inside it, or of the list it is on. Lists of the same group exchange items, also across components. A list with no `vdndGroup` on it or around it keeps its items to itself.
+
+An item belongs to the group of the list it is in, wherever its template is declared. An item in no list goes by the `vdndGroup` on it or around its template. On an item that is a list too, `vdndGroup` names the group of that list, and the item goes by the one around it.
 
 | Input       | Type     | Default      | Description |
 | ----------- | -------- | ------------ | ----------- |

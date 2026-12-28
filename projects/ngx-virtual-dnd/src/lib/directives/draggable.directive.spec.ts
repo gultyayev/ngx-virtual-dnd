@@ -25,6 +25,7 @@ import { AutoScrollService } from '../services/auto-scroll.service';
 import { ElementCloneService } from '../services/element-clone.service';
 import { KeyboardDragService } from '../services/keyboard-drag.service';
 import { DragStartEvent, DragEndEvent, DropEvent } from '../models/drag-drop.models';
+import { DroppableGroupDirective } from './droppable-group.directive';
 
 // A web component whose input lives in its shadow DOM, like the form controls of many UI libraries
 class ShadowInputElement extends HTMLElement {
@@ -42,7 +43,7 @@ if (!customElements.get('test-shadow-input')) {
   template: `
     <div
       [vdndDroppable]="listId()"
-      vdndDroppableGroup="test-group"
+      vdndGroup="test-group"
       style="height: 400px; overflow: auto; padding-top: 20px; row-gap: 10px;"
       (drop)="onDrop($event)"
     >
@@ -50,7 +51,6 @@ if (!customElements.get('test-shadow-input')) {
       <div data-draggable-id="preceding-item-2"></div>
       <div
         [vdndDraggable]="draggableId()"
-        vdndDraggableGroup="test-group"
         [vdndDraggableData]="itemData()"
         [disabled]="disabled()"
         [dragHandle]="dragHandle()"
@@ -73,11 +73,11 @@ if (!customElements.get('test-shadow-input')) {
     </div>
     <div
       vdndDroppable="foreign-list"
-      vdndDroppableGroup="test-group"
+      vdndGroup="test-group"
       style="height: 400px; overflow: auto;"
     ></div>
   `,
-  imports: [DraggableDirective, DroppableDirective],
+  imports: [DraggableDirective, DroppableDirective, DroppableGroupDirective],
 })
 class TestHostComponent {
   listId = signal('test-list');
@@ -116,8 +116,8 @@ class TestHostComponent {
 
 // Draggable whose required ID input is bound, so it has no value before the first render
 @Component({
-  template: `<div [vdndDraggable]="id" vdndDraggableGroup="test-group"></div>`,
-  imports: [DraggableDirective],
+  template: `<div [vdndDraggable]="id" vdndGroup="test-group"></div>`,
+  imports: [DraggableDirective, DroppableGroupDirective],
 })
 class BoundIdHostComponent {
   id = 'bound-item';
@@ -128,20 +128,21 @@ class BoundIdHostComponent {
   template: `
     <vdnd-virtual-viewport
       vdndDroppable="viewport-list"
-      vdndDroppableGroup="test-group"
+      vdndGroup="test-group"
       [itemHeight]="50"
       style="height: 400px"
     >
       <div data-draggable-id="viewport-row-1"></div>
       <div data-draggable-id="viewport-row-2"></div>
-      <div
-        vdndDraggable="viewport-row-3"
-        vdndDraggableGroup="test-group"
-        (dragStart)="dragStartEvents.push($event)"
-      ></div>
+      <div vdndDraggable="viewport-row-3" (dragStart)="dragStartEvents.push($event)"></div>
     </vdnd-virtual-viewport>
   `,
-  imports: [VirtualViewportComponent, DroppableDirective, DraggableDirective],
+  imports: [
+    VirtualViewportComponent,
+    DroppableDirective,
+    DraggableDirective,
+    DroppableGroupDirective,
+  ],
 })
 class ViewportRowsHostComponent {
   dragStartEvents: DragStartEvent[] = [];
@@ -150,33 +151,23 @@ class ViewportRowsHostComponent {
 // A plain list whose draggables are each wrapped in a row element, one row holding a nested list
 @Component({
   template: `
-    <div
-      vdndDroppable="wrapped-list"
-      vdndDroppableGroup="test-group"
-      (drop)="dropEvents.push($event)"
-    >
+    <div vdndDroppable="wrapped-list" vdndGroup="test-group" (drop)="dropEvents.push($event)">
       <div>
-        <div vdndDraggable="one" vdndDraggableGroup="test-group">
+        <div vdndDraggable="one">
           One
-          <div vdndDroppable="nested-list" vdndDroppableGroup="test-group">
-            <div><div vdndDraggable="nested-a" vdndDraggableGroup="test-group"></div></div>
-            <div><div vdndDraggable="nested-b" vdndDraggableGroup="test-group"></div></div>
+          <div vdndDroppable="nested-list" vdndGroup="test-group">
+            <div><div vdndDraggable="nested-a"></div></div>
+            <div><div vdndDraggable="nested-b"></div></div>
           </div>
         </div>
       </div>
-      <div><div vdndDraggable="two" vdndDraggableGroup="test-group">Two</div></div>
+      <div><div vdndDraggable="two">Two</div></div>
       <div>
-        <div
-          vdndDraggable="three"
-          vdndDraggableGroup="test-group"
-          (dragStart)="dragStartEvents.push($event)"
-        >
-          Three
-        </div>
+        <div vdndDraggable="three" (dragStart)="dragStartEvents.push($event)">Three</div>
       </div>
     </div>
   `,
-  imports: [DroppableDirective, DraggableDirective],
+  imports: [DroppableDirective, DraggableDirective, DroppableGroupDirective],
 })
 class WrappedRowsHostComponent {
   dragStartEvents: DragStartEvent[] = [];
@@ -186,26 +177,18 @@ class WrappedRowsHostComponent {
 // Two plain lists of the same items, whose rows follow the items or stay in place as they change
 @Component({
   template: `
-    <div vdndDroppable="by-item" vdndDroppableGroup="test-group" (drop)="dropEvents.push($event)">
+    <div vdndDroppable="by-item" vdndGroup="test-group" (drop)="dropEvents.push($event)">
       @for (id of ids(); track id) {
-        <div
-          [vdndDraggable]="id"
-          vdndDraggableGroup="test-group"
-          (dragEnd)="dragEndEvents.push($event)"
-        ></div>
+        <div [vdndDraggable]="id" (dragEnd)="dragEndEvents.push($event)"></div>
       }
     </div>
-    <div vdndDroppable="by-index" vdndDroppableGroup="test-group" (drop)="dropEvents.push($event)">
+    <div vdndDroppable="by-index" vdndGroup="test-group" (drop)="dropEvents.push($event)">
       @for (id of ids(); track $index) {
-        <div
-          [vdndDraggable]="id"
-          vdndDraggableGroup="test-group"
-          (dragEnd)="dragEndEvents.push($event)"
-        ></div>
+        <div [vdndDraggable]="id" (dragEnd)="dragEndEvents.push($event)"></div>
       }
     </div>
   `,
-  imports: [DroppableDirective, DraggableDirective],
+  imports: [DroppableDirective, DraggableDirective, DroppableGroupDirective],
 })
 class LiveListsHostComponent {
   readonly ids = signal(['a', 'b', 'c', 'd']);
@@ -216,26 +199,17 @@ class LiveListsHostComponent {
 // A plain list that renders the public placeholder among its items (always, or while dragging)
 @Component({
   template: `
-    <div
-      vdndDroppable="placeholder-list"
-      vdndDroppableGroup="test-group"
-      (drop)="dropEvents.push($event)"
-    >
-      <div vdndDraggable="first" vdndDraggableGroup="test-group" style="height: 50px">First</div>
+    <div vdndDroppable="placeholder-list" vdndGroup="test-group" (drop)="dropEvents.push($event)">
+      <div vdndDraggable="first" style="height: 50px">First</div>
       @if (alwaysShowPlaceholder() || dragState.isDragging()) {
         <vdnd-placeholder [height]="50" />
       }
-      <div
-        vdndDraggable="second"
-        vdndDraggableGroup="test-group"
-        style="height: 50px"
-        (dragStart)="dragStartEvents.push($event)"
-      >
+      <div vdndDraggable="second" style="height: 50px" (dragStart)="dragStartEvents.push($event)">
         Second
       </div>
     </div>
   `,
-  imports: [DroppableDirective, DraggableDirective, PlaceholderComponent],
+  imports: [DroppableDirective, DraggableDirective, PlaceholderComponent, DroppableGroupDirective],
 })
 class PlaceholderListHostComponent {
   readonly dragState = inject(DragStateService);
@@ -274,29 +248,21 @@ class KeyOverridingDraggableDirective extends DraggableDirective {
 
 @Component({
   template: `
-    <div vdndDroppable="overriding-list" vdndDroppableGroup="test-group">
-      <div
-        vdndTestKeyOverridingDraggable
-        vdndDraggable="overriding-item"
-        vdndDraggableGroup="test-group"
-      ></div>
+    <div vdndDroppable="overriding-list" vdndGroup="test-group">
+      <div vdndTestKeyOverridingDraggable vdndDraggable="overriding-item"></div>
     </div>
   `,
-  imports: [KeyOverridingDraggableDirective, DroppableDirective],
+  imports: [KeyOverridingDraggableDirective, DroppableDirective, DroppableGroupDirective],
 })
 class KeyOverridingHostComponent {}
 
 @Component({
   template: `
-    <div vdndDroppable="extended-list" vdndDroppableGroup="test-group">
-      <div
-        vdndTestExtendedDraggable
-        vdndDraggable="extended-item"
-        vdndDraggableGroup="test-group"
-      ></div>
+    <div vdndDroppable="extended-list" vdndGroup="test-group">
+      <div vdndTestExtendedDraggable vdndDraggable="extended-item"></div>
     </div>
   `,
-  imports: [ExtendedDraggableDirective, DroppableDirective],
+  imports: [ExtendedDraggableDirective, DroppableDirective, DroppableGroupDirective],
 })
 class ExtendedDraggableHostComponent {}
 
@@ -318,59 +284,44 @@ class PressOverridingDraggableDirective extends DraggableDirective {
     <div
       vdndTestPressOverridingDraggable
       vdndDraggable="press-overriding-item"
-      vdndDraggableGroup="test-group"
+      vdndGroup="test-group"
     ></div>
   `,
-  imports: [PressOverridingDraggableDirective],
+  imports: [PressOverridingDraggableDirective, DroppableGroupDirective],
 })
 class PressOverridingHostComponent {}
 
 // Draggables that are themselves controls
 @Component({
   template: `
-    <div vdndDroppable="control-list" vdndDroppableGroup="test-group">
-      <button type="button" vdndDraggable="button-item" vdndDraggableGroup="test-group">
+    <div vdndDroppable="control-list" vdndGroup="test-group">
+      <button type="button" vdndDraggable="button-item">
         <span class="label">Button item</span>
       </button>
-      <input type="text" vdndDraggable="input-item" vdndDraggableGroup="test-group" />
-      <textarea vdndDraggable="textarea-item" vdndDraggableGroup="test-group"></textarea>
-      <select vdndDraggable="select-item" vdndDraggableGroup="test-group">
+      <input type="text" vdndDraggable="input-item" />
+      <textarea vdndDraggable="textarea-item"></textarea>
+      <select vdndDraggable="select-item">
         <option>One</option>
       </select>
-      <div contenteditable="true" vdndDraggable="editable-item" vdndDraggableGroup="test-group">
+      <div contenteditable="true" vdndDraggable="editable-item">
         <span class="text">Editable item</span>
       </div>
       <!-- A block that is its own editing host, with a non-editable grip -->
-      <div
-        contenteditable="true"
-        vdndDraggable="editable-handle-item"
-        vdndDraggableGroup="test-group"
-        dragHandle=".grip"
-      >
+      <div contenteditable="true" vdndDraggable="editable-handle-item" dragHandle=".grip">
         <span class="grip" contenteditable="false" tabindex="0">::</span>
         <span class="text">Editable block</span>
       </div>
       <!-- An editable block whose handle selector matches the block itself -->
-      <div
-        contenteditable="true"
-        class="blk"
-        vdndDraggable="self-handle-item"
-        vdndDraggableGroup="test-group"
-        dragHandle=".blk"
-      >
+      <div contenteditable="true" class="blk" vdndDraggable="self-handle-item" dragHandle=".blk">
         <span class="text">Self-handle block</span>
       </div>
       @for (type of buttonLikeInputTypes; track type) {
-        <input
-          [type]="type"
-          [vdndDraggable]="type + '-input-item'"
-          vdndDraggableGroup="test-group"
-        />
+        <input [type]="type" [vdndDraggable]="type + '-input-item'" />
       }
-      <input type="checkbox" vdndDraggable="checkbox-item" vdndDraggableGroup="test-group" />
+      <input type="checkbox" vdndDraggable="checkbox-item" />
     </div>
   `,
-  imports: [DraggableDirective, DroppableDirective],
+  imports: [DraggableDirective, DroppableDirective, DroppableGroupDirective],
 })
 class ControlDraggablesHostComponent {
   readonly buttonLikeInputTypes = ['button', 'submit', 'reset', 'image'];
@@ -378,12 +329,8 @@ class ControlDraggablesHostComponent {
 
 // A draggable rendered with a drag delay from the start, as lists that scroll by touch are
 @Component({
-  template: `<div
-    vdndDraggable="delayed-item"
-    vdndDraggableGroup="test-group"
-    [dragDelay]="300"
-  ></div>`,
-  imports: [DraggableDirective],
+  template: `<div vdndDraggable="delayed-item" vdndGroup="test-group" [dragDelay]="300"></div>`,
+  imports: [DraggableDirective, DroppableGroupDirective],
 })
 class DelayedHostComponent {}
 
@@ -392,15 +339,11 @@ class DelayedHostComponent {}
   selector: 'vdnd-test-shadow-list',
   encapsulation: ViewEncapsulation.ShadowDom,
   template: `
-    <div vdndDroppable="shadow-list" vdndDroppableGroup="test-group" [constrainToContainer]="true">
-      <div
-        vdndDraggable="shadow-item"
-        vdndDraggableGroup="test-group"
-        style="height: 50px; width: 200px;"
-      ></div>
+    <div vdndDroppable="shadow-list" vdndGroup="test-group" [constrainToContainer]="true">
+      <div vdndDraggable="shadow-item" style="height: 50px; width: 200px;"></div>
     </div>
   `,
-  imports: [DraggableDirective, DroppableDirective],
+  imports: [DraggableDirective, DroppableDirective, DroppableGroupDirective],
 })
 class ShadowListComponent {}
 
@@ -414,12 +357,12 @@ class ShadowListHostComponent {}
 @Component({
   template: `
     <div vdndScrollable [scrollInsetTop]="insetTop()" [scrollInsetBottom]="40">
-      <div vdndDroppable="inset-list" vdndDroppableGroup="test-group" [constrainToContainer]="true">
-        <div vdndDraggable="inset-item" vdndDraggableGroup="test-group"></div>
+      <div vdndDroppable="inset-list" vdndGroup="test-group" [constrainToContainer]="true">
+        <div vdndDraggable="inset-item"></div>
       </div>
     </div>
   `,
-  imports: [ScrollableDirective, DroppableDirective, DraggableDirective],
+  imports: [ScrollableDirective, DroppableDirective, DraggableDirective, DroppableGroupDirective],
 })
 class InsetScrollableHostComponent {
   readonly insetTop = signal(60);
@@ -430,35 +373,30 @@ class InsetScrollableHostComponent {
   template: `
     <div vdndScrollable [scrollInsetTop]="60" data-testid="page">
       <div vdndScrollable data-testid="column">
-        <div
-          vdndDroppable="nested-list"
-          vdndDroppableGroup="test-group"
-          [constrainToContainer]="true"
-        >
-          <div vdndDraggable="nested-item" vdndDraggableGroup="test-group"></div>
+        <div vdndDroppable="nested-list" vdndGroup="test-group" [constrainToContainer]="true">
+          <div vdndDraggable="nested-item"></div>
         </div>
       </div>
     </div>
   `,
-  imports: [ScrollableDirective, DroppableDirective, DraggableDirective],
+  imports: [ScrollableDirective, DroppableDirective, DraggableDirective, DroppableGroupDirective],
 })
 class NestedInsetScrollableHostComponent {}
 
 // A draggable an `@if` inside its list removes, while the list itself stays
 @Component({
   template: `
-    <div vdndDroppable="surviving-list" vdndDroppableGroup="test-group">
+    <div vdndDroppable="surviving-list" vdndGroup="test-group">
       @if (show()) {
         <div
           vdndDraggable="conditional-item"
-          vdndDraggableGroup="test-group"
           (dragStart)="dragStartEvents.push($event)"
           (dragEnd)="dragEndEvents.push($event)"
         ></div>
       }
     </div>
   `,
-  imports: [DraggableDirective, DroppableDirective],
+  imports: [DraggableDirective, DroppableDirective, DroppableGroupDirective],
 })
 class ConditionalDraggableHostComponent {
   show = signal(true);
@@ -3320,10 +3258,10 @@ describe('DraggableDirective', () => {
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @for (id of ids(); track id) {
-      <div [vdndDraggable]="id" vdndDraggableGroup="test-group">{{ countRow(id) }}</div>
+      <div [vdndDraggable]="id" vdndGroup="test-group">{{ countRow(id) }}</div>
     }
   `,
-  imports: [DraggableDirective],
+  imports: [DraggableDirective, DroppableGroupDirective],
 })
 class CountingListComponent {
   readonly ids = input.required<string[]>();

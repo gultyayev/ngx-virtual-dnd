@@ -3,7 +3,6 @@ import {
   DragPreviewComponent,
   DraggableDirective,
   DropEvent,
-  DroppableGroupDirective,
   PlaceholderMoveEvent,
   reorderItems,
   VDND_ANIMATION_CONFIG,
@@ -18,12 +17,7 @@ interface Task {
 @Component({
   selector: 'app-shift-animation-example',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [
-    VirtualSortableListComponent,
-    DroppableGroupDirective,
-    DraggableDirective,
-    DragPreviewComponent,
-  ],
+  imports: [VirtualSortableListComponent, DraggableDirective, DragPreviewComponent],
   // Lists in this component slide displaced rows instead of snapping them into place
   providers: [{ provide: VDND_ANIMATION_CONFIG, useValue: { shiftDuration: 200 } }],
   template: `
@@ -34,23 +28,21 @@ interface Task {
       }
     </p>
 
-    <div vdndGroup="tasks">
-      <ng-template #taskTpl let-task>
-        <div class="row" [vdndDraggable]="task.id">{{ task.title }}</div>
-      </ng-template>
+    <ng-template #taskTpl let-task>
+      <div class="row" [vdndDraggable]="task.id">{{ task.title }}</div>
+    </ng-template>
 
-      <vdnd-sortable-list
-        class="list"
-        droppableId="tasks"
-        [items]="tasks()"
-        [itemHeight]="48"
-        [containerHeight]="288"
-        [itemIdFn]="taskId"
-        [itemTemplate]="taskTpl"
-        (drop)="onDrop($event)"
-        (placeholderMove)="onPlaceholderMove($event)"
-      />
-    </div>
+    <vdnd-sortable-list
+      class="list"
+      droppableId="tasks"
+      [items]="tasks()"
+      [itemHeight]="48"
+      [containerHeight]="288"
+      [itemIdFn]="taskId"
+      [itemTemplate]="taskTpl"
+      (drop)="onDrop($event)"
+      (placeholderMove)="onPlaceholderMove($event)"
+    />
 
     <vdnd-drag-preview />
   `,

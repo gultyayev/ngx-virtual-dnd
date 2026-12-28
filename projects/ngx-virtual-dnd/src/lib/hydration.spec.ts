@@ -103,7 +103,7 @@ class ViewportStickyRowHostComponent extends RowsHost {}
     <div vdndGroup="hydration">
       <vdnd-sortable-list
         droppableId="sortable"
-        group="hydration"
+        vdndGroup="hydration"
         [items]="rows"
         [itemHeight]="50"
         [containerHeight]="300"

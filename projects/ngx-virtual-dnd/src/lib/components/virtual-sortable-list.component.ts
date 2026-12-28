@@ -49,7 +49,7 @@ class SortableListOutputsDirective {
  * @example
  * ```html
  * <!-- Before (verbose): ~45 lines of boilerplate -->
- * <div vdndDroppable="list-1" vdndDroppableGroup="demo" (drop)="onDrop($event)">
+ * <div vdndDroppable="list-1" (drop)="onDrop($event)">
  *   <vdnd-virtual-scroll
  *     [items]="itemsWithPlaceholder()"
  *     [itemHeight]="50"
@@ -61,16 +61,14 @@ class SortableListOutputsDirective {
  * </div>
  *
  * <!-- After (concise): ~8 lines -->
- * <div vdndGroup="demo">
- *   <vdnd-sortable-list
- *     droppableId="list-1"
- *     [items]="list()"
- *     [itemHeight]="50"
- *     [itemIdFn]="getItemId"
- *     [itemTemplate]="itemTpl"
- *     (drop)="onDrop($event)">
- *   </vdnd-sortable-list>
- * </div>
+ * <vdnd-sortable-list
+ *   droppableId="list-1"
+ *   [items]="list()"
+ *   [itemHeight]="50"
+ *   [itemIdFn]="getItemId"
+ *   [itemTemplate]="itemTpl"
+ *   (drop)="onDrop($event)">
+ * </vdnd-sortable-list>
  * ```
  */
 @Component({
@@ -84,7 +82,6 @@ class SortableListOutputsDirective {
     <div
       class="vdnd-sortable-list-droppable"
       [vdndDroppable]="droppableId()"
-      [vdndDroppableGroup]="group()"
       [vdndDroppableData]="droppableData()"
       [disabled]="disabled()"
       [constrainToContainer]="constrainToContainer()"
@@ -123,12 +120,6 @@ export class VirtualSortableListComponent<T> {
 
   /** Optional unique list name for drag events and moveItem. */
   droppableId = input('');
-
-  /**
-   * Drag-and-drop group name.
-   * Optional when a parent `vdndGroup` directive provides the group context.
-   */
-  group = input<string>();
 
   /** Array of items to render */
   items = input.required<T[]>();

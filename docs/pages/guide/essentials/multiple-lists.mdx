@@ -15,7 +15,7 @@ Lists that share a **group** exchange items. Drag a row from one column to the o
 
 Three details make this work:
 
-- Both `<vdnd-sortable-list>` elements are inside the same `vdndGroup`, and so is the shared item template.
+- **Both lists are in one group**, here the `vdndGroup` element around them. Lists with no common element each take it: `<vdnd-sortable-list vdndGroup="board">`.
 - **Both lists bind `(drop)`.** The event fires on the destination list only, so a list without a handler silently rejects items.
 - Give each list a unique `droppableId` when using `moveItem()`. The helper receives every list, keyed by `droppableId`. It handles moves within a list as well as between lists. If a droppable ID is missing from the map, the drop is ignored and a warning is logged in dev mode.
 
@@ -72,7 +72,7 @@ Draggable IDs must be unique across **all** columns, because drag state is share
 
 | Goal                                    | How                                                                          |
 | --------------------------------------- | ---------------------------------------------------------------------------- |
-| Lists that never exchange items         | Put them in different groups (separate `vdndGroup` elements)                 |
+| Lists that never exchange items         | Give them different groups, or none                                          |
 | A list that temporarily accepts nothing | `[disabled]="true"` on the list or on `vdndDroppable`                        |
 | Items that cannot be moved              | `[disabled]="true"` on the draggable                                         |
 | Accept only some items                  | Bind `disabled` from the drag state, see [below](#accepting-only-some-items) |

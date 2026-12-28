@@ -48,7 +48,7 @@ import CodeTabs from '../components/CodeTabs';
 Only the rows on screen are in the DOM. Drops arrive as events, and a helper applies them to your signal.
 
 1. **Install the package** No providers and no global stylesheet to register.
-2. **Put rows and lists in a group** Declare the row template inside a `vdndGroup` element so every draggable finds its group.
+2. **Write the row** A template with `vdndDraggable` on its root element.
 3. **Apply the drop** The library never changes your data. `reorderItems()` applies the move to your signal.
 
 [Read the quick start](/guide/start/quick-start)
@@ -57,21 +57,19 @@ Only the rows on screen are in the DOM. Drops arrive as events, and a helper app
 
 <CodeTabs>
 
-```angular-html title="template.html" {12}
-<div vdndGroup="tasks">
-  <ng-template #taskTpl let-task>
-    <div class="row" [vdndDraggable]="task.id">{{ task.title }}</div>
-  </ng-template>
+```angular-html title="template.html" {11}
+<ng-template #taskTpl let-task>
+  <div class="row" [vdndDraggable]="task.id">{{ task.title }}</div>
+</ng-template>
 
-  <vdnd-sortable-list
-    [items]="tasks()"
-    [itemHeight]="48"
-    [containerHeight]="336"
-    [itemIdFn]="taskId"
-    [itemTemplate]="taskTpl"
-    (drop)="onDrop($event)"
-  />
-</div>
+<vdnd-sortable-list
+  [items]="tasks()"
+  [itemHeight]="48"
+  [containerHeight]="336"
+  [itemIdFn]="taskId"
+  [itemTemplate]="taskTpl"
+  (drop)="onDrop($event)"
+/>
 
 <vdnd-drag-preview />
 ```

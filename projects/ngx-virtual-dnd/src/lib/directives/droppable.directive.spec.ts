@@ -25,7 +25,7 @@ import { DraggedItem, DropEvent, PlaceholderMoveEvent } from '../models/drag-dro
   template: `
     <div
       [vdndDroppable]="droppableId()"
-      vdndDroppableGroup="test-group"
+      vdndGroup="test-group"
       [vdndDroppableData]="listData"
       [disabled]="disabled()"
       [autoScrollEnabled]="autoScrollEnabled()"
@@ -41,7 +41,7 @@ import { DraggedItem, DropEvent, PlaceholderMoveEvent } from '../models/drag-dro
       }
     </div>
   `,
-  imports: [DroppableDirective],
+  imports: [DroppableDirective, DroppableGroupDirective],
 })
 class TestHostComponent {
   listData = { listId: 'list-1' };
@@ -81,10 +81,10 @@ class BoundGroupHostComponent {
 @Component({
   template: `
     @for (list of lists(); track list) {
-      <div [vdndDroppable]="list.id" vdndDroppableGroup="test-group"></div>
+      <div [vdndDroppable]="list.id" vdndGroup="test-group"></div>
     }
   `,
-  imports: [DroppableDirective],
+  imports: [DroppableDirective, DroppableGroupDirective],
 })
 class RecreatedListsHostComponent {
   lists = signal([{ id: 'list-a' }, { id: 'list-b' }]);
@@ -92,8 +92,8 @@ class RecreatedListsHostComponent {
 
 // A droppable whose view is refreshed only by its own detectChanges(), not by the app
 @Component({
-  template: `<div vdndDroppable="standalone-list" vdndDroppableGroup="test-group"></div>`,
-  imports: [DroppableDirective],
+  template: `<div vdndDroppable="standalone-list" vdndGroup="test-group"></div>`,
+  imports: [DroppableDirective, DroppableGroupDirective],
 })
 class StandaloneDroppableComponent {}
 
@@ -111,9 +111,9 @@ class ExtendedDroppableDirective extends DroppableDirective implements OnInit {
   template: `<div
     vdndTestExtendedDroppable
     vdndDroppable="extended-list"
-    vdndDroppableGroup="test-group"
+    vdndGroup="test-group"
   ></div>`,
-  imports: [ExtendedDroppableDirective],
+  imports: [ExtendedDroppableDirective, DroppableGroupDirective],
 })
 class ExtendedDroppableHostComponent {}
 
@@ -123,13 +123,13 @@ class ExtendedDroppableHostComponent {}
 @Component({
   template: `
     @for (list of lists(); track list.rev) {
-      <div [vdndDroppable]="list.id" vdndDroppableGroup="test-group" (drop)="onDrop($event)"></div>
+      <div [vdndDroppable]="list.id" vdndGroup="test-group" (drop)="onDrop($event)"></div>
     }
     @if (showLate()) {
-      <div vdndDroppable="late-list" vdndDroppableGroup="test-group" (drop)="onDrop($event)"></div>
+      <div vdndDroppable="late-list" vdndGroup="test-group" (drop)="onDrop($event)"></div>
     }
   `,
-  imports: [DroppableDirective],
+  imports: [DroppableDirective, DroppableGroupDirective],
 })
 class RecreatingDroppableHostComponent {
   lists = signal([{ id: 'recreated-list', rev: 0 }]);
@@ -150,10 +150,10 @@ class RecreatingDroppableHostComponent {
 @Component({
   template: `
     @if (dragState.isDragging()) {
-      <div vdndDroppable="trash" vdndDroppableGroup="test-group" (drop)="onDrop($event)"></div>
+      <div vdndDroppable="trash" vdndGroup="test-group" (drop)="onDrop($event)"></div>
     }
   `,
-  imports: [DroppableDirective],
+  imports: [DroppableDirective, DroppableGroupDirective],
 })
 class DragOnlyDropZoneHostComponent {
   readonly dragState = inject(DragStateService);
@@ -169,18 +169,18 @@ class DragOnlyDropZoneHostComponent {
   template: `
     <div
       vdndDroppable="dup-list"
-      vdndDroppableGroup="test-group"
+      vdndGroup="test-group"
       [vdndDroppableData]="'first'"
       (drop)="onDrop($event)"
     ></div>
     <div
       vdndDroppable="dup-list"
-      vdndDroppableGroup="test-group"
+      vdndGroup="test-group"
       [vdndDroppableData]="'second'"
       (drop)="onDrop($event)"
     ></div>
   `,
-  imports: [DroppableDirective],
+  imports: [DroppableDirective, DroppableGroupDirective],
 })
 class DuplicateIdDroppablesHostComponent {
   dropEvents: DropEvent[] = [];

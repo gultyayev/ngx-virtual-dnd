@@ -37,8 +37,6 @@ describe('drag source', () => {
 
     services = {
       positionCalculator: {
-        getDroppableParent: (element: HTMLElement) =>
-          element.closest<HTMLElement>('[data-droppable-id]'),
         getDroppableId: (element: HTMLElement) => element.getAttribute('data-droppable-id'),
       },
       dragIndexCalculator: {
@@ -54,7 +52,7 @@ describe('drag source', () => {
 
   describe('measureDragSource', () => {
     it("finds the item's list and its index among the list's rows", () => {
-      const source = measureDragSource(services, rows[2], 'group');
+      const source = measureDragSource(services, rows[2]);
 
       expect(source.droppableElement).toBe(list);
       expect(source.droppableId).toBe('list');
@@ -66,7 +64,7 @@ describe('drag source', () => {
       const findIndexAtOffset = vi.fn().mockReturnValue(11);
       strategy = { findIndexAtOffset } as unknown as VirtualScrollStrategy;
 
-      const source = measureDragSource(services, rows[1], 'group');
+      const source = measureDragSource(services, rows[1]);
 
       // Row top 140, list top 100, scrolled by 400
       expect(findIndexAtOffset).toHaveBeenCalledWith(440);
@@ -77,14 +75,14 @@ describe('drag source', () => {
       isVirtual = true;
 
       // (140 - 100 + 400) / 40
-      expect(measureDragSource(services, rows[1], 'group').sourceIndex).toBe(11);
+      expect(measureDragSource(services, rows[1]).sourceIndex).toBe(11);
     });
 
     it('starts from index 0 and no list for an item outside any list', () => {
       const loose = document.createElement('div');
       loose.getBoundingClientRect = () => rectAt(0);
 
-      const source = measureDragSource(services, loose, 'group');
+      const source = measureDragSource(services, loose);
 
       expect(source.droppableElement).toBeNull();
       expect(source.droppableId).toBeNull();
@@ -98,18 +96,14 @@ describe('drag source', () => {
     const rowA = () => host(rows[0], 'a', { name: 'A' });
 
     it('checks the setup as the item is picked up: a preview, and a row as tall as itemHeight', () => {
-      createDraggedItem(services, rowA(), measureDragSource(services, rows[0], 'group'));
+      createDraggedItem(services, rowA(), measureDragSource(services, rows[0]));
 
       expect(warnIfNoPreview).toHaveBeenCalledTimes(1);
       expect(warnIfNotItemHeight).toHaveBeenCalledWith('list', rows[0]);
     });
 
     it('records the item with its size, list, data and preview clone', () => {
-      const item = createDraggedItem(
-        services,
-        rowA(),
-        measureDragSource(services, rows[0], 'group'),
-      );
+      const item = createDraggedItem(services, rowA(), measureDragSource(services, rows[0]));
 
       expect(item).toEqual({
         draggableId: 'a',
@@ -142,7 +136,7 @@ describe('drag source', () => {
           return clone;
         };
 
-        createDraggedItem(services, rowA(), measureDragSource(services, rows[0], 'group'));
+        createDraggedItem(services, rowA(), measureDragSource(services, rows[0]));
 
         expect(revealedWhenCloned).toBe(true);
       } finally {
@@ -154,11 +148,7 @@ describe('drag source', () => {
       hasTemplatePreview = true;
       const cloneElement = vi.spyOn(services.elementClone, 'cloneElement');
 
-      const item = createDraggedItem(
-        services,
-        rowA(),
-        measureDragSource(services, rows[0], 'group'),
-      );
+      const item = createDraggedItem(services, rowA(), measureDragSource(services, rows[0]));
 
       expect(item.clonedElement).toBeUndefined();
       expect(cloneElement).not.toHaveBeenCalled();
@@ -167,7 +157,7 @@ describe('drag source', () => {
     it('records an empty list ID for an item outside any list, as dragStart reports it', () => {
       const loose = document.createElement('div');
       loose.getBoundingClientRect = () => rectAt(0);
-      const source = measureDragSource(services, loose, 'group');
+      const source = measureDragSource(services, loose);
 
       const item = createDraggedItem(services, host(loose, 'x', 1), source);
 

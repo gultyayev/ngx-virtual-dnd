@@ -5,7 +5,6 @@ import {
   DragPreviewComponent,
   DropEvent,
   DroppableDirective,
-  DroppableGroupDirective,
   reorderItems,
   ScrollableDirective,
   VirtualContentComponent,
@@ -27,22 +26,19 @@ interface Task {
     ContentHeaderDirective,
     DraggableDirective,
     DroppableDirective,
-    DroppableGroupDirective,
     DragPreviewComponent,
   ],
   template: `
     <!-- The element that scrolls: it needs a height and overflow: auto -->
     <div class="page" vdndScrollable>
-      <div vdndGroup="today">
-        <vdnd-virtual-content [itemHeight]="48" vdndDroppable="today" (drop)="onDrop($event)">
-          <!-- Measured automatically, and scrolls together with the rows -->
-          <h3 class="page-header" vdndContentHeader>Today</h3>
+      <vdnd-virtual-content [itemHeight]="48" vdndDroppable="today" (drop)="onDrop($event)">
+        <!-- Measured automatically, and scrolls together with the rows -->
+        <h3 class="page-header" vdndContentHeader>Today</h3>
 
-          <ng-container *vdndVirtualFor="let task of tasks(); trackBy: trackById">
-            <div class="row" [vdndDraggable]="task.id">{{ task.title }}</div>
-          </ng-container>
-        </vdnd-virtual-content>
-      </div>
+        <ng-container *vdndVirtualFor="let task of tasks(); trackBy: trackById">
+          <div class="row" [vdndDraggable]="task.id">{{ task.title }}</div>
+        </ng-container>
+      </vdnd-virtual-content>
 
       <footer class="page-footer">Regular content after the list</footer>
     </div>

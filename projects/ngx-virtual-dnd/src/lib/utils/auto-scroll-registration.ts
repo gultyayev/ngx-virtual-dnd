@@ -7,7 +7,6 @@ interface AutoScrollRegistrationOptions {
   getId: () => string;
   enabled: () => boolean;
   config: () => Partial<AutoScrollConfig>;
-  canRegister?: () => boolean;
 }
 
 export function createAutoScrollRegistration(options: AutoScrollRegistrationOptions): void {
@@ -27,9 +26,8 @@ export function createAutoScrollRegistration(options: AutoScrollRegistrationOpti
     const enabled = options.enabled();
     const id = options.getId();
     const config = options.config();
-    const canRegister = options.canRegister?.() ?? true;
 
-    if (!enabled || !canRegister) {
+    if (!enabled) {
       unregisterCurrent();
       return;
     }

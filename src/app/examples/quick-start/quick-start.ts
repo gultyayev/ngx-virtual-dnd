@@ -3,7 +3,6 @@ import {
   DragPreviewComponent,
   DraggableDirective,
   DropEvent,
-  DroppableGroupDirective,
   reorderItems,
   VirtualSortableListComponent,
 } from 'ngx-virtual-dnd';
@@ -16,29 +15,21 @@ interface Task {
 @Component({
   selector: 'app-quick-start-example',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [
-    VirtualSortableListComponent,
-    DroppableGroupDirective,
-    DraggableDirective,
-    DragPreviewComponent,
-  ],
+  imports: [VirtualSortableListComponent, DraggableDirective, DragPreviewComponent],
   template: `
-    <div vdndGroup="tasks">
-      <!-- Declared inside vdndGroup, so every draggable inherits the group -->
-      <ng-template #taskTpl let-task>
-        <div class="row" [vdndDraggable]="task.id">{{ task.title }}</div>
-      </ng-template>
+    <ng-template #taskTpl let-task>
+      <div class="row" [vdndDraggable]="task.id">{{ task.title }}</div>
+    </ng-template>
 
-      <vdnd-sortable-list
-        class="list"
-        [items]="tasks()"
-        [itemHeight]="48"
-        [containerHeight]="336"
-        [itemIdFn]="taskId"
-        [itemTemplate]="taskTpl"
-        (drop)="onDrop($event)"
-      />
-    </div>
+    <vdnd-sortable-list
+      class="list"
+      [items]="tasks()"
+      [itemHeight]="48"
+      [containerHeight]="336"
+      [itemIdFn]="taskId"
+      [itemTemplate]="taskTpl"
+      (drop)="onDrop($event)"
+    />
 
     <!-- Renders the element that follows the pointer. Place it once. -->
     <vdnd-drag-preview />

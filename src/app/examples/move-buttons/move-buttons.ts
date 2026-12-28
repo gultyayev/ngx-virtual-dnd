@@ -3,7 +3,6 @@ import {
   DragPreviewComponent,
   DraggableDirective,
   DropEvent,
-  DroppableGroupDirective,
   insertAt,
   removeAt,
   reorderItems,
@@ -18,12 +17,7 @@ interface Task {
 @Component({
   selector: 'app-move-buttons-example',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [
-    VirtualSortableListComponent,
-    DroppableGroupDirective,
-    DraggableDirective,
-    DragPreviewComponent,
-  ],
+  imports: [VirtualSortableListComponent, DraggableDirective, DragPreviewComponent],
   template: `
     <!-- Outside the list, so the buttons stay in place and can be pressed again -->
     @if (selected(); as task) {
@@ -46,46 +40,44 @@ interface Task {
       }
     </p>
 
-    <div vdndGroup="tasks">
-      <ng-template #taskTpl let-task>
-        <div
-          class="row with-handle"
-          dragHandle="[data-drag-handle]"
-          [vdndDraggable]="task.id"
-          [class.selected]="task.id === selectedId()"
+    <ng-template #taskTpl let-task>
+      <div
+        class="row with-handle"
+        dragHandle="[data-drag-handle]"
+        [vdndDraggable]="task.id"
+        [class.selected]="task.id === selectedId()"
+      >
+        <span class="handle" data-drag-handle aria-hidden="true">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+            <circle cx="9" cy="6" r="1.6" />
+            <circle cx="15" cy="6" r="1.6" />
+            <circle cx="9" cy="12" r="1.6" />
+            <circle cx="15" cy="12" r="1.6" />
+            <circle cx="9" cy="18" r="1.6" />
+            <circle cx="15" cy="18" r="1.6" />
+          </svg>
+        </span>
+        <!-- A press on a button never starts a drag, so a tap selects the task -->
+        <button
+          type="button"
+          [attr.aria-current]="task.id === selectedId()"
+          (click)="selectedId.set(task.id)"
         >
-          <span class="handle" data-drag-handle aria-hidden="true">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
-              <circle cx="9" cy="6" r="1.6" />
-              <circle cx="15" cy="6" r="1.6" />
-              <circle cx="9" cy="12" r="1.6" />
-              <circle cx="15" cy="12" r="1.6" />
-              <circle cx="9" cy="18" r="1.6" />
-              <circle cx="15" cy="18" r="1.6" />
-            </svg>
-          </span>
-          <!-- A press on a button never starts a drag, so a tap selects the task -->
-          <button
-            type="button"
-            [attr.aria-current]="task.id === selectedId()"
-            (click)="selectedId.set(task.id)"
-          >
-            {{ task.title }}
-          </button>
-        </div>
-      </ng-template>
+          {{ task.title }}
+        </button>
+      </div>
+    </ng-template>
 
-      <vdnd-sortable-list
-        class="list"
-        droppableId="tasks"
-        [items]="tasks()"
-        [itemHeight]="48"
-        [containerHeight]="336"
-        [itemIdFn]="taskId"
-        [itemTemplate]="taskTpl"
-        (drop)="onDrop($event)"
-      />
-    </div>
+    <vdnd-sortable-list
+      class="list"
+      droppableId="tasks"
+      [items]="tasks()"
+      [itemHeight]="48"
+      [containerHeight]="336"
+      [itemIdFn]="taskId"
+      [itemTemplate]="taskTpl"
+      (drop)="onDrop($event)"
+    />
 
     <vdnd-drag-preview />
   `,

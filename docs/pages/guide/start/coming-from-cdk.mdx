@@ -28,21 +28,19 @@ drop(event: CdkDragDrop<Task[]>): void {
 With ngx-virtual-dnd:
 
 ```angular-html
-<div vdndGroup="tasks">
-  <ng-template #taskTpl let-task>
-    <div class="row" [vdndDraggable]="task.id">{{ task.title }}</div>
-  </ng-template>
+<ng-template #taskTpl let-task>
+  <div class="row" [vdndDraggable]="task.id">{{ task.title }}</div>
+</ng-template>
 
-  <vdnd-sortable-list
-    droppableId="tasks"
-    [items]="tasks()"
-    [itemHeight]="48"
-    [containerHeight]="400"
-    [itemIdFn]="taskId"
-    [itemTemplate]="taskTpl"
-    (drop)="onDrop($event)"
-  />
-</div>
+<vdnd-sortable-list
+  droppableId="tasks"
+  [items]="tasks()"
+  [itemHeight]="48"
+  [containerHeight]="400"
+  [itemIdFn]="taskId"
+  [itemTemplate]="taskTpl"
+  (drop)="onDrop($event)"
+/>
 
 <vdnd-drag-preview />
 ```
@@ -56,7 +54,7 @@ onDrop(event: DropEvent): void {
 The differences that matter:
 
 - **The list renders the rows.** You pass the items and a row template instead of writing the `@for` loop, because only the visible rows are rendered.
-- **Every list needs a group**, even a single one. A group replaces `cdkDropListConnectedTo` and `cdkDropListGroup`: lists in the same group exchange items.
+- **Lists exchange items by group.** `vdndGroup` replaces `cdkDropListConnectedTo` and `cdkDropListGroup`. Lists with the same group name need not know each other, and a single list needs no group.
 - **Items and lists have string IDs.** The draggable's ID must equal what `itemIdFn` returns for its item.
 - **The preview is rendered once**, by `<vdnd-drag-preview />`, not per item.
 - **Rows have a known height.** Pass it as `itemHeight`, or turn on [`dynamicItemHeight`](/guide/features/dynamic-heights) to measure them.

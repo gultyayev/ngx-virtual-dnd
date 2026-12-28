@@ -1,7 +1,7 @@
 import { afterEveryRender } from '@angular/core';
 import type { DraggedItem, DragStartEvent, CursorPosition } from '../models/drag-drop.models';
 import { revealDropTargetIn } from '../utils/drop-animator';
-import { listItems, PLACEHOLDER_DRAGGABLE_ID } from '../utils/list-draggables';
+import { listAround, listItems, PLACEHOLDER_DRAGGABLE_ID } from '../utils/list-draggables';
 import type { ItemIndex } from '../utils/index-semantics';
 import { shiftOffsetY } from '../utils/shift-animator';
 import type { DragHost, DragServices } from './drag-context';
@@ -17,7 +17,7 @@ import type { DragHost, DragServices } from './drag-context';
 export interface DragSource {
   /** The item's rect */
   rect: DOMRect;
-  /** The list the item is in (of its group), if any */
+  /** The list the item is in, if any */
   droppableElement: HTMLElement | null;
   /** That list's ID, if any */
   droppableId: string | null;
@@ -26,13 +26,9 @@ export interface DragSource {
 }
 
 /** Measure where `element` is: its rect, its list and its index in it. Call before hiding it. */
-export function measureDragSource(
-  services: DragServices,
-  element: HTMLElement,
-  groupName: string,
-): DragSource {
+export function measureDragSource(services: DragServices, element: HTMLElement): DragSource {
   const rect = element.getBoundingClientRect();
-  const droppableElement = services.positionCalculator.getDroppableParent(element, groupName);
+  const droppableElement = listAround(element);
   const droppableId = droppableElement
     ? services.positionCalculator.getDroppableId(droppableElement)
     : null;

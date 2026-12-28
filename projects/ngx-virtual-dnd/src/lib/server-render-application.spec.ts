@@ -170,7 +170,7 @@ function sortableListHost(dynamic: boolean): Type<unknown> {
       <div vdndGroup="server">
         <vdnd-sortable-list
           droppableId="sortable"
-          group="server"
+          vdndGroup="server"
           [items]="rows"
           [itemHeight]="50"
           [dynamicItemHeight]="dynamic"

@@ -14,6 +14,7 @@ import { DroppableRegistryService } from './droppable-registry.service';
 import { DragIndexCalculatorService } from './drag-index-calculator.service';
 import { DragSchedulerService } from './drag-scheduler.service';
 import { FixedHeightStrategy } from '../strategies/fixed-height.strategy';
+import { DroppableGroupDirective } from '../directives/droppable-group.directive';
 
 /** Two lists of one-letter items, which a test changes during a drag */
 class LiveLists {
@@ -35,21 +36,21 @@ class LiveLists {
   template: `
     <div
       vdndDroppable="list"
-      vdndDroppableGroup="g"
+      vdndGroup="g"
       (placeholderMove)="onMove($event)"
       (drop)="onDrop($event)"
     >
       @for (id of ids(); track id) {
-        <div [vdndDraggable]="id" vdndDraggableGroup="g"></div>
+        <div [vdndDraggable]="id"></div>
       }
     </div>
-    <div vdndDroppable="other" vdndDroppableGroup="g" (drop)="onDrop($event)">
+    <div vdndDroppable="other" vdndGroup="g" (drop)="onDrop($event)">
       @for (id of otherIds(); track id) {
-        <div [vdndDraggable]="id" vdndDraggableGroup="g"></div>
+        <div [vdndDraggable]="id"></div>
       }
     </div>
   `,
-  imports: [DraggableDirective, DroppableDirective],
+  imports: [DraggableDirective, DroppableDirective, DroppableGroupDirective],
 })
 class PlainLiveLists extends LiveLists {}
 
@@ -57,7 +58,7 @@ class PlainLiveLists extends LiveLists {}
   template: `
     <vdnd-sortable-list
       droppableId="list"
-      group="g"
+      vdndGroup="g"
       [items]="ids()"
       [itemHeight]="50"
       [containerHeight]="600"
@@ -68,7 +69,7 @@ class PlainLiveLists extends LiveLists {}
     />
     <vdnd-sortable-list
       droppableId="other"
-      group="g"
+      vdndGroup="g"
       [items]="otherIds()"
       [itemHeight]="50"
       [containerHeight]="600"
@@ -77,10 +78,10 @@ class PlainLiveLists extends LiveLists {}
       (drop)="onDrop($event)"
     />
     <ng-template #row let-id>
-      <div [vdndDraggable]="id" vdndDraggableGroup="g"></div>
+      <div [vdndDraggable]="id"></div>
     </ng-template>
   `,
-  imports: [DraggableDirective, VirtualSortableListComponent],
+  imports: [DraggableDirective, VirtualSortableListComponent, DroppableGroupDirective],
 })
 class VirtualLiveLists extends LiveLists {
   readonly idOf = (id: string): string => id;
@@ -90,12 +91,12 @@ class VirtualLiveLists extends LiveLists {
 @Component({
   template: `
     @for (list of lists; track list.id) {
-      <div [vdndDroppable]="list.id" vdndDroppableGroup="g">
+      <div [vdndDroppable]="list.id" vdndGroup="g">
         @for (id of list.ids(); track id) {
           @if (list.placeholderIndex() === $index) {
             <vdnd-placeholder />
           }
-          <div [vdndDraggable]="id" vdndDraggableGroup="g"></div>
+          <div [vdndDraggable]="id"></div>
         }
         @if (list.placeholderIndex() === list.ids().length) {
           <vdnd-placeholder />
@@ -103,7 +104,7 @@ class VirtualLiveLists extends LiveLists {
       </div>
     }
   `,
-  imports: [DraggableDirective, DroppableDirective, PlaceholderComponent],
+  imports: [DraggableDirective, DroppableDirective, PlaceholderComponent, DroppableGroupDirective],
 })
 class SlotLists {
   readonly #dragState = inject(DragStateService);

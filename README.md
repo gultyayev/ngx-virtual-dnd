@@ -28,7 +28,6 @@ import {
   DragPreviewComponent,
   DraggableDirective,
   DropEvent,
-  DroppableGroupDirective,
   reorderItems,
   VirtualSortableListComponent,
 } from 'ngx-virtual-dnd';
@@ -41,12 +40,7 @@ interface Task {
 @Component({
   selector: 'app-tasks',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [
-    VirtualSortableListComponent,
-    DroppableGroupDirective,
-    DraggableDirective,
-    DragPreviewComponent,
-  ],
+  imports: [VirtualSortableListComponent, DraggableDirective, DragPreviewComponent],
   styles: `
     .row {
       box-sizing: border-box;
@@ -54,20 +48,18 @@ interface Task {
     }
   `,
   template: `
-    <div vdndGroup="tasks">
-      <ng-template #taskTpl let-task>
-        <div class="row" [vdndDraggable]="task.id">{{ task.title }}</div>
-      </ng-template>
+    <ng-template #taskTpl let-task>
+      <div class="row" [vdndDraggable]="task.id">{{ task.title }}</div>
+    </ng-template>
 
-      <vdnd-sortable-list
-        [items]="tasks()"
-        [itemHeight]="48"
-        [containerHeight]="400"
-        [itemIdFn]="taskId"
-        [itemTemplate]="taskTpl"
-        (drop)="onDrop($event)"
-      />
-    </div>
+    <vdnd-sortable-list
+      [items]="tasks()"
+      [itemHeight]="48"
+      [containerHeight]="400"
+      [itemIdFn]="taskId"
+      [itemTemplate]="taskTpl"
+      (drop)="onDrop($event)"
+    />
 
     <vdnd-drag-preview />
   `,
@@ -85,7 +77,7 @@ export class TasksComponent {
 }
 ```
 
-Every draggable and droppable needs a group (here from `vdndGroup`), even for a single list, and the item template must be declared inside it. The [Quick start](https://gultyayev.github.io/ngx-virtual-dnd/guide/start/quick-start.html) explains each part, and [Core concepts](https://gultyayev.github.io/ngx-virtual-dnd/guide/essentials/core-concepts.html) lists the rules that keep a setup working.
+To move items between lists, put `vdndGroup="name"` around them. The [Quick start](https://gultyayev.github.io/ngx-virtual-dnd/guide/start/quick-start.html) explains each part, and [Core concepts](https://gultyayev.github.io/ngx-virtual-dnd/guide/essentials/core-concepts.html) lists the rules that keep a setup working.
 
 ## Documentation
 

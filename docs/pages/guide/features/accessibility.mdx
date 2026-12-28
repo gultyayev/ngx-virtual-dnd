@@ -83,30 +83,28 @@ The library does not make announcements itself, so wording and translations stay
       Press Space to pick up. Use the arrow keys to move, Space to drop and Escape to cancel.
     </p>
 
-    <div vdndGroup="tasks">
-      <ng-template #taskTpl let-task>
-        <div
-          [vdndDraggable]="task.id"
-          [vdndDraggableData]="task"
-          aria-describedby="drag-instructions"
-          (dragStart)="onDragStart($event)"
-          (dragEnd)="onDragEnd($event)"
-        >
-          {{ task.title }}
-        </div>
-      </ng-template>
+    <ng-template #taskTpl let-task>
+      <div
+        [vdndDraggable]="task.id"
+        [vdndDraggableData]="task"
+        aria-describedby="drag-instructions"
+        (dragStart)="onDragStart($event)"
+        (dragEnd)="onDragEnd($event)"
+      >
+        {{ task.title }}
+      </div>
+    </ng-template>
 
-      <vdnd-sortable-list
-        droppableId="tasks"
-        [items]="tasks()"
-        [itemHeight]="48"
-        [containerHeight]="400"
-        [itemIdFn]="taskId"
-        [itemTemplate]="taskTpl"
-        (drop)="onDrop($event)"
-        (placeholderMove)="onPlaceholderMove($event)"
-      />
-    </div>
+    <vdnd-sortable-list
+      droppableId="tasks"
+      [items]="tasks()"
+      [itemHeight]="48"
+      [containerHeight]="400"
+      [itemIdFn]="taskId"
+      [itemTemplate]="taskTpl"
+      (drop)="onDrop($event)"
+      (placeholderMove)="onPlaceholderMove($event)"
+    />
 
     <div class="sr-only" aria-live="assertive">{{ announcement() }}</div>
   `,

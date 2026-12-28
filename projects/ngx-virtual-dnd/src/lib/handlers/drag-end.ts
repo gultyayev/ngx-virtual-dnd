@@ -1,5 +1,6 @@
 import type { DragEndEvent } from '../models/drag-drop.models';
 import { placeholderToInsertionIndex } from '../utils/index-semantics';
+import { listAround } from '../utils/list-draggables';
 import type { DragHost, DragServices } from './drag-context';
 
 /** How a drag ends */
@@ -44,9 +45,8 @@ export function createDragEndEvent(
         });
 
   let droppableId = dragState.sourceDroppableId();
-  const groupName = host.groupName();
-  if (!droppableId && groupName) {
-    const list = positionCalculator.getDroppableParent(host.element, groupName);
+  if (!droppableId) {
+    const list = listAround(host.element);
     droppableId = list && positionCalculator.getDroppableId(list);
   }
 

@@ -79,7 +79,7 @@ class OwnScrollDirective implements VdndScrollContainer {
         @case ('vdnd-sortable-list') {
           <vdnd-sortable-list
             droppableId="list"
-            group="g"
+            vdndGroup="g"
             [items]="rows()"
             [itemHeight]="estimate()"
             [dynamicItemHeight]="measured()"

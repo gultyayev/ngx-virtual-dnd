@@ -32,17 +32,9 @@ The element marked `vdndScrollable` must be the one that scrolls, so give it a h
 A header or footer with `position: sticky` inside the scroll container stays on screen while the rows scroll behind it. The drag can't tell it covers the container, so tell it with `scrollInsetTop` and `scrollInsetBottom`: the height in pixels each covers.
 
 ```angular-html
-<div
-  vdndScrollable
-  [scrollInsetTop]="headerHeight()"
-  [scrollInsetBottom]="footerHeight()"
->
+<div vdndScrollable [scrollInsetTop]="headerHeight()" [scrollInsetBottom]="footerHeight()">
   <header #header class="sticky-header">...</header>
-  <vdnd-virtual-content
-    vdndDroppable="tasks"
-    [itemHeight]="72"
-    [contentOffset]="headerHeight()"
-  >
+  <vdnd-virtual-content vdndDroppable="tasks" [itemHeight]="72" [contentOffset]="headerHeight()">
     ...
   </vdnd-virtual-content>
   <footer #footer class="sticky-footer">...</footer>
@@ -104,7 +96,7 @@ The drag then treats the part of the container between them as the container:
 ```angular-html
 <ion-content [scrollY]="false">
   <div class="ion-content-scroll-host" vdndScrollable>
-    <!-- vdndGroup, vdnd-virtual-content, footer... -->
+    <!-- vdnd-virtual-content, footer... -->
   </div>
 </ion-content>
 ```

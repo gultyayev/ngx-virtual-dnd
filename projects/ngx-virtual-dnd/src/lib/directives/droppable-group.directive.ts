@@ -1,39 +1,29 @@
 import { Directive, InjectionToken, input, Signal } from '@angular/core';
 
-/**
- * Token for injecting the group context from a parent directive.
- * Allows child draggables and droppables to inherit the group name automatically.
- */
+/** Token the lists in a `vdndGroup` element get their group from. */
 export const VDND_GROUP_TOKEN = new InjectionToken<VdndGroupContext>('VDND_GROUP_TOKEN');
 
-/**
- * Context provided by the group directive to its children.
- */
+/** What the group directive gives the lists in its element. */
 export interface VdndGroupContext {
   /** The group name signal */
   readonly group: Signal<string>;
 }
 
 /**
- * Provides a group context to child draggable and droppable directives.
- * When applied to a parent element, child directives can inherit the group name
- * automatically without needing to specify it on each element.
+ * Names the group of the lists in its element, itself included. Items move between the lists of one
+ * group, wherever on the page they are. A list in no group keeps its items to itself.
  *
  * @example
  * ```html
- * <!-- Without group directive (verbose) -->
- * <div vdndDroppable="list-1" vdndDroppableGroup="my-group">
- *   <div vdndDraggable="item-1" vdndDraggableGroup="my-group">Item 1</div>
- *   <div vdndDraggable="item-2" vdndDraggableGroup="my-group">Item 2</div>
+ * <!-- Around the lists -->
+ * <div vdndGroup="tasks">
+ *   <vdnd-sortable-list droppableId="todo" ... />
+ *   <vdnd-sortable-list droppableId="done" ... />
  * </div>
  *
- * <!-- With group directive (concise) -->
- * <div vdndGroup="my-group">
- *   <div vdndDroppable="list-1">
- *     <div vdndDraggable="item-1">Item 1</div>
- *     <div vdndDraggable="item-2">Item 2</div>
- *   </div>
- * </div>
+ * <!-- Or on each of them -->
+ * <div vdndDroppable="todo" vdndGroup="tasks">...</div>
+ * <div vdndDroppable="done" vdndGroup="tasks">...</div>
  * ```
  */
 @Directive({
@@ -46,6 +36,6 @@ export interface VdndGroupContext {
   ],
 })
 export class DroppableGroupDirective implements VdndGroupContext {
-  /** The group name that will be inherited by child directives */
+  /** The name of the group */
   readonly group = input.required<string>({ alias: 'vdndGroup' });
 }

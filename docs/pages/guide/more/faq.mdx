@@ -19,7 +19,7 @@ Yes. On the server, the lists render their first rows without errors and without
 
 ## Can lists in different components exchange items?
 
-Yes. Groups are matched by name, so two `vdndGroup="board"` elements in different components form one group. Each component declares its item template inside its own `vdndGroup` element, and draggable IDs must still be unique across all lists.
+Yes. Groups are matched by name, so two `vdndGroup="board"` elements in different components form one group. Draggable IDs must still be unique across all lists.
 
 Only the destination list emits `(drop)`, so the component of the source list does not hear about the move. Keep the lists' data in a shared service or store and apply the move there, for example with [`applyMove()`](/guide/essentials/handling-drops#stores-and-immutable-state).
 

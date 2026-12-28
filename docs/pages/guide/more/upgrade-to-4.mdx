@@ -5,6 +5,40 @@ description: What 4.0 removes and renames, and what to use instead.
 
 # Upgrade to 4.0
 
+## Groups
+
+Only lists that exchange items need a group. A list with no `vdndGroup` on it or around it keeps its items to itself, and an item belongs to the group of the list it is in, wherever its template is declared.
+
+| Removed                                               | Use instead                                                                       |
+| ----------------------------------------------------- | --------------------------------------------------------------------------------- |
+| `vdndDroppableGroup="name"`                           | [`vdndGroup="name"`](/api/directives#droppablegroupdirective) on the same element |
+| `group="name"` on `<vdnd-sortable-list>`              | `vdndGroup="name"` on the same element                                            |
+| `vdndDraggableGroup="name"`                           | nothing. For an item in no list, `vdndGroup="name"` on the same element           |
+| `effectiveGroup` of the droppable directive           | the `data-droppable-group` attribute of its element                               |
+| `getDroppableParent()` of `PositionCalculatorService` | `element.closest('[data-droppable-id]')`                                          |
+
+Import `DroppableGroupDirective` where you write `vdndGroup`. Angular ignores attributes it does not know, so in development the console warns about a list with a group attribute that has no effect.
+
+An item can't have another group than the list it is in:
+
+- For lists that take only some of each other's items, name one group, and [disable those that don't take the dragged item](/guide/essentials/multiple-lists#accepting-only-some-items).
+- An item inside a row that goes to other lists than the row does, such as the avatar of a task's assignee, needs a list of its own around it. With `disabled`, nothing can be dropped there:
+
+```angular-html
+<div class="task" [vdndDraggable]="task.id">
+  {{ task.title }}
+  <span vdndDroppable vdndGroup="people" [disabled]="true">
+    <img
+      [vdndDraggable]="'assignee-' + task.id"
+      [src]="task.assignee.photo"
+      [alt]="task.assignee.name"
+    />
+  </span>
+</div>
+```
+
+`vdndGroup` also counts for the lists nested in its element, if their templates are declared there. Give those a `vdndGroup` of their own to keep them apart.
+
 ## Removed
 
 A position in a list is an index. The placeholder IDs that 3.x deprecated held `END_OF_LIST` or `null`, never an item:

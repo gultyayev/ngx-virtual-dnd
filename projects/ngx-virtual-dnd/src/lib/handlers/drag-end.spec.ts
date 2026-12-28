@@ -21,8 +21,7 @@ describe('drag end', () => {
         cancelDrag: vi.fn(),
       },
       positionCalculator: {
-        getDroppableParent: (element: HTMLElement) => element.parentElement,
-        getDroppableId: (element: HTMLElement) => element.id,
+        getDroppableId: (element: HTMLElement) => element.getAttribute('data-droppable-id'),
       },
       ngZone: { run: (fn: () => unknown) => fn() },
     }) as unknown as DragServices;
@@ -30,7 +29,7 @@ describe('drag end', () => {
   /** The draggable in the DOM list 'list-in-dom', rendering `draggableId` now */
   const host = (draggableId = 'b', data: unknown = { name: 'B, renamed' }) => {
     const list = document.createElement('div');
-    list.id = 'list-in-dom';
+    list.setAttribute('data-droppable-id', 'list-in-dom');
     return {
       element: list.appendChild(document.createElement('div')),
       draggableId: () => draggableId,

@@ -151,30 +151,28 @@ interface Task {
       Press Space to pick up. Use the arrow keys to move, Space to drop and Escape to cancel.
     </p>
 
-    <div vdndGroup="tasks">
-      <ng-template #taskTpl let-task>
-        <div
-          [vdndDraggable]="task.id"
-          [vdndDraggableData]="task"
-          aria-describedby="drag-instructions"
-          (dragStart)="onDragStart($event)"
-          (dragEnd)="onDragEnd($event)"
-        >
-          {{ task.title }}
-        </div>
-      </ng-template>
+    <ng-template #taskTpl let-task>
+      <div
+        [vdndDraggable]="task.id"
+        [vdndDraggableData]="task"
+        aria-describedby="drag-instructions"
+        (dragStart)="onDragStart($event)"
+        (dragEnd)="onDragEnd($event)"
+      >
+        {{ task.title }}
+      </div>
+    </ng-template>
 
-      <vdnd-sortable-list
-        droppableId="tasks"
-        [items]="tasks()"
-        [itemHeight]="48"
-        [containerHeight]="400"
-        [itemIdFn]="taskId"
-        [itemTemplate]="taskTpl"
-        (drop)="onDrop($event)"
-        (placeholderMove)="onPlaceholderMove($event)"
-      />
-    </div>
+    <vdnd-sortable-list
+      droppableId="tasks"
+      [items]="tasks()"
+      [itemHeight]="48"
+      [containerHeight]="400"
+      [itemIdFn]="taskId"
+      [itemTemplate]="taskTpl"
+      (drop)="onDrop($event)"
+      (placeholderMove)="onPlaceholderMove($event)"
+    />
 
     <div class="sr-only" aria-live="assertive">{{ announcement() }}</div>
     <vdnd-drag-preview />
@@ -251,30 +249,28 @@ interface Task {
       }
     </p>
 
-    <div vdndGroup="tasks">
-      <ng-template #taskTpl let-task>
-        <div dragHandle=".handle" [vdndDraggable]="task.id">
-          <span class="handle" aria-hidden="true">⠿</span>
-          <!-- A press on a button never starts a drag, so a tap selects the task -->
-          <button
-            type="button"
-            [attr.aria-current]="task.id === selectedId()"
-            (click)="selectedId.set(task.id)"
-          >
-            {{ task.title }}
-          </button>
-        </div>
-      </ng-template>
+    <ng-template #taskTpl let-task>
+      <div dragHandle=".handle" [vdndDraggable]="task.id">
+        <span class="handle" aria-hidden="true">⠿</span>
+        <!-- A press on a button never starts a drag, so a tap selects the task -->
+        <button
+          type="button"
+          [attr.aria-current]="task.id === selectedId()"
+          (click)="selectedId.set(task.id)"
+        >
+          {{ task.title }}
+        </button>
+      </div>
+    </ng-template>
 
-      <vdnd-sortable-list
-        [items]="tasks()"
-        [itemHeight]="48"
-        [containerHeight]="400"
-        [itemIdFn]="taskId"
-        [itemTemplate]="taskTpl"
-        (drop)="onDrop($event)"
-      />
-    </div>
+    <vdnd-sortable-list
+      [items]="tasks()"
+      [itemHeight]="48"
+      [containerHeight]="400"
+      [itemIdFn]="taskId"
+      [itemTemplate]="taskTpl"
+      (drop)="onDrop($event)"
+    />
     <vdnd-drag-preview />
   `,
 })
@@ -348,7 +344,7 @@ Lists, items and `<vdnd-drag-preview />` work inside an open shadow root (e.g. a
 The CDK finds drop positions by measuring rendered siblings, so it does not work with virtual scrolling. The main differences:
 
 - **The list renders the rows:** pass the items and a row template instead of writing the `@for` loop.
-- **Every list needs a group**, even a single one; lists in the same group exchange items.
+- **Lists exchange items by group**: `vdndGroup="name"` around them, or on each. A single list needs none.
 - **Items and lists have string IDs**, and the draggable's ID must equal what `itemIdFn` returns for its item.
 - **The preview is rendered once**, by `<vdnd-drag-preview />`, not per item.
 - **Rows have a known height** (`itemHeight`), or `dynamicItemHeight` measures them.

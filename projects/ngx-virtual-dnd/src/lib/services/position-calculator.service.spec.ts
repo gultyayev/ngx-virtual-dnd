@@ -216,16 +216,6 @@ describe('PositionCalculatorService', () => {
       document.body.removeChild(container);
     });
 
-    it('should find droppable parent element', () => {
-      const result = service.getDroppableParent(draggable, 'test-group');
-      expect(result).toBe(droppable);
-    });
-
-    it('should return null if droppable not found', () => {
-      const result = service.getDroppableParent(draggable, 'wrong-group');
-      expect(result).toBeNull();
-    });
-
     it('should find draggable parent element', () => {
       const inner = document.createElement('span');
       draggable.appendChild(inner);
@@ -253,23 +243,6 @@ describe('PositionCalculatorService', () => {
       return current;
     };
 
-    it('should find a droppable parent any number of levels up', () => {
-      // Component wrappers and layout shells between a list and its rows
-      const deepDraggable = nest(droppable, 20);
-      deepDraggable.setAttribute('data-draggable-id', 'deep-draggable');
-
-      expect(service.getDroppableParent(deepDraggable, 'test-group')).toBe(droppable);
-    });
-
-    it('should skip droppables of other groups on the way up', () => {
-      const otherGroup = nest(droppable, 3);
-      otherGroup.setAttribute('data-droppable-group', 'other-group');
-      const deepDraggable = nest(otherGroup, 17);
-
-      expect(service.getDroppableParent(deepDraggable, 'test-group')).toBe(droppable);
-      expect(service.getDroppableParent(deepDraggable, 'other-group')).toBe(otherGroup);
-    });
-
     it('should find a draggable parent any number of levels up', () => {
       const deepTarget = nest(draggable, 20);
 
@@ -284,23 +257,11 @@ describe('PositionCalculatorService', () => {
       expect(service.getDraggableParent(target)).toBe(draggable);
     });
 
-    it('should not match an empty group name', () => {
-      const unnamed = nest(droppable, 1);
-      unnamed.setAttribute('data-droppable-group', '');
-
-      expect(service.getDroppableParent(nest(unnamed, 1), '')).toBeNull();
-    });
-
-    it('should not treat <body> as a droppable or draggable', () => {
-      document.body.setAttribute('data-droppable-group', 'body-group');
+    it('should not treat <body> as a draggable', () => {
       document.body.setAttribute('data-draggable-id', 'body');
       try {
-        const orphan = nest(container, 1);
-
-        expect(service.getDroppableParent(orphan, 'body-group')).toBeNull();
-        expect(service.getDraggableParent(orphan)).toBeNull();
+        expect(service.getDraggableParent(nest(container, 1))).toBeNull();
       } finally {
-        document.body.removeAttribute('data-droppable-group');
         document.body.removeAttribute('data-draggable-id');
       }
     });
@@ -1430,18 +1391,6 @@ describe('PositionCalculatorService', () => {
       created.length = 0;
     });
 
-    it('finds the droppable parent of an element inside a shadow root it contains', () => {
-      const list = droppableEl('list');
-      document.body.appendChild(list);
-      created.push(list);
-      const { root } = shadowHost(list);
-      const item = document.createElement('div');
-      item.setAttribute('data-draggable-id', 'item');
-      root.appendChild(item);
-
-      expect(service.getDroppableParent(item, 'g')).toBe(list);
-    });
-
     it('finds the draggable host of an element inside its shadow root', () => {
       const { host, root } = shadowHost();
       host.setAttribute('data-draggable-id', 'card');
@@ -1457,7 +1406,6 @@ describe('PositionCalculatorService', () => {
       root.appendChild(inner);
 
       expect(service.getDraggableParent(inner)).toBeNull();
-      expect(service.getDroppableParent(inner, 'g')).toBeNull();
     });
 
     it('finds the draggable at a point inside an open shadow root', () => {

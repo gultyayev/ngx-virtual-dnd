@@ -278,7 +278,6 @@
       @if (useSimplifiedApi()) {
         <!-- SIMPLIFIED API -->
         <div class="lists" vdndGroup="demo">
-          <!-- Declared inside vdndGroup so the rendered draggables inherit the group. -->
           <ng-template #simplifiedItemTpl let-item>
             <div
               class="item"
@@ -318,7 +317,6 @@
             <div class="list">
               <vdnd-sortable-list
                 droppableId="list-1"
-                group="demo"
                 [items]="list1()"
                 [itemHeight]="50"
                 [containerHeight]="400"
@@ -342,7 +340,6 @@
             <div class="list">
               <vdnd-sortable-list
                 droppableId="list-2"
-                group="demo"
                 [items]="list2()"
                 [itemHeight]="50"
                 [containerHeight]="400"
@@ -362,7 +359,6 @@
             class="item"
             [class.use-handle]="useDragHandle()"
             vdndDraggable="{{ item.id }}"
-            vdndDraggableGroup="demo"
             [vdndDraggableData]="item"
             [lockAxis]="lockAxis()"
             [disabled]="!dragEnabled()"
@@ -386,7 +382,7 @@
           </div>
         </ng-template>
 
-        <div class="lists">
+        <div class="lists" vdndGroup="demo">
           <div class="listcard" data-testid="list-1-card">
             <div class="list-hd">
               <span class="list-title">List 1</span>
@@ -398,7 +394,6 @@
             <div
               class="list"
               vdndDroppable="list-1"
-              vdndDroppableGroup="demo"
               [constrainToContainer]="constrainToContainer()"
               (drop)="onDrop($event)"
             >
@@ -427,7 +422,6 @@
             <div
               class="list"
               vdndDroppable="list-2"
-              vdndDroppableGroup="demo"
               [disabled]="list2DroppableDisabled()"
               [constrainToContainer]="constrainToContainer()"
               (drop)="onDrop($event)"

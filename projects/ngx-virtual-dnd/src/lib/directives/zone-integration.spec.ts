@@ -26,25 +26,25 @@ import { VDND_SCROLL_CONTAINER } from '../tokens/scroll-container.token';
 import { VDND_VIRTUAL_VIEWPORT } from '../tokens/virtual-viewport.token';
 import { VirtualScrollContainerComponent } from '../components/virtual-scroll-container.component';
 import { VirtualViewportComponent } from '../components/virtual-viewport.component';
+import { DroppableGroupDirective } from './droppable-group.directive';
 
 declare const Zone: { root: { run<T>(fn: () => T): T } };
 
 @Component({
   template: `
-    <div vdndDroppable="list" vdndDroppableGroup="g" (drop)="drops = drops + 1; record('drop')">
+    <div vdndDroppable="list" vdndGroup="g" (drop)="drops = drops + 1; record('drop')">
       <div
         vdndDraggable="item-a"
-        vdndDraggableGroup="g"
         (dragStart)="record('dragStart')"
         (dragEnd)="dragEnds = dragEnds + 1; record('dragEnd')"
       >
         A
       </div>
-      <div vdndDraggable="item-b" vdndDraggableGroup="g">B</div>
+      <div vdndDraggable="item-b">B</div>
     </div>
     <p data-testid="counts">{{ dragEnds }}/{{ drops }}</p>
   `,
-  imports: [DraggableDirective, DroppableDirective],
+  imports: [DraggableDirective, DroppableDirective, DroppableGroupDirective],
 })
 class ZoneHostComponent {
   // Plain fields, not signals: with zone.js only a render triggered by the zone shows them
@@ -58,8 +58,8 @@ class ZoneHostComponent {
 }
 
 @Component({
-  template: `<div vdndDraggable="item-a" vdndDraggableGroup="g" [dragDelay]="50">A</div>`,
-  imports: [DraggableDirective],
+  template: `<div vdndDraggable="item-a" vdndGroup="g" [dragDelay]="50">A</div>`,
+  imports: [DraggableDirective, DroppableGroupDirective],
 })
 class DelayedZoneHostComponent {}
 
@@ -75,12 +75,8 @@ class PressRecordingDraggableDirective extends DraggableDirective {
 }
 
 @Component({
-  template: `<div
-    vdndTestPressRecordingDraggable
-    vdndDraggable="item-a"
-    vdndDraggableGroup="g"
-  ></div>`,
-  imports: [PressRecordingDraggableDirective],
+  template: `<div vdndTestPressRecordingDraggable vdndDraggable="item-a" vdndGroup="g"></div>`,
+  imports: [PressRecordingDraggableDirective, DroppableGroupDirective],
 })
 class PressRecordingHostComponent {}
 

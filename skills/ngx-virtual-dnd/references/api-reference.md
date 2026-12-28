@@ -31,7 +31,6 @@ High-level component combining droppable, virtual scroll, and placeholder. Defau
 | `itemHeight` | `number` | - | Yes | Item height in pixels (exact for fixed, estimate for dynamic) |
 | `itemIdFn` | `(item: T) => string` | - | Yes | Returns each item's ID. Must equal the `vdndDraggable` value rendered for that item |
 | `itemTemplate` | `TemplateRef<VirtualScrollItemContext<T>>` | - | Yes | Template for rendering each item; its root element should carry `[vdndDraggable]` |
-| `group` | `string` | `undefined` | No | Group name. Optional when a `vdndGroup` ancestor provides it |
 | `dynamicItemHeight` | `boolean` | `false` | No | Enable auto-measured variable heights |
 | `trackByFn` | `(index: number, item: T) => string \| number` | derived from `itemIdFn` | No | Track-by function for rendering |
 | `droppableData` | `unknown` | `undefined` | No | Custom data attached to this droppable (available in `DropDestination.data`) |
@@ -216,7 +215,6 @@ Makes an element draggable via mouse, touch, or keyboard.
 | Input | Type | Default | Required | Description |
 |-------|------|---------|----------|-------------|
 | `vdndDraggable` | `string` | - | Yes | Draggable ID. Unique across all lists; must equal the list's `itemIdFn`/`trackBy` value for the item |
-| `vdndDraggableGroup` | `string` | `undefined` | No* | Group name. *Required unless a `vdndGroup` is in scope where the element's template is declared; without a group, drag is disabled (dev-mode warning) |
 | `vdndDraggableData` | `unknown` | `undefined` | No | Custom data (in `DragStartEvent`/`DragEndEvent`/`DropSource` `data` and as the preview template's `$implicit`) |
 | `disabled` | `boolean` | `false` | No | Disable dragging |
 | `dragHandle` | `string` | `undefined` | No | CSS selector; only presses inside a matching element within the item start a drag (a matching ancestor doesn't count). Controls inside the item never start a drag; see SKILL.md, Controls inside items |
@@ -244,7 +242,6 @@ Marks an element as a drop target.
 | Input | Type | Default | Required | Description |
 |-------|------|---------|----------|-------------|
 | `vdndDroppable` | `string` | generated | No | Bare attribute or a unique list ID |
-| `vdndDroppableGroup` | `string` | `undefined` | No* | Group name. *Required unless inherited from a `vdndGroup` ancestor |
 | `vdndDroppableData` | `unknown` | `undefined` | No | Custom data (available in `DropDestination.data`) |
 | `disabled` | `boolean` | `false` | No | Disable dropping. Excluded from pointer hit-testing and keyboard cross-list navigation; releasing over it fires no `drop` and yields `dragEnd` with `destinationIndex: null` |
 | `autoScrollEnabled` | `boolean` | `true` | No | Enable edge auto-scrolling |
@@ -273,7 +270,9 @@ Marks an element as a drop target.
 
 **Selector:** `[vdndGroup]`
 
-Provides the group name (via `VDND_GROUP_TOKEN`) to descendant draggables and droppables. Templates resolve it from where they are declared, so declare item `<ng-template>`s inside this element.
+Names the group (`VDND_GROUP_TOKEN`) of the lists inside it, or of the list it is on. Lists of the same group exchange items, also across components. A list with no `vdndGroup` on it or around it keeps its items to itself.
+
+An item belongs to the group of the list it is in, wherever its template is declared. An item in no list goes by the `vdndGroup` on it or around its template. On an item that is a list too, `vdndGroup` names the group of that list, and the item goes by the one around it.
 
 **Inputs:**
 

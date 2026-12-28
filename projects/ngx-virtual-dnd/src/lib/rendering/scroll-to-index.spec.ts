@@ -33,6 +33,7 @@ import { ScrollableDirective } from '../directives/scrollable.directive';
 import { VirtualForDirective } from '../directives/virtual-for.directive';
 import { DragStateService } from '../services/drag-state.service';
 import { VDND_SCROLL_CONTAINER, type VdndScrollContainer } from '../tokens/scroll-container.token';
+import { DroppableGroupDirective } from '../directives/droppable-group.directive';
 
 const LISTS = [
   'vdnd-sortable-list',
@@ -145,7 +146,7 @@ class EarlyDirective implements OnInit, AfterViewInit {
           <vdnd-sortable-list
             [vdndEarly]="[estimate(), rows()]"
             droppableId="list"
-            group="g"
+            vdndGroup="g"
             [items]="rows()"
             [itemHeight]="estimate()"
             [dynamicItemHeight]="measured()"
@@ -220,7 +221,7 @@ class EarlyDirective implements OnInit, AfterViewInit {
           <div
             vdndScrollable
             vdndDroppable="list"
-            vdndDroppableGroup="g"
+            vdndGroup="g"
             [vdndEarly]="[estimate(), rows()]"
             style="overflow: auto"
             [style.height.px]="view()"
@@ -258,6 +259,7 @@ class EarlyDirective implements OnInit, AfterViewInit {
     VirtualScrollContainerComponent,
     VirtualSortableListComponent,
     VirtualViewportComponent,
+    DroppableGroupDirective,
   ],
 })
 class Lists {

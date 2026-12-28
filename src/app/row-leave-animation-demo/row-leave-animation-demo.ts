@@ -67,7 +67,6 @@ function createRows(prefix: string, label: string, count: number): Row[] {
             [itemTemplate]="rowTpl"
             [recycleRows]="true"
           />
-          <!-- Declared inside vdndGroup so the rendered draggables inherit the group. -->
           <ng-template #rowTpl let-row>
             @if (row.fades) {
               <div class="item" animate.leave="rla-leave" [vdndDraggable]="row.id">

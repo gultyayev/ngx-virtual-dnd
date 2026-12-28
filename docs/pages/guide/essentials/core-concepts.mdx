@@ -7,14 +7,16 @@ description: Droppables, draggables, groups, the preview and placeholder, and th
 
 Every setup, from one list to a full board, is made of the same four parts.
 
-| Concept       | What it is                                                                                      | Declared with                                                    |
-| ------------- | ----------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
-| **Droppable** | A list that items can be dropped into, identified by an ID.                                     | `vdndDroppable="id"`, or `droppableId` on `<vdnd-sortable-list>` |
-| **Draggable** | An item that can be picked up, identified by an ID.                                             | `[vdndDraggable]="item.id"`                                      |
-| **Group**     | A name linking draggables and droppables. Items move only between droppables of the same group. | `vdndGroup="name"` on an ancestor element                        |
-| **Preview**   | The element that follows the pointer during a drag.                                             | `<vdnd-drag-preview />`, placed once                             |
+| Concept       | What it is                                                  | Declared with                                                    |
+| ------------- | ----------------------------------------------------------- | ---------------------------------------------------------------- |
+| **Droppable** | A list that items can be dropped into, identified by an ID. | `vdndDroppable="id"`, or `droppableId` on `<vdnd-sortable-list>` |
+| **Draggable** | An item that can be picked up, identified by an ID.         | `[vdndDraggable]="item.id"`                                      |
+| **Group**     | A name shared by the droppables that exchange items.        | `vdndGroup="name"` around the droppables, or on each of them     |
+| **Preview**   | The element that follows the pointer during a drag.         | `<vdnd-drag-preview />`, placed once                             |
 
 A **droppable ID** identifies the whole list. Omit `droppableId` on a sortable list or write a bare `vdndDroppable` for a generated ID. It stays the same while that list is mounted. Supply a unique name when you need stable event IDs across remounts or use `moveItem()` with a map of lists. The prefix `vdnd-auto-` is reserved for generated IDs.
+
+A **group** is needed only for items to move between lists. A list with no `vdndGroup` on it or around it keeps its items to itself. An item belongs to the group of the list it is in, wherever its template is declared.
 
 An **item ID** identifies one row. Keep supplying it through `itemIdFn` and `vdndDraggable`, even when the list has no explicit name.
 
@@ -39,15 +41,14 @@ See [Handling drops](/guide/essentials/handling-drops) for the event shape and t
 
 Breaking any of these rules causes no build error. The list just does not drag, or drops items in the wrong place.
 
-1. **Every draggable and droppable needs a group**, even when there is only one list. Wrap them in `vdndGroup`, or set `vdndDraggableGroup` / `vdndDroppableGroup` (`group` on `<vdnd-sortable-list>`). Without a group, dragging is disabled and the only hint is a warning in the console in dev mode.
-2. **Declare the item `<ng-template>` inside the `vdndGroup` element.** Templates resolve injection where they are declared, not where they are rendered.
-3. **The draggable ID must equal the list's item ID**: what `itemIdFn(item)` returns, or the `trackBy` key for `*vdndVirtualFor`. IDs are strings, so convert numeric IDs the same way in both places.
-4. **Draggable IDs must be unique across all lists**, and droppable IDs must be unique on the page. This includes hidden lists on stacked pages. Duplicate droppable IDs are unsupported. Development builds warn about collisions and the library skips ambiguous drops.
-5. **Render `<vdnd-drag-preview />` once.** Without it, dragging works but nothing follows the pointer. In dev mode, the console warns at the first drag.
-6. **Give every virtual list a height**, with `containerHeight` or with CSS. A list without a height collapses to 0 px. To size `<vdnd-sortable-list>` with CSS, set the height on its inner `vdnd-virtual-scroll` from a global stylesheet.
-7. **Put `vdndDraggable` on the root element of the item template, and keep that element for the row's life.** A wrapper around it would stay in the list during the drag and leave a gap. Put an `@if` inside the root element, not around it: a virtual list measures and positions the element it rendered, and doesn't see one an `@if` swaps in until its next render.
-8. **Bind `(drop)` on every list that can receive items.** It fires on the destination only.
-9. **With fixed heights, make every row exactly `itemHeight` pixels tall**, borders and padding included. Otherwise the rows on screen drift away from the positions the list calculates. In dev mode, the console warns when a drag picks up a row of another height. For rows of different heights, use [`dynamicItemHeight`](/guide/features/dynamic-heights).
-10. **Track the lists and rows you render with `@for` by their ID** (`track column.id`), not by object. With immutable state, tracking by object re-creates a list or row whenever its object changes, which breaks a drag in progress: the drag cancels when its row is re-created, and a keyboard drag stops responding when its target list is. Replace arrays immutably and keep item keys stable. Keyboard drags reuse the virtual list’s keys until the array or tracking function changes.
+1. **The draggable ID must equal the list's item ID**: what `itemIdFn(item)` returns, or the `trackBy` key for `*vdndVirtualFor`. IDs are strings, so convert numeric IDs the same way in both places.
+2. **Draggable IDs must be unique across all lists**, and droppable IDs must be unique on the page. This includes hidden lists on stacked pages. Duplicate droppable IDs are unsupported. Development builds warn about collisions and the library skips ambiguous drops.
+3. **Render `<vdnd-drag-preview />` once.** Without it, dragging works but nothing follows the pointer. In dev mode, the console warns at the first drag.
+4. **Give every virtual list a height**, with `containerHeight` or with CSS. A list without a height collapses to 0 px. To size `<vdnd-sortable-list>` with CSS, set the height on its inner `vdnd-virtual-scroll` from a global stylesheet.
+5. **Put `vdndDraggable` on the root element of the item template, and keep that element for the row's life.** A wrapper around it would stay in the list during the drag and leave a gap. Put an `@if` inside the root element, not around it: a virtual list measures and positions the element it rendered, and doesn't see one an `@if` swaps in until its next render.
+6. **Bind `(drop)` on every list that can receive items.** It fires on the destination only.
+7. **Import `DroppableGroupDirective` where you write `vdndGroup`.** Angular ignores an attribute whose directive is not imported, and the lists then exchange no items. In dev mode, the console warns.
+8. **With fixed heights, make every row exactly `itemHeight` pixels tall**, borders and padding included. Otherwise the rows on screen drift away from the positions the list calculates. In dev mode, the console warns when a drag picks up a row of another height. For rows of different heights, use [`dynamicItemHeight`](/guide/features/dynamic-heights).
+9. **Track the lists and rows you render with `@for` by their ID** (`track column.id`), not by object. With immutable state, tracking by object re-creates a list or row whenever its object changes, which breaks a drag in progress: the drag cancels when its row is re-created, and a keyboard drag stops responding when its target list is. Replace arrays immutably and keep item keys stable. Keyboard drags reuse the virtual list’s keys until the array or tracking function changes.
 
 [Troubleshooting](/guide/more/troubleshooting) maps common symptoms back to these rules.

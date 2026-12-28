@@ -3,7 +3,6 @@ import {
   DragPreviewComponent,
   DraggableDirective,
   DropEvent,
-  DroppableGroupDirective,
   reorderItems,
   VirtualSortableListComponent,
 } from 'ngx-virtual-dnd';
@@ -19,34 +18,27 @@ const SENTENCE = 'Rows are measured with a ResizeObserver as they render. ';
 @Component({
   selector: 'app-dynamic-height-example',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [
-    VirtualSortableListComponent,
-    DroppableGroupDirective,
-    DraggableDirective,
-    DragPreviewComponent,
-  ],
+  imports: [VirtualSortableListComponent, DraggableDirective, DragPreviewComponent],
   template: `
-    <div vdndGroup="notes">
-      <ng-template #noteTpl let-note>
-        <div class="row note" [vdndDraggable]="note.id">
-          <span class="note-title">{{ note.title }}</span>
-          <span class="note-body">{{ note.body }}</span>
-        </div>
-      </ng-template>
+    <ng-template #noteTpl let-note>
+      <div class="row note" [vdndDraggable]="note.id">
+        <span class="note-title">{{ note.title }}</span>
+        <span class="note-body">{{ note.body }}</span>
+      </div>
+    </ng-template>
 
-      <!-- itemHeight is only the estimate for rows that have not been measured yet -->
-      <vdnd-sortable-list
-        class="list"
-        droppableId="notes"
-        [items]="notes()"
-        [itemHeight]="72"
-        [dynamicItemHeight]="true"
-        [containerHeight]="336"
-        [itemIdFn]="noteId"
-        [itemTemplate]="noteTpl"
-        (drop)="onDrop($event)"
-      />
-    </div>
+    <!-- itemHeight is only the estimate for rows that have not been measured yet -->
+    <vdnd-sortable-list
+      class="list"
+      droppableId="notes"
+      [items]="notes()"
+      [itemHeight]="72"
+      [dynamicItemHeight]="true"
+      [containerHeight]="336"
+      [itemIdFn]="noteId"
+      [itemTemplate]="noteTpl"
+      (drop)="onDrop($event)"
+    />
 
     <vdnd-drag-preview />
   `,

@@ -6,6 +6,7 @@ import {
   inject,
   Injector,
   input,
+  isDevMode,
   NgZone,
   OnChanges,
   OnDestroy,
@@ -19,7 +20,6 @@ import {
 import { DragStateService } from '../services/drag-state.service';
 import { DragEndEvent, DragStartEvent } from '../models/drag-drop.models';
 import { VDND_GROUP_TOKEN } from './droppable-group.directive';
-import { createEffectiveGroupSignal } from '../utils/group-resolution';
 import { injectDragServices } from '../handlers/drag-context';
 import { DragGestures } from '../handlers/drag-gestures';
 import {
@@ -27,6 +27,7 @@ import {
   findNoDragElement,
   isInTextEntryDraggable,
 } from '../utils/interactive-elements';
+import { listAround } from '../utils/list-draggables';
 
 /** Key names as Angular's `keydown.<key>` bindings spell them, for the `event.key` values that differ */
 const KEY_NAMES: Record<string, string> = {
@@ -54,24 +55,12 @@ const HANDLED_KEYS = new Set([
 ]);
 
 /**
- * Makes an element draggable within the virtual scroll drag-and-drop system.
+ * Makes an element an item: it can be dragged within the list it is in (`vdndDroppable`,
+ * `vdnd-sortable-list`), and to the other lists of that list's group.
  *
  * @example
  * ```html
- * <!-- With explicit group -->
- * <div
- *   vdndDraggable="item-1"
- *   vdndDraggableGroup="my-group"
- *   [vdndDraggableData]="item">
- *   Drag me!
- * </div>
- *
- * <!-- With inherited group from parent vdndGroup directive -->
- * <div vdndGroup="my-group">
- *   <div vdndDraggable="item-1" [vdndDraggableData]="item">
- *     Drag me!
- *   </div>
- * </div>
+ * <div vdndDraggable="item-1" [vdndDraggableData]="item">Drag me!</div>
  * ```
  */
 @Directive({
@@ -93,27 +82,9 @@ export class DraggableDirective implements OnChanges, OnInit, OnDestroy {
   readonly #dragState = inject(DragStateService);
   readonly #ngZone = inject(NgZone);
   readonly #injector = inject(Injector);
-  readonly #parentGroup = inject(VDND_GROUP_TOKEN, { optional: true });
 
   /** Unique identifier for this draggable */
   vdndDraggable = input.required<string>();
-
-  /**
-   * Drag-and-drop group name.
-   * Optional when a parent `vdndGroup` directive provides the group context.
-   */
-  vdndDraggableGroup = input<string>();
-
-  /**
-   * Resolved group name - uses explicit input or falls back to parent group.
-   * Returns null (and disables drag) if neither is available.
-   */
-  readonly #effectiveGroup = createEffectiveGroupSignal({
-    explicitGroup: this.vdndDraggableGroup,
-    parentGroup: this.#parentGroup,
-    elementId: this.vdndDraggable,
-    elementType: 'draggable',
-  });
 
   /** Optional data associated with this draggable */
   vdndDraggableData = input<unknown>();
@@ -218,7 +189,7 @@ export class DraggableDirective implements OnChanges, OnInit, OnDestroy {
       element: this.#elementRef.nativeElement,
       draggableId: this.vdndDraggable,
       data: this.vdndDraggableData,
-      groupName: this.#effectiveGroup,
+      groupName: () => this.#groupName(),
       disabled: this.disabled,
       dragHandle: this.dragHandle,
       dragThreshold: this.dragThreshold,
@@ -229,6 +200,27 @@ export class DraggableDirective implements OnChanges, OnInit, OnDestroy {
       onDragEnd: (event) => this.dragEnd.emit(event),
     });
     return this.#gestures;
+  }
+
+  /**
+   * The group its drags go by: that of the list the item is in, wherever its template is declared.
+   * An item in no list takes that of the `vdndGroup` on or around it. One on an item that is a list
+   * too names the group of that list, not the item's.
+   */
+  #groupName(): string | null {
+    const element: HTMLElement = this.#elementRef.nativeElement;
+    const list = listAround(element);
+    const skipSelf = element.hasAttribute('data-droppable-id');
+    const name = list
+      ? list.getAttribute('data-droppable-group')
+      : this.#injector.get(VDND_GROUP_TOKEN, null, { skipSelf })?.group();
+    if (!name && isDevMode()) {
+      console.warn(
+        `[ngx-virtual-dnd] The item "${this.vdndDraggable()}" can't be dragged: it is in no list ` +
+          `(vdndDroppable or vdnd-sortable-list), and no vdndGroup is on or around it.`,
+      );
+    }
+    return name || null;
   }
 
   /** Set by ngOnInit: until then the inputs have no values (reading a bound ID would throw) */

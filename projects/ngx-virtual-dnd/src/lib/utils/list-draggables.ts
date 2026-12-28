@@ -1,3 +1,5 @@
+import { closestAcrossShadow, parentAcrossShadow } from './composed-dom';
+
 /** The `data-draggable-id` `vdnd-placeholder` marks itself with: a slot, not an item */
 export const PLACEHOLDER_DRAGGABLE_ID = 'placeholder';
 
@@ -13,6 +15,15 @@ export function listItems(list: HTMLElement): HTMLElement[] {
       draggable.getAttribute('data-draggable-id') !== PLACEHOLDER_DRAGGABLE_ID &&
       isOwnDraggable(list, draggable),
   );
+}
+
+/**
+ * The list an item is in: the nearest one around it, past shadow roots. Not the item itself, which
+ * can be a list too (a folder). Null for an item in no list.
+ */
+export function listAround(item: Element): HTMLElement | null {
+  const parent = parentAcrossShadow(item);
+  return parent && closestAcrossShadow<HTMLElement>(parent, '[data-droppable-id]');
 }
 
 /** The placeholder rendered in a list's drop slot: its own, or a `vdnd-placeholder` among the rows */

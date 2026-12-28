@@ -18,7 +18,7 @@ export interface DragHost {
   readonly element: HTMLElement;
   readonly draggableId: () => string;
   readonly data: () => unknown;
-  /** Null when neither the draggable nor a `vdndGroup` around it names one: it can't drag */
+  /** Null when the item is in no list and no `vdndGroup` is on or around it: it can't be dragged */
   readonly groupName: () => string | null;
   readonly disabled: () => boolean;
   readonly dragHandle: () => string | undefined;

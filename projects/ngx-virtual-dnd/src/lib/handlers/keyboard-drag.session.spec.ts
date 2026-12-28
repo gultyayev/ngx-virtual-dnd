@@ -65,7 +65,6 @@ describe('KeyboardDragSession', () => {
     };
 
     mockPositionCalculator = {
-      getDroppableParent: vi.fn().mockReturnValue(createElement()),
       getDroppableId: vi.fn().mockReturnValue('list-1'),
       findAdjacentDroppable: vi.fn(),
       canDropIntoById: vi.fn().mockReturnValue(true),
@@ -94,6 +93,9 @@ describe('KeyboardDragSession', () => {
       groupName: 'test-group',
       data: { name: 'Test' },
     };
+    const list = document.createElement('div');
+    list.setAttribute('data-droppable-id', 'list-1');
+    list.append(mockContext.element);
 
     host = {
       element: mockContext.element,
@@ -220,7 +222,7 @@ describe('KeyboardDragSession', () => {
     });
 
     it('should bail out if no parent droppable', () => {
-      mockPositionCalculator.getDroppableParent.mockReturnValue(null);
+      mockContext.element.remove();
       session.start();
 
       expect(mockKeyboardDrag.startKeyboardDrag).not.toHaveBeenCalled();
@@ -686,14 +688,6 @@ describe('KeyboardDragSession', () => {
       expect(mockPositionCalculator.findAdjacentDroppable).not.toHaveBeenCalled();
     });
 
-    it('should not move if no group name', () => {
-      mockContext.groupName = null;
-
-      session.handleKey(new KeyboardEvent('keydown', { key: 'ArrowLeft' }));
-
-      expect(mockPositionCalculator.findAdjacentDroppable).not.toHaveBeenCalled();
-    });
-
     it('should not move if no adjacent droppable found', () => {
       mockPositionCalculator.findAdjacentDroppable.mockReturnValue(null);
 
@@ -777,8 +771,9 @@ describe('KeyboardDragSession', () => {
 
     beforeEach(() => {
       page = document.body.appendChild(document.createElement('div'));
-      page.appendChild(mockContext.element);
+      page.append(mockContext.element.parentElement!);
       session.start();
+      expect(session.isActive()).toBe(true);
     });
 
     afterEach(() => {

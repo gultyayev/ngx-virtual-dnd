@@ -3,7 +3,6 @@ import { DroppableRegistryService } from './droppable-registry.service';
 import {
   closestAcrossShadow,
   elementFromPointAcrossShadow,
-  parentAcrossShadow,
   shadowRootsAround,
 } from '../utils/composed-dom';
 import { isStyleVisible } from '../utils/style-visibility';
@@ -51,7 +50,7 @@ interface DragSessionSnapshot {
   resizeObserver: ResizeObserver | null;
 }
 
-/** The parent lookups stop below `<body>`: it and `<html>` never count as list or item. */
+/** The item lookup stops below `<body>`: it and `<html>` never count as one. */
 function isPageRoot(element: Element): boolean {
   return element.tagName === 'BODY' || element.tagName === 'HTML';
 }
@@ -69,9 +68,6 @@ export class PositionCalculatorService {
 
   /** Data attribute used to identify droppable elements */
   readonly #DROPPABLE_ID_ATTR = 'data-droppable-id';
-
-  /** Data attribute used to identify droppable groups */
-  readonly #DROPPABLE_GROUP_ATTR = 'data-droppable-group';
 
   /** Data attribute reflecting a droppable's disabled state (present === disabled) */
   readonly #DROPPABLE_DISABLED_ATTR = 'data-droppable-disabled';
@@ -478,35 +474,6 @@ export class PositionCalculatorService {
         draggedElement.style.pointerEvents = originalPointerEvents!;
       }
     }
-  }
-
-  /**
-   * Walk up the DOM tree to find a droppable parent element. The walk continues from a shadow
-   * root to its host.
-   *
-   * @param element - Starting element
-   * @param groupName - The drag-and-drop group name to filter by
-   * @returns The droppable parent element, or null if none found
-   */
-  getDroppableParent(element: HTMLElement, groupName: string): HTMLElement | null {
-    // An empty group name never matches (an empty attribute value is no group)
-    if (!groupName) {
-      return null;
-    }
-
-    // Match on the attribute's presence and compare the value here, so the group name needs no
-    // selector escaping. Nearer droppables of other groups are skipped.
-    const selector = `[${this.#DROPPABLE_GROUP_ATTR}]`;
-    let current = closestAcrossShadow<HTMLElement>(element, selector);
-    while (current && !isPageRoot(current)) {
-      if (current.getAttribute(this.#DROPPABLE_GROUP_ATTR) === groupName) {
-        return current;
-      }
-      const parent = parentAcrossShadow(current);
-      current = parent ? closestAcrossShadow<HTMLElement>(parent, selector) : null;
-    }
-
-    return null;
   }
 
   /**

@@ -33,6 +33,7 @@ import { VDND_VIRTUAL_VIEWPORT, VdndVirtualViewport } from '../tokens/virtual-vi
 import { FixedHeightStrategy } from '../strategies/fixed-height.strategy';
 import type { VirtualScrollStrategy } from '../models/virtual-scroll-strategy';
 import { DropAnimator } from '../utils/drop-animator';
+import { DroppableGroupDirective } from './droppable-group.directive';
 
 const nextAnimationFrame = (): Promise<void> =>
   new Promise((resolve) => requestAnimationFrame(() => resolve()));
@@ -51,9 +52,14 @@ class MockResizeObserver {
 }
 
 @Component({
-  imports: [VirtualViewportComponent, VirtualForDirective, DroppableDirective],
+  imports: [
+    VirtualViewportComponent,
+    VirtualForDirective,
+    DroppableDirective,
+    DroppableGroupDirective,
+  ],
   template: `
-    <vdnd-virtual-viewport vdndDroppable vdndDroppableGroup="g" [itemHeight]="60">
+    <vdnd-virtual-viewport vdndDroppable vdndGroup="g" [itemHeight]="60">
       <div *vdndVirtualFor="let item of items; trackBy: key">{{ item }}</div>
     </vdnd-virtual-viewport>
   `,
@@ -1580,7 +1586,7 @@ class LiveRowDirective {
           class="item"
           vdndTestLiveRow
           [vdndDraggable]="item.key"
-          vdndDraggableGroup="g"
+          vdndGroup="g"
           [vdndDraggableData]="item"
         >
           {{ countRowRender(item.key) }}
@@ -1588,7 +1594,7 @@ class LiveRowDirective {
       </ng-container>
     </div>
   `,
-  imports: [VirtualForDirective, DraggableDirective, LiveRowDirective],
+  imports: [VirtualForDirective, DraggableDirective, LiveRowDirective, DroppableGroupDirective],
   changeDetection: ChangeDetectionStrategy.OnPush,
   providers: [{ provide: VDND_SCROLL_CONTAINER, useExisting: DraggableRowsHostComponent }],
 })

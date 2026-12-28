@@ -6,6 +6,7 @@ import { DragIndexCalculatorService } from '../services/drag-index-calculator.se
 import { DraggableDirective } from '../directives/draggable.directive';
 import { DragStateService } from '../services/drag-state.service';
 import { DraggedItem, DropEvent, PlaceholderMoveEvent } from '../models/drag-drop.models';
+import { DroppableGroupDirective } from '../directives/droppable-group.directive';
 
 interface Item {
   id: string;
@@ -14,10 +15,15 @@ interface Item {
 const ITEMS: Item[] = [{ id: 'a' }, { id: 'b' }, { id: 'c' }, { id: 'd' }];
 
 @Component({
-  imports: [VirtualSortableListComponent, DraggableDirective, DroppableDirective],
+  imports: [
+    VirtualSortableListComponent,
+    DraggableDirective,
+    DroppableDirective,
+    DroppableGroupDirective,
+  ],
   template: `
     <vdnd-sortable-list
-      group="g"
+      vdndGroup="g"
       [items]="items"
       [itemHeight]="50"
       [containerHeight]="200"
@@ -26,9 +32,9 @@ const ITEMS: Item[] = [{ id: 'a' }, { id: 'b' }, { id: 'c' }, { id: 'd' }];
       (drop)="drops.push($event)"
     />
     <ng-template #tpl let-item>
-      <div [vdndDraggable]="item.id" vdndDraggableGroup="g">{{ item.id }}</div>
+      <div [vdndDraggable]="item.id">{{ item.id }}</div>
     </ng-template>
-    <div vdndDroppable vdndDroppableGroup="g" (drop)="drops.push($event)"></div>
+    <div vdndDroppable vdndGroup="g" (drop)="drops.push($event)"></div>
   `,
 })
 class AnonymousLists {
@@ -44,7 +50,7 @@ class AnonymousLists {
     <span data-testid="renders">{{ countRender() }}</span>
     <vdnd-sortable-list
       droppableId="list"
-      group="g"
+      vdndGroup="g"
       [items]="items"
       [itemHeight]="50"
       [containerHeight]="200"
@@ -55,7 +61,7 @@ class AnonymousLists {
       <div [attr.data-draggable-id]="item.id">{{ item.id }}</div>
     </ng-template>
   `,
-  imports: [VirtualSortableListComponent],
+  imports: [VirtualSortableListComponent, DroppableGroupDirective],
 })
 class SilentHostComponent {
   items = ITEMS;
@@ -72,7 +78,7 @@ class SilentHostComponent {
   template: `
     <vdnd-sortable-list
       droppableId="list"
-      group="g"
+      vdndGroup="g"
       [items]="items"
       [itemHeight]="50"
       [containerHeight]="200"
@@ -85,7 +91,7 @@ class SilentHostComponent {
       <div [attr.data-draggable-id]="item.id">{{ item.id }}</div>
     </ng-template>
   `,
-  imports: [VirtualSortableListComponent],
+  imports: [VirtualSortableListComponent, DroppableGroupDirective],
 })
 class ListeningHostComponent {
   items = ITEMS;
@@ -98,7 +104,7 @@ class ListeningHostComponent {
   template: `
     <vdnd-sortable-list
       droppableId="list"
-      group="g"
+      vdndGroup="g"
       [items]="items"
       [itemHeight]="50"
       [containerHeight]="200"
@@ -110,7 +116,7 @@ class ListeningHostComponent {
       <div [attr.data-draggable-id]="item.id">{{ item.id }}</div>
     </ng-template>
   `,
-  imports: [VirtualSortableListComponent],
+  imports: [VirtualSortableListComponent, DroppableGroupDirective],
 })
 class RecyclingHostComponent {
   items: Item[] = Array.from({ length: 30 }, (_, i) => ({ id: `item-${i}` }));
@@ -124,7 +130,7 @@ class RecyclingHostComponent {
     <span>{{ countRender() }}</span>
     <vdnd-sortable-list
       droppableId="list"
-      group="g"
+      vdndGroup="g"
       [items]="items"
       [itemHeight]="50"
       [containerHeight]="200"
@@ -133,12 +139,12 @@ class RecyclingHostComponent {
       [recycleRows]="true"
     />
     <ng-template #tpl let-item>
-      <div [vdndDraggable]="item.id" vdndDraggableGroup="g" [vdndDraggableData]="item">
+      <div [vdndDraggable]="item.id" [vdndDraggableData]="item">
         {{ countRowRender(item.id) }}
       </div>
     </ng-template>
   `,
-  imports: [VirtualSortableListComponent, DraggableDirective],
+  imports: [VirtualSortableListComponent, DraggableDirective, DroppableGroupDirective],
 })
 class DraggableRowsHostComponent {
   items: Item[] = Array.from({ length: 1000 }, (_, i) => ({ id: `item-${i}` }));
@@ -161,7 +167,7 @@ class DraggableRowsHostComponent {
   template: `
     <vdnd-sortable-list
       droppableId="list"
-      group="g"
+      vdndGroup="g"
       [items]="items"
       [itemHeight]="50"
       [containerHeight]="200"
@@ -174,7 +180,7 @@ class DraggableRowsHostComponent {
       <div [attr.data-draggable-id]="item.id">{{ item.id }}</div>
     </ng-template>
   `,
-  imports: [VirtualSortableListComponent],
+  imports: [VirtualSortableListComponent, DroppableGroupDirective],
 })
 class InsetHostComponent {
   items = ITEMS;

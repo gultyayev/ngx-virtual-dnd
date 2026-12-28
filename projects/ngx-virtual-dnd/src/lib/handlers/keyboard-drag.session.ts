@@ -17,13 +17,12 @@ export class KeyboardDragSession extends DragSession {
   override start(): boolean {
     const { services, host } = this;
     const { dragIndexCalculator, keyboardDrag } = services;
-    const groupName = host.groupName();
-    if (!groupName) {
+    if (!host.groupName()) {
       return false;
     }
 
     // It moves from slot to slot, so it starts only in a list
-    const source = measureDragSource(services, host.element, groupName);
+    const source = measureDragSource(services, host.element);
     const { droppableElement, droppableId, rect, sourceIndex } = source;
     if (!droppableElement || !droppableId) {
       return false;
@@ -114,6 +113,7 @@ export class KeyboardDragSession extends DragSession {
   #moveToAdjacentDroppable(direction: 'left' | 'right'): void {
     const { dragIndexCalculator, dragState, keyboardDrag, positionCalculator } = this.services;
     const activeDroppableId = dragState.activeDroppableId();
+    // Read live: the app can rename the group meanwhile
     const groupName = this.host.groupName();
     if (!activeDroppableId || !groupName) {
       return;
