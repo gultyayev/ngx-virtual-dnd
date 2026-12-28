@@ -50,6 +50,8 @@ export interface RowWindow {
   readonly placeholderRoom: Signal<number>;
   /** The height of all the rows, with the room the placeholder adds */
   readonly rowsHeight: Signal<number>;
+  /** How far down a row is among them: its strategy offset, and the gap when it is after that */
+  readonly rowOffset: (index: number) => number;
   /** The first and last row to render: the rows in view and the overscan */
   readonly range: Signal<{ readonly start: number; readonly end: number }>;
   /**
@@ -95,6 +97,12 @@ export function createRowWindow(source: RowWindowSource): RowWindow {
   const rowsHeight = computed(
     () => currentStrategy().getTotalHeight(source.itemCount()) + placeholderRoom(),
   );
+
+  const rowOffset = (index: number): number => {
+    const offset = currentStrategy().getOffsetForIndex(index);
+    const opened = gap();
+    return opened !== null && index >= opened.index ? offset + opened.height : offset;
+  };
 
   /**
    * How far the rows are scrolled: not at all while the space above them is in view, and never
@@ -167,5 +175,5 @@ export function createRowWindow(source: RowWindowSource): RowWindow {
     return Math.max(0, Math.min(opened.index, end + 1) - start);
   });
 
-  return { gap, placeholderRoom, rowsHeight, range, placeholderSlot };
+  return { gap, placeholderRoom, rowsHeight, rowOffset, range, placeholderSlot };
 }

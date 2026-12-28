@@ -457,7 +457,7 @@ export class VirtualScrollContainerComponent<T>
   readonly #requestScroll = createScrollRequest({
     scrollElement: () => this.#elementRef.nativeElement,
     // The rows start below the top scroll inset, and so does what it leaves uncovered
-    rowTop: (index) => this.#strategy().getOffsetForIndex(index),
+    rowTop: (index) => this.#rowWindow.rowOffset(index),
     scrollTo: (top) => scrollAtOnce(this.#elementRef.nativeElement, { top }),
     commit: () => this.#heightBinding?.commit(),
     isRendered: () => !this.#viewCheckPending,
@@ -912,8 +912,8 @@ export class VirtualScrollContainerComponent<T>
     // The automatic sticky row is already hidden by its draggable and takes no space.
     if (!this.#liftedRows.size && !this.stickyItemIds().length) return;
     const { start, end } = this.#rowWindow.range();
-    const gap = this.#rowWindow.gap();
-    const strategy = this.#strategy();
+    // The content wrapper, in which they are placed, starts there
+    const wrapperOffset = this.#strategy().getOffsetForIndex(start);
     const lifted = new Map<HTMLElement, ReturnType<typeof liftRow>>();
     for (const { view } of this.#rowRenderer.rows) {
       const { index, isSticky } = view.context;
@@ -925,11 +925,7 @@ export class VirtualScrollContainerComponent<T>
       if (!element) continue;
       const row = this.#liftedRows.get(element) ?? liftRow(element.style);
       lifted.set(element, row);
-      // Relative to the content wrapper, which starts at the offset of the first rendered row. The
-      // offsets leave out the placeholder's gap, which pushes down every row from its index on.
-      const pushed = gap !== null && index >= gap.index ? gap.height : 0;
-      const offset = strategy.getOffsetForIndex(index) - strategy.getOffsetForIndex(start);
-      row.move(`${offset + pushed}px`);
+      row.move(`${this.#rowWindow.rowOffset(index) - wrapperOffset}px`);
     }
     for (const [element, row] of this.#liftedRows) {
       if (!lifted.has(element)) row.restore();

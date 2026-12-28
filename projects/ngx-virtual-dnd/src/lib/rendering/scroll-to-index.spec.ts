@@ -31,6 +31,7 @@ import { ContentHeaderDirective } from '../directives/content-header.directive';
 import { DroppableDirective } from '../directives/droppable.directive';
 import { ScrollableDirective } from '../directives/scrollable.directive';
 import { VirtualForDirective } from '../directives/virtual-for.directive';
+import { DragStateService } from '../services/drag-state.service';
 import { VDND_SCROLL_CONTAINER, type VdndScrollContainer } from '../tokens/scroll-container.token';
 
 const LISTS = [
@@ -157,6 +158,7 @@ class EarlyDirective implements OnInit, AfterViewInit {
         @case ('vdnd-virtual-scroll') {
           <vdnd-virtual-scroll
             [vdndEarly]="[estimate(), rows()]"
+            droppableId="list"
             [style.height.px]="view()"
             [items]="rows()"
             [itemHeight]="estimate()"
@@ -176,7 +178,7 @@ class EarlyDirective implements OnInit, AfterViewInit {
             [contentOffset]="offset()"
             [scrollInsetTop]="covered()"
           >
-            <ng-container *vdndVirtualFor="let id of rows(); trackBy: trackBy">
+            <ng-container *vdndVirtualFor="let id of rows(); trackBy: trackBy; droppableId: 'list'">
               <div class="row" [vdndRow]="id" [attr.data-row]="id" [style.height.px]="rowHeight()">
                 <vdnd-test-editor [row]="id" [isOpen]="editing() === id" />
               </div>
@@ -199,7 +201,9 @@ class EarlyDirective implements OnInit, AfterViewInit {
               [dynamicItemHeight]="measured()"
             >
               <div vdndContentHeader [style.height.px]="offset()"></div>
-              <ng-container *vdndVirtualFor="let id of rows(); trackBy: trackBy">
+              <ng-container
+                *vdndVirtualFor="let id of rows(); trackBy: trackBy; droppableId: 'list'"
+              >
                 <div
                   class="row"
                   [vdndRow]="id"
@@ -502,6 +506,7 @@ describe('scrollToIndex', () => {
   };
 
   afterEach(() => {
+    TestBed.inject(DragStateService).cancelDrag();
     onRow = () => undefined;
     onRowGone = () => undefined;
     rowHooks = null;
@@ -817,6 +822,22 @@ describe('scrollToIndex', () => {
       expect(topOf(30)).toBe(0);
     },
   );
+
+  // Taller than the list shows, and it pushes the rows after it down
+  it.each(LISTS)("goes to a row of %s below a dragged item's slot", async (kind) => {
+    await render(kind);
+    const element = document.createElement('div');
+    const item = { draggableId: 'x', droppableId: 'other', element, height: 700, width: 100 };
+    const drag = TestBed.inject(DragStateService);
+    drag.startDrag(item, undefined, undefined, null, 'list', null, 5, 0);
+    await settle();
+
+    show(20);
+
+    expect(topOf(20)).toBe(0);
+    await settle();
+    expect(topOf(20)).toBe(0);
+  });
 
   it.each(LISTS)('goes no further than the ends of %s', async (kind) => {
     await render(kind);

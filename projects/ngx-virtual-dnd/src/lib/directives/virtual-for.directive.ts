@@ -455,7 +455,7 @@ export class VirtualForDirective<T> implements OnInit, OnDestroy {
     this.#positionScrollContainer();
     const listTop = this.#inFlowViewport?.effectiveContentOffset() ?? this.#rowsTop();
     const covered = readScrollInset(this.#scrollElement(), 'top');
-    return listTop + this.#strategy().getOffsetForIndex(index) - covered;
+    return listTop + this.#rowWindow.rowOffset(index) - covered;
   }
 
   /** The element that scrolls: around a vdnd-virtual-content, that of its scroll container. */
@@ -683,24 +683,21 @@ export class VirtualForDirective<T> implements OnInit, OnDestroy {
       recycle: true,
       viewCheckPending: false,
     });
-    this.#positionRows(strategy, gap);
+    this.#positionRows();
     this.#rowMeasurer.update();
     this.#renderPlaceholder(placeholderSlot, gap);
   }
 
   /**
-   * Without a viewport, position each row absolutely at its offset, and those at or after the gap
-   * its height further down (with one, the rows are in the flow, where the placeholder pushes
-   * them). Run after the rows are checked: that creates the root nodes of a row whose root is in a
-   * control flow block (`@if`), or replaces them.
+   * Without a viewport, position each row absolutely at its offset (with one, the rows are in the
+   * flow, where the placeholder pushes them). Run after the rows are checked: that creates the root
+   * nodes of a row whose root is in a control flow block (`@if`), or replaces them.
    */
-  #positionRows(strategy: VirtualScrollStrategy, gap: PlaceholderGap | null): void {
+  #positionRows(): void {
     if (this.#useViewportPositioning) return;
     for (const { view } of this.#rowRenderer.rows) {
       if (view.destroyed) continue;
-      const { index } = view.context;
-      const offset = strategy.getOffsetForIndex(index);
-      this.#positionRow(view, gap && index >= gap.index ? offset + gap.height : offset);
+      this.#positionRow(view, this.#rowWindow.rowOffset(view.context.index));
     }
   }
 
