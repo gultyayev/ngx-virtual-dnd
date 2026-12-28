@@ -12,18 +12,14 @@ import {
 
 /**
  * Internal state type without high-frequency fields.
- * `cursorPosition`, `keyboardTargetIndex`, `activeDroppableId`, `placeholderId`
- * and `placeholderIndex` are split into dedicated signals so that high-frequency
+ * `cursorPosition`, `keyboardTargetIndex`, `activeDroppableId` and
+ * `placeholderIndex` are split into dedicated signals so that high-frequency
  * pointer/placeholder updates don't trigger re-evaluation of rarely-changing
  * computeds (or rebuild the core state object every frame).
  */
 type CoreDragState = Omit<
   DragState,
-  | 'cursorPosition'
-  | 'keyboardTargetIndex'
-  | 'activeDroppableId'
-  | 'placeholderId'
-  | 'placeholderIndex'
+  'cursorPosition' | 'keyboardTargetIndex' | 'activeDroppableId' | 'placeholderIndex'
 >;
 
 const INITIAL_CORE_STATE: CoreDragState = {
@@ -42,7 +38,7 @@ const INITIAL_CORE_STATE: CoreDragState = {
  * Uses signals for reactive state management.
  *
  * Architecture: High-frequency fields (`cursorPosition`, `keyboardTargetIndex`,
- * `activeDroppableId`, `placeholderId`, `placeholderIndex`) are stored in dedicated
+ * `activeDroppableId`, `placeholderIndex`) are stored in dedicated
  * signals, separate from the core state. This prevents 60fps cursor and
  * placeholder updates from rebuilding the core state object or re-evaluating the
  * 8+ computeds that only depend on rarely-changing properties (isDragging,
@@ -68,9 +64,6 @@ export class DragStateService {
 
   /** ID of the droppable currently being hovered over — changes on droppable crossings */
   readonly #activeDroppableId = signal<string | null>(null);
-
-  /** `END_OF_LIST` while a droppable is targeted, otherwise null; see placeholderIndex */
-  readonly #placeholderId = signal<string | null>(null);
 
   /** Index where the placeholder should be inserted — updated on each placeholder move */
   readonly #placeholderIndex = signal<number | null>(null);
@@ -108,13 +101,6 @@ export class DragStateService {
   /** ID of the droppable currently being hovered over */
   readonly activeDroppableId = this.#activeDroppableId.asReadonly();
 
-  /**
-   * `END_OF_LIST` while a droppable is targeted, otherwise null.
-   * @deprecated It never identifies an item. Use `placeholderIndex`. Will be removed in the next
-   * major version.
-   */
-  readonly placeholderId = this.#placeholderId.asReadonly();
-
   /** Index where the placeholder should be inserted */
   readonly placeholderIndex = this.#placeholderIndex.asReadonly();
 
@@ -148,7 +134,6 @@ export class DragStateService {
 
   /**
    * Start a drag operation.
-   * `placeholderId` is deprecated with the `placeholderId` signal; the library passes `END_OF_LIST`.
    * `isTouchDrag` marks a drag started by touch, which gets no grabbing cursor.
    */
   startDrag(
@@ -157,7 +142,6 @@ export class DragStateService {
     grabOffset?: GrabOffset,
     lockAxis?: 'x' | 'y' | null,
     activeDroppableId?: string | null,
-    placeholderId?: string | null,
     placeholderIndex?: number | null,
     sourceIndex?: number | null,
     isKeyboardDrag?: boolean,
@@ -173,7 +157,6 @@ export class DragStateService {
     this.#cursorPosition.set(cursorPosition ?? null);
     this.#keyboardTargetIndex.set(isKeyboardDrag ? (sourceIndex ?? 0) : null);
     this.#activeDroppableId.set(activeDroppableId ?? null);
-    this.#placeholderId.set(placeholderId ?? null);
     this.#placeholderIndex.set(placeholderIndex ?? null);
     this.#state.set({
       isDragging: true,
@@ -189,12 +172,10 @@ export class DragStateService {
 
   /**
    * Update the drag position and targets.
-   * `placeholderId` is deprecated with the `placeholderId` signal; the library passes `END_OF_LIST`.
    */
   updateDragPosition(update: {
     cursorPosition: CursorPosition;
     activeDroppableId: string | null;
-    placeholderId: string | null;
     placeholderIndex: number | null;
   }): void {
     if (!this.#state().isDragging) {
@@ -208,7 +189,6 @@ export class DragStateService {
     // rebuilds the core state object or re-fires the rarely-changing computeds.
     // Signals already no-op on identical values, so unconditional sets are safe.
     this.#activeDroppableId.set(update.activeDroppableId);
-    this.#placeholderId.set(update.placeholderId);
     this.#placeholderIndex.set(update.placeholderIndex);
   }
 
@@ -263,30 +243,15 @@ export class DragStateService {
   }
 
   /**
-   * Update just the placeholder ID.
-   * @deprecated Sets only the deprecated `placeholderId`. Will be removed in the next major
-   * version.
-   */
-  setPlaceholder(placeholderId: string | null): void {
-    if (!this.#state().isDragging) {
-      return;
-    }
-
-    this.#placeholderId.set(placeholderId);
-  }
-
-  /**
-   * Update only the placeholder signals without touching cursor position or active droppable.
+   * Update only the placeholder without touching cursor position or active droppable.
    * Skipping the cursor and active-droppable writes avoids re-evaluating computeds that read
    * those signals.
-   * `placeholderId` is deprecated with the `placeholderId` signal; the library passes `END_OF_LIST`.
    */
-  updateScrollOnlyPlaceholder(placeholderId: string | null, placeholderIndex: number | null): void {
+  updateScrollOnlyPlaceholder(placeholderIndex: number | null): void {
     if (!this.#state().isDragging) {
       return;
     }
 
-    this.#placeholderId.set(placeholderId);
     this.#placeholderIndex.set(placeholderIndex);
   }
 
@@ -359,7 +324,6 @@ export class DragStateService {
     this.#cursorPosition.set(null);
     this.#keyboardTargetIndex.set(null);
     this.#activeDroppableId.set(null);
-    this.#placeholderId.set(null);
     this.#placeholderIndex.set(null);
     this.#isTouchDrag.set(false);
   }
@@ -378,7 +342,6 @@ export class DragStateService {
     return {
       ...this.#state(),
       activeDroppableId: this.#activeDroppableId(),
-      placeholderId: this.#placeholderId(),
       placeholderIndex: this.#placeholderIndex(),
       cursorPosition: this.#cursorPosition(),
       keyboardTargetIndex: this.#keyboardTargetIndex(),

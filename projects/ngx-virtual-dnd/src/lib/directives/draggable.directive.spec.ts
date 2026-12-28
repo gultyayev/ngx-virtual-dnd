@@ -1541,7 +1541,6 @@ describe('DraggableDirective', () => {
         undefined,
         null,
         'foreign-list',
-        null,
         0,
         0,
         isKeyboardDrag,
@@ -3271,15 +3270,13 @@ describe('DraggableDirective', () => {
       it('should stop targeting the rows it grows over', () => {
         const positionCalculator = TestBed.inject(PositionCalculatorService);
         attemptPointerDrag(item);
-        expect(
-          positionCalculator.findDroppableAtPoint(150, 100, item, 'test-group'),
-        ).not.toBeNull();
+        expect(positionCalculator.findDroppableAtPoint(150, 100, 'test-group')).not.toBeNull();
 
         // A collapsed header expands over y 60..150
         insetFixture.componentInstance.insetTop.set(150);
         insetFixture.detectChanges();
 
-        expect(positionCalculator.findDroppableAtPoint(150, 100, item, 'test-group')).toBeNull();
+        expect(positionCalculator.findDroppableAtPoint(150, 100, 'test-group')).toBeNull();
       });
 
       it('should clamp the resting pointer again', async () => {

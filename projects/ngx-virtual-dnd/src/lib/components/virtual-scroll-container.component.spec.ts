@@ -29,7 +29,7 @@ import { DragStateService } from '../services/drag-state.service';
 import { AutoScrollConfig, AutoScrollService } from '../services/auto-scroll.service';
 import { PositionCalculatorService } from '../services/position-calculator.service';
 import { KeyboardDragService } from '../services/keyboard-drag.service';
-import { DraggedItem, END_OF_LIST } from '../models/drag-drop.models';
+import { DraggedItem } from '../models/drag-drop.models';
 import { VDND_ANIMATION_CONFIG } from '../tokens/animation-config.token';
 import { DragPlaceholderComponent } from './drag-placeholder.component';
 import { DropAnimator } from '../utils/drop-animator';
@@ -868,12 +868,11 @@ describe('VirtualScrollContainerComponent', () => {
         TestBed.inject(DragIndexCalculatorService).calculatePlaceholderIndex({
           droppableElement: fixture.nativeElement,
           position: { x: 10, y: 210 },
-          previousPosition: null,
           grabOffset: { x: 0, y: 0 },
           draggedItemHeight: 50,
           sourceDroppableId: 'other',
           sourceIndex: 0,
-        }).index;
+        });
 
       beforeEach(() => {
         // The host is the list's droppable at the top of the page
@@ -1141,7 +1140,6 @@ describe('VirtualScrollContainerComponent', () => {
         { x: 0, y: 0 },
         null,
         'list',
-        null,
         30,
         0,
         false,
@@ -1279,7 +1277,6 @@ describe('VirtualScrollContainerComponent', () => {
           { x: 0, y: 0 },
           null,
           targetDroppableId,
-          END_OF_LIST,
           placeholderIndex,
           sourceIndex,
           false,
@@ -1600,7 +1597,6 @@ describe('VirtualScrollContainerComponent (item IDs)', () => {
       null,
       droppableId,
       null,
-      null,
       sourceIndex ?? null,
     );
     render();
@@ -1762,7 +1758,6 @@ describe('VirtualScrollContainerComponent (item IDs)', () => {
         undefined,
         null,
         'list',
-        null,
         placeholderIndex,
         2,
       );
@@ -1854,7 +1849,6 @@ describe('VirtualScrollContainerComponent (change detection scope)', () => {
       { x: 0, y: 0 },
       null,
       activeDroppableId,
-      END_OF_LIST,
       placeholderIndex,
       0,
     );
@@ -1866,7 +1860,6 @@ describe('VirtualScrollContainerComponent (change detection scope)', () => {
     dragState.updateDragPosition({
       cursorPosition: { x: 0, y: 0 },
       activeDroppableId,
-      placeholderId: END_OF_LIST,
       placeholderIndex,
     });
     render();
@@ -1941,7 +1934,6 @@ describe('VirtualScrollContainerComponent (change detection scope)', () => {
       { x: 0, y: 0 },
       null,
       'list',
-      END_OF_LIST,
       3,
       2,
     );
@@ -2311,7 +2303,6 @@ describe('VirtualScrollContainerComponent (change detection scope)', () => {
         { x: 0, y: 0 },
         null,
         'list',
-        END_OF_LIST,
         1,
         0,
       );
@@ -2508,7 +2499,6 @@ describe.each([
       { x: 0, y: 0 },
       null,
       'list',
-      END_OF_LIST,
       1,
       0,
     );
@@ -2532,7 +2522,6 @@ describe.each([
     dragState.updateDragPosition({
       cursorPosition: { x: 0, y: 0 },
       activeDroppableId: 'list',
-      placeholderId: END_OF_LIST,
       placeholderIndex: 3,
     });
     appRef.tick();
@@ -2581,7 +2570,6 @@ describe('VirtualScrollContainerComponent (shift animation of recycled rows)', (
     dragState.updateDragPosition({
       cursorPosition: { x: 0, y: 0 },
       activeDroppableId: 'list',
-      placeholderId: END_OF_LIST,
       placeholderIndex,
     });
   };
@@ -2625,7 +2613,6 @@ describe('VirtualScrollContainerComponent (shift animation of recycled rows)', (
       { x: 0, y: 0 },
       null,
       'list',
-      END_OF_LIST,
       1,
       0,
     );
@@ -2810,7 +2797,6 @@ describe('VirtualScrollContainerComponent (placeholder slot above the rendered r
       { x: 0, y: 0 },
       null,
       'list',
-      END_OF_LIST,
       args.placeholderIndex,
       args.sourceIndex,
     );

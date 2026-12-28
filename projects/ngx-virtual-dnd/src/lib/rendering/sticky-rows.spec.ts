@@ -241,7 +241,6 @@ describe.each(LISTS)('sticky rows (%s)', (list) => {
       undefined,
       null,
       'list',
-      null,
       32,
     );
     await fixture.whenStable();

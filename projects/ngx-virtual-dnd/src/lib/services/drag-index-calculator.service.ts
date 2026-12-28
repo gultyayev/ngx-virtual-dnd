@@ -1,5 +1,5 @@
 import { inject, Injectable, isDevMode } from '@angular/core';
-import { type CursorPosition, END_OF_LIST, type GrabOffset } from '../models/drag-drop.models';
+import type { CursorPosition, GrabOffset } from '../models/drag-drop.models';
 import { PositionCalculatorService } from './position-calculator.service';
 import { FixedHeightStrategy } from '../strategies/fixed-height.strategy';
 import type { VirtualScrollStrategy } from '../models/virtual-scroll-strategy';
@@ -489,16 +489,11 @@ export class DragIndexCalculatorService {
   calculatePlaceholderIndex(args: {
     droppableElement: HTMLElement;
     position: CursorPosition;
-    /**
-     * Unused: the index probe is direction-independent (capped center + midpoint refinement).
-     * Kept so callers don't change.
-     */
-    previousPosition: CursorPosition | null;
     grabOffset: GrabOffset | null;
     draggedItemHeight: number;
     sourceDroppableId: string | null;
     sourceIndex: number | null;
-  }): { index: number; placeholderId: string } {
+  }): number {
     const {
       droppableElement,
       position,
@@ -624,9 +619,7 @@ export class DragIndexCalculatorService {
     }
 
     // Clamp to valid range
-    placeholderIndex = Math.max(0, Math.min(placeholderIndex, totalItems));
-
-    return { index: placeholderIndex, placeholderId: END_OF_LIST };
+    return Math.max(0, Math.min(placeholderIndex, totalItems));
   }
 
   /**

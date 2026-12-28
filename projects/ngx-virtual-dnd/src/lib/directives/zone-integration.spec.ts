@@ -22,7 +22,6 @@ import { VirtualForDirective } from './virtual-for.directive';
 import { VirtualContentComponent } from '../components/virtual-content.component';
 import { DragSchedulerService } from '../services/drag-scheduler.service';
 import { DragStateService } from '../services/drag-state.service';
-import { END_OF_LIST } from '../models/drag-drop.models';
 import { VDND_SCROLL_CONTAINER } from '../tokens/scroll-container.token';
 import { VDND_VIRTUAL_VIEWPORT } from '../tokens/virtual-viewport.token';
 import { VirtualScrollContainerComponent } from '../components/virtual-scroll-container.component';
@@ -630,14 +629,12 @@ describe('drag outputs in a zone.js app', () => {
       null,
       'other',
       null,
-      null,
       0,
     );
     fixture.detectChanges();
     drag.updateDragPosition({
       cursorPosition: { x: 100, y: 100 },
       activeDroppableId: 'list',
-      placeholderId: END_OF_LIST,
       placeholderIndex: 1,
     });
 

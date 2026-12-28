@@ -226,22 +226,15 @@ export class PositionCalculatorService {
    *
    * Uses pure geometric hit-testing against snapshotted droppable rects. When a
    * drag session is active (see {@link beginDragSession}) the rects are cached and
-   * reused across frames; otherwise a one-shot DOM query is performed. The
-   * `draggedElement` parameter is retained for API compatibility but no longer
-   * needs to be hidden — geometry does not depend on cursor occlusion.
+   * reused across frames; otherwise a one-shot DOM query is performed. The dragged
+   * element needn't be hidden: geometry does not depend on cursor occlusion.
    *
    * @param x - Cursor X coordinate
    * @param y - Cursor Y coordinate
-   * @param _draggedElement - The element being dragged (unused; kept for compatibility)
    * @param groupName - The drag-and-drop group name to filter by
    * @returns The droppable element, or null if none found
    */
-  findDroppableAtPoint(
-    x: number,
-    y: number,
-    _draggedElement: HTMLElement,
-    groupName: string,
-  ): HTMLElement | null {
+  findDroppableAtPoint(x: number, y: number, groupName: string): HTMLElement | null {
     const session = this.#session;
     if (session && session.groupName === groupName) {
       if (session.candidatesStale) {

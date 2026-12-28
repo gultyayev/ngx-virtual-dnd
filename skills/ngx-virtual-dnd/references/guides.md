@@ -325,8 +325,7 @@ Lists, items and `<vdnd-drag-preview />` work inside an open shadow root (e.g. a
   ```typescript
   component.onDrop({
     source: { draggableId: 'task-1', droppableId: 'todo', index: 0 },
-    // placeholderId is deprecated, but the type requires it until the next major version
-    destination: { droppableId: 'done', placeholderId: 'END_OF_LIST', index: 0 },
+    destination: { droppableId: 'done', index: 0 },
   });
   expect(component.done()[0].id).toBe('task-1');
   ```

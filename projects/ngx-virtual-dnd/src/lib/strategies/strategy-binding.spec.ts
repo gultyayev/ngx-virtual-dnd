@@ -147,7 +147,6 @@ describe('strategy binding', () => {
           null,
           'list',
           null,
-          null,
           0,
         );
 

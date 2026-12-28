@@ -235,7 +235,6 @@ describe('DragPreviewComponent', () => {
         dragStateService.updateDragPosition({
           cursorPosition: { x: 150, y: 150 },
           activeDroppableId: 'list-1',
-          placeholderId: null,
           placeholderIndex: 1,
         });
         fixture.detectChanges();
@@ -561,7 +560,6 @@ describe('DragPreviewComponent', () => {
           dragStateService.updateDragPosition({
             cursorPosition: cursor,
             activeDroppableId: null,
-            placeholderId: null,
             placeholderIndex: null,
           });
         }
@@ -656,7 +654,6 @@ describe('DragPreviewComponent', () => {
         { x: 0, y: 0 },
         null,
         'list-1',
-        null,
         1,
         0,
         true,
@@ -726,7 +723,6 @@ describe('DragPreviewComponent', () => {
         { x: 10, y: 10 },
         null,
         activeDroppableId,
-        null,
         2,
         0,
       );
@@ -805,7 +801,6 @@ describe('DragPreviewComponent', () => {
       dragStateService.updateDragPosition({
         cursorPosition: { x: 300, y: 250 },
         activeDroppableId: 'list-1',
-        placeholderId: null,
         placeholderIndex: 2,
       });
       dragStateService.endDrag();
@@ -846,7 +841,6 @@ describe('DragPreviewComponent', () => {
       dragStateService.updateDragPosition({
         cursorPosition: { x: 300, y: 250 },
         activeDroppableId: 'list-1',
-        placeholderId: null,
         placeholderIndex: 2,
       });
       dragStateService.endDrag();

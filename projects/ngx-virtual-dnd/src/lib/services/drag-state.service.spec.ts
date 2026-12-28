@@ -49,7 +49,6 @@ describe('DragStateService', () => {
     expect(service.sourceDroppableId()).toBeNull();
     expect(service.sourceIndex()).toBeNull();
     expect(service.activeDroppableId()).toBeNull();
-    expect(service.placeholderId()).toBeNull();
     expect(service.placeholderIndex()).toBeNull();
     expect(service.cursorPosition()).toBeNull();
     expect(service.grabOffset()).toBeNull();
@@ -60,7 +59,7 @@ describe('DragStateService', () => {
   };
 
   /** `startDrag` arguments after the item for a keyboard drag */
-  const keyboardDragArgs = [undefined, undefined, null, 'list-1', null, 0, 0, true] as const;
+  const keyboardDragArgs = [undefined, undefined, null, 'list-1', 0, 0, true] as const;
 
   const startTouchDrag = (): void =>
     service.startDrag(
@@ -69,7 +68,6 @@ describe('DragStateService', () => {
       { x: 0, y: 0 },
       null,
       'list-1',
-      null,
       0,
       0,
       false,
@@ -133,27 +131,21 @@ describe('DragStateService', () => {
       expect(service.activeDroppableId()).toBe('target-list');
     });
 
-    it('should set placeholderId when provided', () => {
-      const item = createMockDraggedItem();
-      service.startDrag(item, undefined, undefined, null, null, 'placeholder-id');
-      expect(service.placeholderId()).toBe('placeholder-id');
-    });
-
     it('should set placeholderIndex when provided', () => {
       const item = createMockDraggedItem();
-      service.startDrag(item, undefined, undefined, null, null, null, 5);
+      service.startDrag(item, undefined, undefined, null, null, 5);
       expect(service.placeholderIndex()).toBe(5);
     });
 
     it('should set sourceIndex when provided', () => {
       const item = createMockDraggedItem();
-      service.startDrag(item, undefined, undefined, null, null, null, null, 3);
+      service.startDrag(item, undefined, undefined, null, null, null, 3);
       expect(service.sourceIndex()).toBe(3);
     });
 
     it('should use axisLockPosition as initialPosition when provided', () => {
       const item = createMockDraggedItem();
-      service.startDrag(item, { x: 100, y: 200 }, undefined, 'x', null, null, null, null, false, {
+      service.startDrag(item, { x: 100, y: 200 }, undefined, 'x', null, null, null, false, {
         x: 90,
         y: 190,
       });
@@ -164,7 +156,7 @@ describe('DragStateService', () => {
 
     it('should start a keyboard drag with the target index at the source index', () => {
       const item = createMockDraggedItem();
-      service.startDrag(item, undefined, undefined, null, 'list-1', null, 4, 3, true);
+      service.startDrag(item, undefined, undefined, null, 'list-1', 4, 3, true);
 
       expect(service.isKeyboardDrag()).toBe(true);
       expect(service.keyboardTargetIndex()).toBe(3);
@@ -172,7 +164,7 @@ describe('DragStateService', () => {
 
     it('should not set a keyboard target index for a pointer drag', () => {
       const item = createMockDraggedItem();
-      service.startDrag(item, undefined, undefined, null, 'list-1', null, 4, 3);
+      service.startDrag(item, undefined, undefined, null, 'list-1', 4, 3);
 
       expect(service.isKeyboardDrag()).toBe(false);
       expect(service.keyboardTargetIndex()).toBeNull();
@@ -183,7 +175,7 @@ describe('DragStateService', () => {
       const position: CursorPosition = { x: 100, y: 200 };
       const offset: GrabOffset = { x: 10, y: 20 };
 
-      service.startDrag(item, position, offset, 'x', 'list-2', 'item-5', 4, 2);
+      service.startDrag(item, position, offset, 'x', 'list-2', 4, 2);
 
       expect(service.isDragging()).toBe(true);
       expect(service.draggedItem()).toBe(item);
@@ -192,7 +184,6 @@ describe('DragStateService', () => {
       expect(service.grabOffset()).toEqual(offset);
       expect(service.lockAxis()).toBe('x');
       expect(service.activeDroppableId()).toBe('list-2');
-      expect(service.placeholderId()).toBe('item-5');
       expect(service.placeholderIndex()).toBe(4);
       expect(service.sourceIndex()).toBe(2);
     });
@@ -203,7 +194,6 @@ describe('DragStateService', () => {
       const update = {
         cursorPosition: { x: 100, y: 200 },
         activeDroppableId: 'list-1',
-        placeholderId: 'item-1',
         placeholderIndex: 5,
       };
 
@@ -221,7 +211,6 @@ describe('DragStateService', () => {
       service.updateDragPosition({
         cursorPosition: newPosition,
         activeDroppableId: null,
-        placeholderId: null,
         placeholderIndex: null,
       });
 
@@ -235,25 +224,10 @@ describe('DragStateService', () => {
       service.updateDragPosition({
         cursorPosition: { x: 100, y: 200 },
         activeDroppableId: 'new-list',
-        placeholderId: null,
         placeholderIndex: null,
       });
 
       expect(service.activeDroppableId()).toBe('new-list');
-    });
-
-    it('should update placeholderId when dragging', () => {
-      const item = createMockDraggedItem();
-      service.startDrag(item);
-
-      service.updateDragPosition({
-        cursorPosition: { x: 100, y: 200 },
-        activeDroppableId: 'list-1',
-        placeholderId: 'target-item',
-        placeholderIndex: null,
-      });
-
-      expect(service.placeholderId()).toBe('target-item');
     });
 
     it('should update placeholderIndex when dragging', () => {
@@ -263,7 +237,6 @@ describe('DragStateService', () => {
       service.updateDragPosition({
         cursorPosition: { x: 100, y: 200 },
         activeDroppableId: 'list-1',
-        placeholderId: 'item-1',
         placeholderIndex: 7,
       });
 
@@ -273,12 +246,11 @@ describe('DragStateService', () => {
     it('should preserve other state when updating position', () => {
       const item = createMockDraggedItem();
       const offset: GrabOffset = { x: 10, y: 20 };
-      service.startDrag(item, { x: 50, y: 50 }, offset, 'y', null, null, null, 3);
+      service.startDrag(item, { x: 50, y: 50 }, offset, 'y', null, null, 3);
 
       service.updateDragPosition({
         cursorPosition: { x: 100, y: 200 },
         activeDroppableId: 'list-2',
-        placeholderId: 'item-5',
         placeholderIndex: 5,
       });
 
@@ -321,7 +293,7 @@ describe('DragStateService', () => {
     });
 
     it('should move the source index of the drag, which the drop reports', () => {
-      service.startDrag(createMockDraggedItem(), undefined, undefined, null, 'list-1', null, 1, 2);
+      service.startDrag(createMockDraggedItem(), undefined, undefined, null, 'list-1', 1, 2);
 
       service.updateSourceIndex(3);
 
@@ -395,7 +367,6 @@ describe('DragStateService', () => {
         undefined,
         null,
         'list-1',
-        null,
         drag.placeholderIndex,
         drag.sourceIndex,
         drag.isKeyboardDrag,
@@ -403,33 +374,10 @@ describe('DragStateService', () => {
     }
   });
 
-  describe('setPlaceholder', () => {
-    it('should not update if not dragging', () => {
-      service.setPlaceholder('item-1');
-      expect(service.placeholderId()).toBeNull();
-    });
-
-    it('should update placeholderId when dragging', () => {
-      const item = createMockDraggedItem();
-      service.startDrag(item);
-
-      service.setPlaceholder('target-item');
-      expect(service.placeholderId()).toBe('target-item');
-    });
-
-    it('should allow setting to null', () => {
-      const item = createMockDraggedItem();
-      service.startDrag(item, undefined, undefined, null, null, 'initial-placeholder');
-
-      service.setPlaceholder(null);
-      expect(service.placeholderId()).toBeNull();
-    });
-  });
-
   describe('endDrag', () => {
     it('should reset every signal to its idle value', () => {
       const item = createMockDraggedItem();
-      service.startDrag(item, { x: 100, y: 200 }, { x: 10, y: 20 }, 'x', 'list-1', 'item-5', 5, 2);
+      service.startDrag(item, { x: 100, y: 200 }, { x: 10, y: 20 }, 'x', 'list-1', 5, 2);
 
       service.endDrag();
 
@@ -438,11 +386,10 @@ describe('DragStateService', () => {
 
     it('should capture the final state in endedDragState and mark it as not cancelled', () => {
       const item = createMockDraggedItem();
-      service.startDrag(item, { x: 100, y: 200 }, undefined, null, 'list-1', 'item-5', 5, 2);
+      service.startDrag(item, { x: 100, y: 200 }, undefined, null, 'list-1', 5, 2);
       service.updateDragPosition({
         cursorPosition: { x: 110, y: 260 },
         activeDroppableId: 'list-2',
-        placeholderId: 'item-7',
         placeholderIndex: 7,
       });
 
@@ -455,7 +402,6 @@ describe('DragStateService', () => {
           draggedItem: item,
           sourceIndex: 2,
           activeDroppableId: 'list-2',
-          placeholderId: 'item-7',
           placeholderIndex: 7,
           cursorPosition: { x: 110, y: 260 },
         }),
@@ -475,11 +421,10 @@ describe('DragStateService', () => {
 
     const dragOnto = (targetId: string): DraggedItem => {
       const item = createMockDraggedItem();
-      service.startDrag(item, undefined, undefined, null, 'list-1', null, 0, 0);
+      service.startDrag(item, undefined, undefined, null, 'list-1', 0, 0);
       service.updateDragPosition({
         cursorPosition: { x: 0, y: 0 },
         activeDroppableId: targetId,
-        placeholderId: null,
         placeholderIndex: 4,
       });
       return item;
@@ -545,7 +490,7 @@ describe('DragStateService', () => {
   describe('cancelDrag', () => {
     it('should reset every signal to its idle value', () => {
       const item = createMockDraggedItem();
-      service.startDrag(item, { x: 100, y: 200 }, { x: 10, y: 20 }, 'x', 'list-1', 'item-5', 5, 2);
+      service.startDrag(item, { x: 100, y: 200 }, { x: 10, y: 20 }, 'x', 'list-1', 5, 2);
 
       service.cancelDrag();
 
@@ -554,7 +499,7 @@ describe('DragStateService', () => {
 
     it('should mark the drag as cancelled and keep its final state', () => {
       const item = createMockDraggedItem();
-      service.startDrag(item, undefined, undefined, null, 'list-1', null, 3);
+      service.startDrag(item, undefined, undefined, null, 'list-1', 3);
 
       service.cancelDrag();
 
@@ -735,31 +680,29 @@ describe('DragStateService', () => {
   });
 
   describe('updateScrollOnlyPlaceholder', () => {
-    it('updates placeholderId and placeholderIndex when dragging', () => {
+    it('updates the placeholder index when dragging', () => {
       const item = createMockDraggedItem();
-      service.startDrag(item, { x: 50, y: 50 }, undefined, null, 'list-1', 'item-0', 0);
+      service.startDrag(item, { x: 50, y: 50 }, undefined, null, 'list-1', 0);
 
-      service.updateScrollOnlyPlaceholder('item-3', 3);
+      service.updateScrollOnlyPlaceholder(3);
 
-      expect(service.placeholderId()).toBe('item-3');
       expect(service.placeholderIndex()).toBe(3);
     });
 
     it('does not change cursorPosition or activeDroppableId', () => {
       const item = createMockDraggedItem();
       const cursor: CursorPosition = { x: 50, y: 50 };
-      service.startDrag(item, cursor, undefined, null, 'list-1', 'item-0', 0);
+      service.startDrag(item, cursor, undefined, null, 'list-1', 0);
 
-      service.updateScrollOnlyPlaceholder('item-5', 5);
+      service.updateScrollOnlyPlaceholder(5);
 
       expect(service.cursorPosition()).toEqual(cursor);
       expect(service.activeDroppableId()).toBe('list-1');
     });
 
     it('is a no-op when not dragging', () => {
-      service.updateScrollOnlyPlaceholder('item-1', 1);
+      service.updateScrollOnlyPlaceholder(1);
 
-      expect(service.placeholderId()).toBeNull();
       expect(service.placeholderIndex()).toBeNull();
     });
   });
@@ -770,7 +713,7 @@ describe('DragStateService', () => {
       const position: CursorPosition = { x: 100, y: 200 };
       const offset: GrabOffset = { x: 10, y: 20 };
 
-      service.startDrag(item, position, offset, 'y', 'list-1', 'item-3', 3, 1);
+      service.startDrag(item, position, offset, 'y', 'list-1', 3, 1);
 
       const snapshot = service.getStateSnapshot();
 
@@ -779,7 +722,6 @@ describe('DragStateService', () => {
       expect(snapshot.sourceDroppableId).toBe('list-1');
       expect(snapshot.sourceIndex).toBe(1);
       expect(snapshot.activeDroppableId).toBe('list-1');
-      expect(snapshot.placeholderId).toBe('item-3');
       expect(snapshot.placeholderIndex).toBe(3);
       expect(snapshot.cursorPosition).toEqual(position);
       expect(snapshot.grabOffset).toEqual(offset);
@@ -796,7 +738,6 @@ describe('DragStateService', () => {
         undefined,
         null,
         'list-1',
-        null,
         sourceIndex + 1,
         sourceIndex,
         true,
@@ -823,7 +764,7 @@ describe('DragStateService', () => {
     });
 
     it('should ignore keyboard target updates during a pointer drag', () => {
-      service.startDrag(createMockDraggedItem(), undefined, undefined, null, 'list-1', null, 4, 3);
+      service.startDrag(createMockDraggedItem(), undefined, undefined, null, 'list-1', 4, 3);
 
       service.setKeyboardTargetIndex(1);
       service.setKeyboardActiveDroppable('list-2', 1);

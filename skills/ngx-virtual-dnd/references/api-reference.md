@@ -398,7 +398,6 @@ interface DropSource {
 
 interface DropDestination {
   droppableId: string;
-  placeholderId: string; // deprecated: always END_OF_LIST; use index for the position
   index: number;         // final insertion index, after removal from the source
   data?: unknown;        // the droppable's vdndDroppableData / droppableData
 }
@@ -490,7 +489,6 @@ function removeAt<T>(list: T[], index: number): T[];
 | `sourceDroppableId` | `Signal<string \| null>` |
 | `sourceIndex` | `Signal<number \| null>` |
 | `activeDroppableId` | `Signal<string \| null>` |
-| `placeholderId` | `Signal<string \| null>` — deprecated, always `END_OF_LIST` or `null`; use `placeholderIndex` |
 | `placeholderIndex` | `Signal<number \| null>` |
 | `cursorPosition` | `Signal<CursorPosition \| null>` — pointer position; in a keyboard drag the item's top-left corner in the target slot, `null` while that is scrolled out of view |
 | `grabOffset` | `Signal<GrabOffset \| null>` |
@@ -528,7 +526,7 @@ Internal service for DOM hit-testing and drop position calculation. Exported for
 
 | Method | Signature | Description |
 |--------|-----------|-------------|
-| `findDroppableAtPoint` | `(x, y, draggedElement, groupName) => HTMLElement \| null` | Find droppable element at cursor position |
+| `findDroppableAtPoint` | `(x, y, groupName) => HTMLElement \| null` | Find droppable element at cursor position |
 | `findDraggableAtPoint` | `(x, y, draggedElement) => HTMLElement \| null` | Find draggable element at cursor position, including one inside an open shadow root |
 | `getDroppableId` | `(element) => string \| null` | Get droppable ID from element's data attribute |
 | `calculateDropIndex` | `(scrollTop, cursorY, containerTop, itemHeight, totalItems) => number` | Fixed-height index math: `floor((cursorY - containerTop + scrollTop) / itemHeight)`, clamped to `[0, totalItems]` |
@@ -655,7 +653,6 @@ interface DragState {
   sourceDroppableId: string | null;
   sourceIndex: number | null;
   activeDroppableId: string | null;
-  placeholderId: string | null; // deprecated: always END_OF_LIST or null, use placeholderIndex
   placeholderIndex: number | null;
   cursorPosition: CursorPosition | null;
   grabOffset: GrabOffset | null;
@@ -795,8 +792,5 @@ Provided by: the consumer (opt-in), app-wide or per component subtree (it is res
 ```typescript
 const INITIAL_DRAG_STATE: DragState;
 // All fields null/false — represents idle state
-
-const END_OF_LIST = 'END_OF_LIST';
-// Deprecated: the value of every placeholderId; positions are reported as indexes
 ```
 

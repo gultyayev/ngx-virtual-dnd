@@ -8,7 +8,7 @@ import { DroppableDirective } from '../directives/droppable.directive';
 import { moveItem, reorderItems } from '../utils/drop-helpers';
 import { KeyboardDragService } from './keyboard-drag.service';
 import { DragStateService } from './drag-state.service';
-import { DraggedItem, DropEvent, END_OF_LIST } from '../models/drag-drop.models';
+import { DraggedItem, DropEvent } from '../models/drag-drop.models';
 import type { PlaceholderMoveEvent } from '../models/drag-drop.models';
 import { DroppableRegistryService } from './droppable-registry.service';
 import { DragIndexCalculatorService } from './drag-index-calculator.service';
@@ -166,16 +166,7 @@ describe('KeyboardDragService', () => {
 
   /** A pointer (non-keyboard) drag, which keyboard-only operations must leave alone. */
   const startPointerDrag = (): void => {
-    dragState.startDrag(
-      createMockItem(),
-      { x: 0, y: 0 },
-      { x: 0, y: 0 },
-      null,
-      'list-1',
-      null,
-      3,
-      2,
-    );
+    dragState.startDrag(createMockItem(), { x: 0, y: 0 }, { x: 0, y: 0 }, null, 'list-1', 3, 2);
   };
 
   describe('computed signals (initial state)', () => {
@@ -237,13 +228,6 @@ describe('KeyboardDragService', () => {
       service.startKeyboardDrag(item, 2, 10, 'list-1');
 
       expect(dragState.isDragging()).toBe(true);
-    });
-
-    it('should set placeholderId to END_OF_LIST', () => {
-      const item = createMockItem();
-      service.startKeyboardDrag(item, 2, 10, 'list-1');
-
-      expect(dragState.placeholderId()).toBe(END_OF_LIST);
     });
 
     it('should set placeholderIndex with same-list +1 adjustment', () => {

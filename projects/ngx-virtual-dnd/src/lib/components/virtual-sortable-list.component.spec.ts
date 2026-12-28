@@ -5,12 +5,7 @@ import { DroppableDirective } from '../directives/droppable.directive';
 import { DragIndexCalculatorService } from '../services/drag-index-calculator.service';
 import { DraggableDirective } from '../directives/draggable.directive';
 import { DragStateService } from '../services/drag-state.service';
-import {
-  DraggedItem,
-  DropEvent,
-  END_OF_LIST,
-  PlaceholderMoveEvent,
-} from '../models/drag-drop.models';
+import { DraggedItem, DropEvent, PlaceholderMoveEvent } from '../models/drag-drop.models';
 
 interface Item {
   id: string;
@@ -200,16 +195,7 @@ describe('VirtualSortableListComponent', () => {
 
   /** Same-list drag of item `a` (index 0), placeholder in its own slot. */
   const startDrag = (fixture: ComponentFixture<unknown>): void => {
-    dragState.startDrag(
-      draggedItem(),
-      { x: 0, y: 0 },
-      { x: 0, y: 0 },
-      null,
-      'list',
-      END_OF_LIST,
-      1,
-      0,
-    );
+    dragState.startDrag(draggedItem(), { x: 0, y: 0 }, { x: 0, y: 0 }, null, 'list', 1, 0);
     fixture.detectChanges();
   };
 
@@ -217,7 +203,6 @@ describe('VirtualSortableListComponent', () => {
     dragState.updateDragPosition({
       cursorPosition: { x: 0, y: 0 },
       activeDroppableId: 'list',
-      placeholderId: END_OF_LIST,
       placeholderIndex,
     });
     fixture.detectChanges();
@@ -252,7 +237,6 @@ describe('VirtualSortableListComponent', () => {
     dragState.updateDragPosition({
       cursorPosition: { x: 0, y: 0 },
       activeDroppableId: target,
-      placeholderId: END_OF_LIST,
       placeholderIndex: 0,
     });
     dragState.endDrag();

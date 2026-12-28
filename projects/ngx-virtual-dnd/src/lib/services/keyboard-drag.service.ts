@@ -14,7 +14,7 @@ import { DragStateService } from './drag-state.service';
 import { DragIndexCalculatorService } from './drag-index-calculator.service';
 import { DragSchedulerService } from './drag-scheduler.service';
 import { DroppableRegistryService } from './droppable-registry.service';
-import { CursorPosition, DraggedItem, END_OF_LIST, GrabOffset } from '../models/drag-drop.models';
+import { CursorPosition, DraggedItem, GrabOffset } from '../models/drag-drop.models';
 import {
   followInsertionIndex,
   type InsertionIndex,
@@ -124,7 +124,6 @@ export class KeyboardDragService {
       grabOffset,
       null, // no axis lock for keyboard drag
       activeDroppableId,
-      END_OF_LIST,
       initialPlaceholderIndex,
       sourceIndex,
       true, // isKeyboardDrag

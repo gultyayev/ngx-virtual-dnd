@@ -354,33 +354,29 @@ describe('PositionCalculatorService', () => {
     });
 
     it('returns the droppable whose snapshot rect contains the point', () => {
-      const dragged = document.createElement('div');
       const drop = makeDroppable('list', 'g', { top: 100, left: 100, right: 300, bottom: 400 });
 
       service.beginDragSession('g');
-      const result = service.findDroppableAtPoint(200, 250, dragged, 'g');
+      const result = service.findDroppableAtPoint(200, 250, 'g');
       expect(result).toBe(drop);
     });
 
     it('returns null when the point is outside every droppable', () => {
-      const dragged = document.createElement('div');
       makeDroppable('list', 'g', { top: 100, left: 100, right: 300, bottom: 400 });
 
       service.beginDragSession('g');
-      expect(service.findDroppableAtPoint(50, 50, dragged, 'g')).toBeNull();
+      expect(service.findDroppableAtPoint(50, 50, 'g')).toBeNull();
     });
 
     it('only considers droppables in the requested group', () => {
-      const dragged = document.createElement('div');
       makeDroppable('other', 'other-group', { top: 100, left: 100, right: 300, bottom: 400 });
       const mine = makeDroppable('mine', 'g', { top: 100, left: 100, right: 300, bottom: 400 });
 
       service.beginDragSession('g');
-      expect(service.findDroppableAtPoint(200, 250, dragged, 'g')).toBe(mine);
+      expect(service.findDroppableAtPoint(200, 250, 'g')).toBe(mine);
     });
 
     it('prefers the nested (inner) droppable via painter-order tie-break', () => {
-      const dragged = document.createElement('div');
       const outer = makeDroppable('outer', 'g', { top: 0, left: 0, right: 400, bottom: 400 });
       const inner = document.createElement('div');
       inner.setAttribute('data-droppable-id', 'inner');
@@ -392,36 +388,33 @@ describe('PositionCalculatorService', () => {
 
       service.beginDragSession('g');
       // Point inside both outer and inner — inner is later in document order (painted on top).
-      expect(service.findDroppableAtPoint(200, 200, dragged, 'g')).toBe(inner);
+      expect(service.findDroppableAtPoint(200, 200, 'g')).toBe(inner);
     });
 
     it('prefers the later overlapping sibling via painter-order tie-break', () => {
-      const dragged = document.createElement('div');
       makeDroppable('a', 'g', { top: 0, left: 0, right: 200, bottom: 200 });
       const b = makeDroppable('b', 'g', { top: 50, left: 50, right: 250, bottom: 250 });
 
       service.beginDragSession('g');
       // Point (100,100) is inside both A and B; B comes later in the DOM.
-      expect(service.findDroppableAtPoint(100, 100, dragged, 'g')).toBe(b);
+      expect(service.findDroppableAtPoint(100, 100, 'g')).toBe(b);
     });
 
     it('re-reads rects after invalidateDroppableRects (scroll/resize)', () => {
-      const dragged = document.createElement('div');
       const drop = makeDroppable('list', 'g', { top: 100, left: 100, right: 300, bottom: 400 });
 
       service.beginDragSession('g');
-      expect(service.findDroppableAtPoint(200, 250, dragged, 'g')).toBe(drop);
+      expect(service.findDroppableAtPoint(200, 250, 'g')).toBe(drop);
 
       // Simulate the container scrolling up by 100px (rect moves up).
       stubRect(drop, { top: 0, left: 100, right: 300, bottom: 300 });
       service.invalidateDroppableRects();
-      expect(service.findDroppableAtPoint(200, 350, dragged, 'g')).toBeNull();
-      expect(service.findDroppableAtPoint(200, 250, dragged, 'g')).toBe(drop);
+      expect(service.findDroppableAtPoint(200, 350, 'g')).toBeNull();
+      expect(service.findDroppableAtPoint(200, 250, 'g')).toBe(drop);
     });
 
     // A pointer held still hit-tests again when the lists may have moved under it
     it('reports stale rects after a scroll, until the next hit-test', () => {
-      const dragged = document.createElement('div');
       makeDroppable('list', 'g', { top: 100, left: 100, right: 300, bottom: 400 });
       expect(service.hasStaleRects()).toBe(false);
 
@@ -431,12 +424,11 @@ describe('PositionCalculatorService', () => {
       window.dispatchEvent(new Event('scroll'));
       expect(service.hasStaleRects()).toBe(true);
 
-      service.findDroppableAtPoint(200, 250, dragged, 'g');
+      service.findDroppableAtPoint(200, 250, 'g');
       expect(service.hasStaleRects()).toBe(false);
     });
 
     it('reports stale rects when a list of the drag group is added or removed', () => {
-      const dragged = document.createElement('div');
       makeDroppable('list', 'g', { top: 100, left: 100, right: 300, bottom: 400 });
       service.beginDragSession('g');
 
@@ -446,7 +438,7 @@ describe('PositionCalculatorService', () => {
       service.notifyCandidatesChanged('g');
       expect(service.hasStaleRects()).toBe(true);
 
-      service.findDroppableAtPoint(200, 250, dragged, 'g');
+      service.findDroppableAtPoint(200, 250, 'g');
       expect(service.hasStaleRects()).toBe(false);
     });
 
@@ -461,30 +453,27 @@ describe('PositionCalculatorService', () => {
     });
 
     it('follows a droppable that moves without resizing, scrolling or invalidation', () => {
-      const dragged = document.createElement('div');
       const drop = makeDroppable('list', 'g', { top: 100, left: 100, right: 300, bottom: 400 });
 
       service.beginDragSession('g');
-      expect(service.findDroppableAtPoint(200, 250, dragged, 'g')).toBe(drop);
+      expect(service.findDroppableAtPoint(200, 250, 'g')).toBe(drop);
 
       // A transform moves it 250px down: no scroll, resize or registration change
       stubRect(drop, { top: 350, left: 100, right: 300, bottom: 650, height: 300, width: 200 });
 
-      expect(service.findDroppableAtPoint(200, 250, dragged, 'g')).toBeNull();
-      expect(service.findDroppableAtPoint(200, 500, dragged, 'g')).toBe(drop);
+      expect(service.findDroppableAtPoint(200, 250, 'g')).toBeNull();
+      expect(service.findDroppableAtPoint(200, 500, 'g')).toBe(drop);
     });
 
     it('falls back to a one-shot geometric query when no session is active', () => {
-      const dragged = document.createElement('div');
       const drop = makeDroppable('list', 'g', { top: 100, left: 100, right: 300, bottom: 400 });
 
       // No beginDragSession() — one-shot path reads the registry directly.
-      expect(service.findDroppableAtPoint(200, 250, dragged, 'g')).toBe(drop);
+      expect(service.findDroppableAtPoint(200, 250, 'g')).toBe(drop);
     });
 
     describe('hidden droppables', () => {
       // Keyboard navigation skips them too (findAdjacentDroppable): the user can't see them
-      const dragged = document.createElement('div');
       const box = { top: 100, left: 100, right: 300, bottom: 400 };
 
       it('excludes a visibility: hidden droppable', () => {
@@ -492,7 +481,7 @@ describe('PositionCalculatorService', () => {
         drop.style.visibility = 'hidden';
 
         service.beginDragSession('g');
-        expect(service.findDroppableAtPoint(200, 250, dragged, 'g')).toBeNull();
+        expect(service.findDroppableAtPoint(200, 250, 'g')).toBeNull();
       });
 
       it('excludes a droppable inside a visibility: hidden ancestor', () => {
@@ -504,7 +493,7 @@ describe('PositionCalculatorService', () => {
         panel.appendChild(drop);
 
         service.beginDragSession('g');
-        expect(service.findDroppableAtPoint(200, 250, dragged, 'g')).toBeNull();
+        expect(service.findDroppableAtPoint(200, 250, 'g')).toBeNull();
       });
 
       it('excludes a droppable that checkVisibility() reports as not visible', () => {
@@ -513,7 +502,7 @@ describe('PositionCalculatorService', () => {
         Object.assign(drop, { checkVisibility });
 
         service.beginDragSession('g');
-        expect(service.findDroppableAtPoint(200, 250, dragged, 'g')).toBeNull();
+        expect(service.findDroppableAtPoint(200, 250, 'g')).toBeNull();
         expect(checkVisibility).toHaveBeenCalledWith({ visibilityProperty: true });
       });
 
@@ -524,7 +513,7 @@ describe('PositionCalculatorService', () => {
         hidden.style.visibility = 'hidden';
 
         service.beginDragSession('g');
-        expect(service.findDroppableAtPoint(100, 100, dragged, 'g')).toBe(visible);
+        expect(service.findDroppableAtPoint(100, 100, 'g')).toBe(visible);
       });
 
       it('follows a droppable hidden and shown again during the drag session', () => {
@@ -532,20 +521,20 @@ describe('PositionCalculatorService', () => {
         const drop = makeDroppable('list', 'g', box);
 
         service.beginDragSession('g');
-        expect(service.findDroppableAtPoint(200, 250, dragged, 'g')).toBe(drop);
+        expect(service.findDroppableAtPoint(200, 250, 'g')).toBe(drop);
 
         drop.style.visibility = 'hidden';
-        expect(service.findDroppableAtPoint(200, 250, dragged, 'g')).toBeNull();
+        expect(service.findDroppableAtPoint(200, 250, 'g')).toBeNull();
 
         drop.style.visibility = '';
-        expect(service.findDroppableAtPoint(200, 250, dragged, 'g')).toBe(drop);
+        expect(service.findDroppableAtPoint(200, 250, 'g')).toBe(drop);
       });
 
       it('excludes a hidden droppable on the one-shot (no-session) path', () => {
         const drop = makeDroppable('list', 'g', box);
         drop.style.visibility = 'hidden';
 
-        expect(service.findDroppableAtPoint(200, 250, dragged, 'g')).toBeNull();
+        expect(service.findDroppableAtPoint(200, 250, 'g')).toBeNull();
       });
 
       it('checks the visibility only of droppables under the point', () => {
@@ -562,7 +551,7 @@ describe('PositionCalculatorService', () => {
         Object.assign(elsewhere, { checkVisibility: checkElsewhere });
 
         service.beginDragSession('g');
-        expect(service.findDroppableAtPoint(200, 250, dragged, 'g')).toBe(under);
+        expect(service.findDroppableAtPoint(200, 250, 'g')).toBe(under);
         expect(checkUnder).toHaveBeenCalled();
         expect(checkElsewhere).not.toHaveBeenCalled();
       });
@@ -608,7 +597,6 @@ describe('PositionCalculatorService', () => {
     });
 
     it('a droppable registered mid-drag is a candidate on the next hit-test', () => {
-      const dragged = document.createElement('div');
       makeDroppable('a', 'g', { top: 0, left: 0, right: 100, bottom: 100 });
 
       service.beginDragSession('g');
@@ -616,11 +604,10 @@ describe('PositionCalculatorService', () => {
       // A new droppable mounts mid-drag (e.g. a conditionally rendered list) and registers.
       const b = makeDroppable('b', 'g', { top: 200, left: 200, right: 400, bottom: 400 });
 
-      expect(service.findDroppableAtPoint(300, 300, dragged, 'g')).toBe(b);
+      expect(service.findDroppableAtPoint(300, 300, 'g')).toBe(b);
     });
 
     it('a droppable unregistered mid-drag stops being a candidate', () => {
-      const dragged = document.createElement('div');
       const el = document.createElement('div');
       stubRect(el, { top: 0, left: 0, right: 300, bottom: 300 });
       document.body.appendChild(el);
@@ -628,51 +615,48 @@ describe('PositionCalculatorService', () => {
       const unregister = registry.register(el, 'a', 'g');
 
       service.beginDragSession('g');
-      expect(service.findDroppableAtPoint(100, 100, dragged, 'g')).toBe(el);
+      expect(service.findDroppableAtPoint(100, 100, 'g')).toBe(el);
 
       // Destroyed directive: unregistered while its element is still in the DOM.
       unregister();
 
-      expect(service.findDroppableAtPoint(100, 100, dragged, 'g')).toBeNull();
+      expect(service.findDroppableAtPoint(100, 100, 'g')).toBeNull();
     });
 
     it('refreshCandidates drops a droppable removed from the DOM mid-session', () => {
-      const dragged = document.createElement('div');
       const a = makeDroppable('a', 'g', { top: 0, left: 0, right: 300, bottom: 300 });
 
       service.beginDragSession('g');
-      expect(service.findDroppableAtPoint(100, 100, dragged, 'g')).toBe(a);
+      expect(service.findDroppableAtPoint(100, 100, 'g')).toBe(a);
 
       a.remove();
       service.refreshCandidates();
 
-      expect(service.findDroppableAtPoint(100, 100, dragged, 'g')).toBeNull();
+      expect(service.findDroppableAtPoint(100, 100, 'g')).toBeNull();
     });
 
     it("a registration in another group does not re-read this session's candidates", () => {
-      const dragged = document.createElement('div');
       makeDroppable('a', 'g', { top: 0, left: 0, right: 100, bottom: 100 });
       service.beginDragSession('g');
       const getGroup = vi.spyOn(registry, 'getGroup');
 
       makeDroppable('foreign', 'other-group', { top: 200, left: 200, right: 400, bottom: 400 });
-      service.findDroppableAtPoint(50, 50, dragged, 'g');
+      service.findDroppableAtPoint(50, 50, 'g');
 
       expect(getGroup).not.toHaveBeenCalled();
     });
 
     it('notifyCandidatesChanged re-reads candidates only for the session group', () => {
-      const dragged = document.createElement('div');
       makeDroppable('a', 'g', { top: 0, left: 0, right: 100, bottom: 100 });
       service.beginDragSession('g');
       const getGroup = vi.spyOn(registry, 'getGroup');
 
       service.notifyCandidatesChanged('other-group');
-      service.findDroppableAtPoint(50, 50, dragged, 'g');
+      service.findDroppableAtPoint(50, 50, 'g');
       expect(getGroup).not.toHaveBeenCalled();
 
       service.notifyCandidatesChanged('g');
-      service.findDroppableAtPoint(50, 50, dragged, 'g');
+      service.findDroppableAtPoint(50, 50, 'g');
       expect(getGroup).toHaveBeenCalledWith('g');
     });
 
@@ -707,7 +691,6 @@ describe('PositionCalculatorService', () => {
     });
 
     it('ignores an element with droppable attributes that never registered', () => {
-      const dragged = document.createElement('div');
       const stray = document.createElement('div');
       stray.setAttribute('data-droppable-id', 'stray');
       stray.setAttribute('data-droppable-group', 'g');
@@ -717,12 +700,11 @@ describe('PositionCalculatorService', () => {
 
       service.beginDragSession('g');
 
-      expect(service.findDroppableAtPoint(100, 100, dragged, 'g')).toBeNull();
+      expect(service.findDroppableAtPoint(100, 100, 'g')).toBeNull();
       expect(service.getDroppableById('stray')).toBeNull();
     });
 
     it('finds droppables registered inside an open shadow root', () => {
-      const dragged = document.createElement('div');
       const host = document.createElement('div');
       document.body.appendChild(host);
       created.push(host);
@@ -744,7 +726,7 @@ describe('PositionCalculatorService', () => {
       expect(service.findAdjacentDroppable('left', 'right', 'g')?.element).toBe(right);
 
       service.beginDragSession('g');
-      expect(service.findDroppableAtPoint(250, 50, dragged, 'g')).toBe(right);
+      expect(service.findDroppableAtPoint(250, 50, 'g')).toBe(right);
     });
   });
 
@@ -777,8 +759,6 @@ describe('PositionCalculatorService', () => {
     });
 
     it('clips a candidate rect to its scrollable ancestor viewport', () => {
-      const dragged = document.createElement('div');
-
       const scrollable = document.createElement('div');
       scrollable.className = 'vdnd-scrollable';
       stubRect(scrollable, { top: 100, left: 100, right: 300, bottom: 300 });
@@ -798,11 +778,11 @@ describe('PositionCalculatorService', () => {
       service.beginDragSession('g');
 
       // A point inside the unclipped rect but ABOVE the scrollable viewport must miss.
-      expect(service.findDroppableAtPoint(200, 50, dragged, 'g')).toBeNull();
+      expect(service.findDroppableAtPoint(200, 50, 'g')).toBeNull();
       // A point inside the visible (clipped) region hits.
-      expect(service.findDroppableAtPoint(200, 200, dragged, 'g')).toBe(drop);
+      expect(service.findDroppableAtPoint(200, 200, 'g')).toBe(drop);
       // A point inside the unclipped rect but BELOW the scrollable viewport must miss.
-      expect(service.findDroppableAtPoint(200, 400, dragged, 'g')).toBeNull();
+      expect(service.findDroppableAtPoint(200, 400, 'g')).toBeNull();
     });
 
     /** A `.vdnd-scrollable` viewport (100..300 on both axes) holding droppables taller than it */
@@ -826,7 +806,6 @@ describe('PositionCalculatorService', () => {
     }
 
     it('clips a droppable moved into another scroller mid-drag to that scroller', () => {
-      const dragged = document.createElement('div');
       const [drop] = scrollableWithLists(['list']).lists;
       const other = document.createElement('div');
       other.className = 'vdnd-scrollable';
@@ -840,43 +819,40 @@ describe('PositionCalculatorService', () => {
       stubRect(drop, { top: 0, left: 400, right: 600, bottom: 600 });
       service.invalidateDroppableRects();
 
-      expect(service.findDroppableAtPoint(500, 200, dragged, 'g')).toBe(drop);
-      expect(service.findDroppableAtPoint(500, 50, dragged, 'g')).toBeNull();
+      expect(service.findDroppableAtPoint(500, 200, 'g')).toBe(drop);
+      expect(service.findDroppableAtPoint(500, 50, 'g')).toBeNull();
     });
 
     it('reads the rect of a scroller once for the lists it clips', () => {
-      const dragged = document.createElement('div');
       const { scrollable, lists } = scrollableWithLists(['a', 'b']);
       const readScrollable = vi.spyOn(scrollable, 'getBoundingClientRect');
 
       service.beginDragSession('g');
       expect(readScrollable).toHaveBeenCalledTimes(1);
       service.invalidateDroppableRects();
-      expect(service.findDroppableAtPoint(250, 200, dragged, 'g')).toBe(lists[1]);
+      expect(service.findDroppableAtPoint(250, 200, 'g')).toBe(lists[1]);
 
       expect(readScrollable).toHaveBeenCalledTimes(2);
-      expect(service.findDroppableAtPoint(250, 350, dragged, 'g')).toBeNull();
+      expect(service.findDroppableAtPoint(250, 350, 'g')).toBeNull();
     });
 
     it('keeps clipping a droppable that leaves the page and comes back mid-drag', () => {
       // e.g. a list in a row of a virtual list, pooled and then rendered again
-      const dragged = document.createElement('div');
       const { scrollable, lists } = scrollableWithLists(['list']);
       const [drop] = lists;
       service.beginDragSession('g');
 
       drop.remove();
       service.invalidateDroppableRects();
-      service.findDroppableAtPoint(150, 200, dragged, 'g');
+      service.findDroppableAtPoint(150, 200, 'g');
       scrollable.appendChild(drop);
       service.invalidateDroppableRects();
 
-      expect(service.findDroppableAtPoint(150, 50, dragged, 'g')).toBeNull();
-      expect(service.findDroppableAtPoint(150, 200, dragged, 'g')).toBe(drop);
+      expect(service.findDroppableAtPoint(150, 50, 'g')).toBeNull();
+      expect(service.findDroppableAtPoint(150, 200, 'g')).toBe(drop);
     });
 
     it('clips a candidate rect to the part of its scrollable ancestor nothing covers', () => {
-      const dragged = document.createElement('div');
       const { scrollable, lists } = scrollableWithLists(['list']);
       const [drop] = lists;
       // Sticky content covers 100..140 and 270..300 of the 100..300 viewport
@@ -885,13 +861,12 @@ describe('PositionCalculatorService', () => {
 
       service.beginDragSession('g');
 
-      expect(service.findDroppableAtPoint(150, 120, dragged, 'g')).toBeNull();
-      expect(service.findDroppableAtPoint(150, 200, dragged, 'g')).toBe(drop);
-      expect(service.findDroppableAtPoint(150, 285, dragged, 'g')).toBeNull();
+      expect(service.findDroppableAtPoint(150, 120, 'g')).toBeNull();
+      expect(service.findDroppableAtPoint(150, 200, 'g')).toBe(drop);
+      expect(service.findDroppableAtPoint(150, 285, 'g')).toBeNull();
     });
 
     it('clips a droppable that is the scrollable itself to the part nothing covers', () => {
-      const dragged = document.createElement('div');
       const drop = document.createElement('div');
       drop.className = 'vdnd-scrollable';
       drop.setAttribute('data-droppable-id', 'list');
@@ -904,12 +879,11 @@ describe('PositionCalculatorService', () => {
 
       service.beginDragSession('g');
 
-      expect(service.findDroppableAtPoint(150, 120, dragged, 'g')).toBeNull();
-      expect(service.findDroppableAtPoint(150, 200, dragged, 'g')).toBe(drop);
+      expect(service.findDroppableAtPoint(150, 120, 'g')).toBeNull();
+      expect(service.findDroppableAtPoint(150, 200, 'g')).toBe(drop);
     });
 
     it('clips a list in a nested scroll container to what its outer container leaves uncovered', () => {
-      const dragged = document.createElement('div');
       // A page scroller whose sticky header covers 100..140, around a column scroller
       const page = document.createElement('div');
       page.className = 'vdnd-scrollable';
@@ -930,12 +904,11 @@ describe('PositionCalculatorService', () => {
 
       service.beginDragSession('g');
 
-      expect(service.findDroppableAtPoint(150, 120, dragged, 'g')).toBeNull();
-      expect(service.findDroppableAtPoint(150, 200, dragged, 'g')).toBe(drop);
+      expect(service.findDroppableAtPoint(150, 120, 'g')).toBeNull();
+      expect(service.findDroppableAtPoint(150, 200, 'g')).toBe(drop);
     });
 
     it('clips a droppable to what the vdnd-virtual-scroll inside it leaves uncovered', () => {
-      const dragged = document.createElement('div');
       const drop = document.createElement('div');
       drop.setAttribute('data-droppable-id', 'list');
       drop.setAttribute('data-droppable-group', 'g');
@@ -950,8 +923,8 @@ describe('PositionCalculatorService', () => {
 
       service.beginDragSession('g');
 
-      expect(service.findDroppableAtPoint(150, 120, dragged, 'g')).toBeNull();
-      expect(service.findDroppableAtPoint(150, 200, dragged, 'g')).toBe(drop);
+      expect(service.findDroppableAtPoint(150, 120, 'g')).toBeNull();
+      expect(service.findDroppableAtPoint(150, 200, 'g')).toBe(drop);
     });
 
     /** A droppable (100..130) in a `.vdnd-scrollable` with the given rect and insets */
@@ -976,25 +949,22 @@ describe('PositionCalculatorService', () => {
     }
 
     it('does not hit a droppable scrolled out of its scroll container, between the two', () => {
-      const dragged = document.createElement('div');
       droppableIn({ top: 160, left: 100, right: 300, bottom: 300 });
 
       service.beginDragSession('g');
 
-      expect(service.findDroppableAtPoint(150, 150, dragged, 'g')).toBeNull();
+      expect(service.findDroppableAtPoint(150, 150, 'g')).toBeNull();
     });
 
     it("does not hit a droppable all behind the space covered at its scroller's top", () => {
-      const dragged = document.createElement('div');
       droppableIn({ top: 100, left: 100, right: 300, bottom: 300 }, { top: 60 });
 
       service.beginDragSession('g');
 
-      expect(service.findDroppableAtPoint(150, 150, dragged, 'g')).toBeNull();
+      expect(service.findDroppableAtPoint(150, 150, 'g')).toBeNull();
     });
 
     it('does not hit a droppable whose scroller is covered all over', () => {
-      const dragged = document.createElement('div');
       const drop = droppableIn(
         { top: 100, left: 100, right: 300, bottom: 300 },
         { top: 150, bottom: 150 },
@@ -1003,11 +973,10 @@ describe('PositionCalculatorService', () => {
 
       service.beginDragSession('g');
 
-      expect(service.findDroppableAtPoint(150, 200, dragged, 'g')).toBeNull();
+      expect(service.findDroppableAtPoint(150, 200, 'g')).toBeNull();
     });
 
     it('does not clip when the droppable has no scrollable ancestor', () => {
-      const dragged = document.createElement('div');
       const drop = document.createElement('div');
       drop.setAttribute('data-droppable-id', 'list');
       drop.setAttribute('data-droppable-group', 'g');
@@ -1017,7 +986,7 @@ describe('PositionCalculatorService', () => {
       created.push(drop);
 
       service.beginDragSession('g');
-      expect(service.findDroppableAtPoint(100, 500, dragged, 'g')).toBe(drop);
+      expect(service.findDroppableAtPoint(100, 500, 'g')).toBe(drop);
     });
   });
 
@@ -1318,53 +1287,48 @@ describe('PositionCalculatorService', () => {
     });
 
     it('excludes a disabled droppable from hit-test candidates (treated as no target)', () => {
-      const dragged = document.createElement('div');
       make('disabled-list', 'g', { top: 100, left: 100, right: 300, bottom: 400 }, true);
 
       service.beginDragSession('g');
-      expect(service.findDroppableAtPoint(200, 250, dragged, 'g')).toBeNull();
+      expect(service.findDroppableAtPoint(200, 250, 'g')).toBeNull();
     });
 
     it('excludes a droppable that becomes disabled during an active drag session', () => {
-      const dragged = document.createElement('div');
       const drop = make('list', 'g', { top: 100, left: 100, right: 300, bottom: 400 });
 
       service.beginDragSession('g');
-      expect(service.findDroppableAtPoint(200, 250, dragged, 'g')).toBe(drop);
+      expect(service.findDroppableAtPoint(200, 250, 'g')).toBe(drop);
 
       // Consumer disables it mid-drag (e.g. from a (dragStart) handler, which fires
       // AFTER the candidate snapshot is captured). It must stop being a target.
       drop.setAttribute('data-droppable-disabled', 'true');
-      expect(service.findDroppableAtPoint(200, 250, dragged, 'g')).toBeNull();
+      expect(service.findDroppableAtPoint(200, 250, 'g')).toBeNull();
     });
 
     it('includes a droppable that becomes enabled during an active drag session', () => {
-      const dragged = document.createElement('div');
       const drop = make('list', 'g', { top: 100, left: 100, right: 300, bottom: 400 }, true);
 
       service.beginDragSession('g');
-      expect(service.findDroppableAtPoint(200, 250, dragged, 'g')).toBeNull();
+      expect(service.findDroppableAtPoint(200, 250, 'g')).toBeNull();
 
       // Consumer re-enables it mid-drag — it must become targetable again.
       drop.removeAttribute('data-droppable-disabled');
-      expect(service.findDroppableAtPoint(200, 250, dragged, 'g')).toBe(drop);
+      expect(service.findDroppableAtPoint(200, 250, 'g')).toBe(drop);
     });
 
     it('a disabled droppable does not occlude an enabled one it overlaps', () => {
-      const dragged = document.createElement('div');
       const enabled = make('enabled', 'g', { top: 0, left: 0, right: 300, bottom: 300 });
       // Later in document order (would win the painter-order tie-break) but disabled.
       make('disabled', 'g', { top: 50, left: 50, right: 350, bottom: 350 }, true);
 
       service.beginDragSession('g');
-      expect(service.findDroppableAtPoint(100, 100, dragged, 'g')).toBe(enabled);
+      expect(service.findDroppableAtPoint(100, 100, 'g')).toBe(enabled);
     });
 
     it('excludes disabled droppables on the one-shot (no-session) path', () => {
-      const dragged = document.createElement('div');
       make('disabled-list', 'g', { top: 100, left: 100, right: 300, bottom: 400 }, true);
 
-      expect(service.findDroppableAtPoint(200, 250, dragged, 'g')).toBeNull();
+      expect(service.findDroppableAtPoint(200, 250, 'g')).toBeNull();
     });
 
     it('skips a disabled droppable during adjacent (cross-list) navigation', () => {
@@ -1541,7 +1505,6 @@ describe('PositionCalculatorService', () => {
     });
 
     it('clips a droppable inside a shadow root to a scrollable ancestor outside it', () => {
-      const dragged = document.createElement('div');
       const scrollable = document.createElement('div');
       scrollable.className = 'vdnd-scrollable';
       stubRect(scrollable, { top: 100, left: 100, right: 300, bottom: 300 });
@@ -1556,8 +1519,8 @@ describe('PositionCalculatorService', () => {
 
       service.beginDragSession('g');
 
-      expect(service.findDroppableAtPoint(200, 50, dragged, 'g')).toBeNull();
-      expect(service.findDroppableAtPoint(200, 200, dragged, 'g')).toBe(list);
+      expect(service.findDroppableAtPoint(200, 50, 'g')).toBeNull();
+      expect(service.findDroppableAtPoint(200, 200, 'g')).toBe(list);
     });
 
     /**
@@ -1584,32 +1547,29 @@ describe('PositionCalculatorService', () => {
     }
 
     it('re-reads the rects after a scroll inside a shadow root during a drag', () => {
-      const dragged = document.createElement('div');
       const { list, scroller, moveTo } = listInNestedShadowScroller('list');
       service.beginDragSession('g');
-      expect(service.findDroppableAtPoint(50, 50, dragged, 'g')).toBe(list);
+      expect(service.findDroppableAtPoint(50, 50, 'g')).toBe(list);
 
       // Scroll events don't cross the shadow boundary, so no window listener sees this one
       moveTo(-200);
       scroller.dispatchEvent(new Event('scroll'));
 
-      expect(service.findDroppableAtPoint(50, 50, dragged, 'g')).toBeNull();
+      expect(service.findDroppableAtPoint(50, 50, 'g')).toBeNull();
     });
 
     it('re-reads the rects after a scroll inside the shadow root of a list added mid-drag', () => {
-      const dragged = document.createElement('div');
       service.beginDragSession('g');
       const { list, scroller, moveTo } = listInNestedShadowScroller('late');
-      expect(service.findDroppableAtPoint(50, 50, dragged, 'g')).toBe(list);
+      expect(service.findDroppableAtPoint(50, 50, 'g')).toBe(list);
 
       moveTo(-200);
       scroller.dispatchEvent(new Event('scroll'));
 
-      expect(service.findDroppableAtPoint(50, 50, dragged, 'g')).toBeNull();
+      expect(service.findDroppableAtPoint(50, 50, 'g')).toBeNull();
     });
 
     it('re-reads the rects after a scroll in a shadow-root scroller the list is slotted into', () => {
-      const dragged = document.createElement('div');
       // A "scroll area" web component: its scroller lives in its shadow root, the list is slotted
       const { host, root } = shadowHost();
       const scroller = document.createElement('div');
@@ -1624,12 +1584,12 @@ describe('PositionCalculatorService', () => {
       expect(list.assignedSlot).not.toBeNull();
 
       service.beginDragSession('g');
-      expect(service.findDroppableAtPoint(50, 50, dragged, 'g')).toBe(list);
+      expect(service.findDroppableAtPoint(50, 50, 'g')).toBe(list);
 
       top = -200;
       scroller.dispatchEvent(new Event('scroll'));
 
-      expect(service.findDroppableAtPoint(50, 50, dragged, 'g')).toBeNull();
+      expect(service.findDroppableAtPoint(50, 50, 'g')).toBeNull();
     });
 
     it('listens for scroll on each shadow root of the candidates once, and stops at session end', () => {
@@ -1657,7 +1617,6 @@ describe('PositionCalculatorService', () => {
     });
 
     it('hit-tests a droppable nested in a shadow root inside another droppable as the inner one', () => {
-      const dragged = document.createElement('div');
       const outer = droppableEl('outer');
       stubRect(outer, { top: 0, left: 0, right: 400, bottom: 400 });
       document.body.appendChild(outer);
@@ -1694,8 +1653,8 @@ describe('PositionCalculatorService', () => {
       try {
         service.beginDragSession('g');
 
-        expect(service.findDroppableAtPoint(150, 150, dragged, 'g')).toBe(inner);
-        expect(service.findDroppableAtPoint(50, 50, dragged, 'g')).toBe(outer);
+        expect(service.findDroppableAtPoint(150, 150, 'g')).toBe(inner);
+        expect(service.findDroppableAtPoint(50, 50, 'g')).toBe(outer);
       } finally {
         spy.mockRestore();
       }

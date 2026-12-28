@@ -456,7 +456,6 @@ describe('AutoScrollService', () => {
       dragStateService.updateDragPosition({
         cursorPosition: { x: 150, y: 300 },
         activeDroppableId: null,
-        placeholderId: null,
         placeholderIndex: null,
       });
       flushRAF();
@@ -488,7 +487,6 @@ describe('AutoScrollService', () => {
       dragStateService.updateDragPosition({
         cursorPosition: { x: 150, y: 460 },
         activeDroppableId: null,
-        placeholderId: null,
         placeholderIndex: null,
       });
       startMonitoringWithScheduler();
@@ -517,7 +515,6 @@ describe('AutoScrollService', () => {
       dragStateService.updateDragPosition({
         cursorPosition: { x: 150, y: 460 },
         activeDroppableId: null,
-        placeholderId: null,
         placeholderIndex: null,
       });
       startMonitoringWithScheduler();
@@ -707,7 +704,6 @@ describe('AutoScrollService', () => {
         dragStateService.updateDragPosition({
           cursorPosition: { x: 150, y: 170 },
           activeDroppableId: null,
-          placeholderId: null,
           placeholderIndex: null,
         });
         flushRAF();
@@ -809,7 +805,6 @@ describe('AutoScrollService', () => {
       dragStateService.updateDragPosition({
         cursorPosition: { x: 150, y: 480 }, // near bottom edge
         activeDroppableId: null,
-        placeholderId: null,
         placeholderIndex: null,
       });
       flushRAF();
@@ -828,7 +823,6 @@ describe('AutoScrollService', () => {
       dragStateService.updateDragPosition({
         cursorPosition: { x: 230, y: 300 }, // near right edge
         activeDroppableId: null,
-        placeholderId: null,
         placeholderIndex: null,
       });
       flushRAF();
@@ -875,7 +869,6 @@ describe('AutoScrollService', () => {
       dragStateService.updateDragPosition({
         cursorPosition: { x: 150, y: 300 }, // center
         activeDroppableId: null,
-        placeholderId: null,
         placeholderIndex: null,
       });
       flushRAF();
@@ -1043,7 +1036,6 @@ describe('AutoScrollService', () => {
       dragStateService.updateDragPosition({
         cursorPosition: { x: 400, y: 480 }, // near the second list's bottom edge
         activeDroppableId: null,
-        placeholderId: null,
         placeholderIndex: null,
       });
       flushRAF();
@@ -1651,7 +1643,6 @@ describe('AutoScrollService', () => {
       dragStateService.updateDragPosition({
         cursorPosition,
         activeDroppableId,
-        placeholderId: null,
         placeholderIndex: null,
       });
     }
@@ -2017,7 +2008,6 @@ describe('AutoScrollService', () => {
       dragStateService.updateDragPosition({
         cursorPosition: { x: 150, y: 480 },
         activeDroppableId: null,
-        placeholderId: null,
         placeholderIndex: null,
       });
       startMonitoringWithScheduler();

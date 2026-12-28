@@ -73,12 +73,7 @@ export class PointerDragSession extends DragSession {
     positionCalculator.beginDragSession(groupName);
 
     // The list under the pointer and the first slot, set before the item is hidden
-    const list = positionCalculator.findDroppableAtPoint(
-      position.x,
-      position.y,
-      element,
-      groupName,
-    );
+    const list = positionCalculator.findDroppableAtPoint(position.x, position.y, groupName);
     const slot =
       list &&
       this.#slotIn(list, position, {
@@ -102,8 +97,7 @@ export class PointerDragSession extends DragSession {
       grabOffset,
       lockAxis,
       list ? positionCalculator.getDroppableId(list) : source.droppableId,
-      slot?.placeholderId ?? null,
-      slot?.index ?? null,
+      slot,
       sourceIndex,
       undefined,
       lockAxis ? startPosition : undefined,
@@ -191,12 +185,7 @@ export class PointerDragSession extends DragSession {
       position = this.#withItemInside(shown, position);
     }
 
-    const list = positionCalculator.findDroppableAtPoint(
-      position.x,
-      position.y,
-      this.host.element,
-      groupName,
-    );
+    const list = positionCalculator.findDroppableAtPoint(position.x, position.y, groupName);
     const slot =
       list &&
       this.#slotIn(list, position, {
@@ -209,8 +198,7 @@ export class PointerDragSession extends DragSession {
     dragState.updateDragPosition({
       cursorPosition: position,
       activeDroppableId: list && positionCalculator.getDroppableId(list),
-      placeholderId: slot?.placeholderId ?? null,
-      placeholderIndex: slot?.index ?? null,
+      placeholderIndex: slot,
     });
   }
 
@@ -218,16 +206,10 @@ export class PointerDragSession extends DragSession {
    * The slot of `list` the item is over. By geometry, not by the elements under the pointer, which
    * the placeholder moves.
    */
-  #slotIn(
-    list: HTMLElement,
-    position: CursorPosition,
-    item: HitTestItem,
-  ): { index: number; placeholderId: string } {
-    const { dragIndexCalculator, dragState } = this.services;
-    return dragIndexCalculator.calculatePlaceholderIndex({
+  #slotIn(list: HTMLElement, position: CursorPosition, item: HitTestItem): number {
+    return this.services.dragIndexCalculator.calculatePlaceholderIndex({
       droppableElement: list,
       position,
-      previousPosition: dragState.cursorPosition(),
       ...item,
     });
   }

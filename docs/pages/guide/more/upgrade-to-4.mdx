@@ -1,0 +1,21 @@
+---
+title: Upgrade to 4.0
+description: What 4.0 removes and renames, and what to use instead.
+---
+
+# Upgrade to 4.0
+
+## Removed
+
+A position in a list is an index. The placeholder IDs that 3.x deprecated held `END_OF_LIST` or `null`, never an item:
+
+| Removed                                                                                                | Use instead                                                           |
+| ------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------- |
+| `placeholderId` in `DropEvent.destination`                                                             | [`destination.index`](/api/events)                                    |
+| `placeholderId` of `DragStateService` and `DragState`                                                  | [`placeholderIndex`](/api/services)                                   |
+| `placeholderId` of the droppable directive                                                             | the `currentIndex` of its [`placeholderMove`](/api/events) event      |
+| `END_OF_LIST`                                                                                          | nothing: leave the ID out of the `DropEvent` objects your tests build |
+| `setPlaceholder()` of `DragStateService`                                                               | nothing                                                               |
+| the placeholder ID passed to `startDrag()`, `updateDragPosition()` and `updateScrollOnlyPlaceholder()` | nothing: they take the index only                                     |
+
+`findDroppableAtPoint(x, y, groupName)` of `PositionCalculatorService` no longer takes the dragged element.

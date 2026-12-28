@@ -829,7 +829,7 @@ describe('scrollToIndex', () => {
     const element = document.createElement('div');
     const item = { draggableId: 'x', droppableId: 'other', element, height: 700, width: 100 };
     const drag = TestBed.inject(DragStateService);
-    drag.startDrag(item, undefined, undefined, null, 'list', null, 5, 0);
+    drag.startDrag(item, undefined, undefined, null, 'list', 5, 0);
     await settle();
 
     show(20);

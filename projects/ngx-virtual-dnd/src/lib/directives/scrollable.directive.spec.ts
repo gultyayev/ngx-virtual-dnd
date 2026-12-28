@@ -19,7 +19,6 @@ import { VirtualForDirective } from './virtual-for.directive';
 import { VirtualContentComponent } from '../components/virtual-content.component';
 import { DragStateService } from '../services/drag-state.service';
 import { VDND_SCROLL_CONTAINER, VdndScrollContainer } from '../tokens/scroll-container.token';
-import { END_OF_LIST } from '../models/drag-drop.models';
 
 class MockResizeObserver {
   /** The elements whose observer was disconnected */
@@ -351,7 +350,6 @@ describe('ScrollableDirective around a list in a row of a page list', () => {
       { x: 0, y: 0 },
       null,
       'inner',
-      END_OF_LIST,
       2,
       null,
     );

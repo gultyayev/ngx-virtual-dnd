@@ -1,7 +1,7 @@
 import type { Mock } from 'vitest';
 import { effect, Injector, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { DropEvent, END_OF_LIST } from '../models/drag-drop.models';
+import { DropEvent } from '../models/drag-drop.models';
 import { applyMove, moveItem, reorderItems } from './drop-helpers';
 
 const dropEvent = (
@@ -12,7 +12,6 @@ const dropEvent = (
   source: { draggableId: 'dragged', droppableId: 'list', index: sourceIndex },
   destination: {
     droppableId: destinationList,
-    placeholderId: END_OF_LIST,
     index: destinationIndex,
   },
 });

@@ -47,8 +47,7 @@ Yes, including lists that scroll with `ion-content`. See [Page-level scrolling](
 it('moves a task to "done"', () => {
   component.onDrop({
     source: { draggableId: 'task-1', droppableId: 'todo', index: 0 },
-    // placeholderId is deprecated, but the type requires it until the next major version
-    destination: { droppableId: 'done', placeholderId: 'END_OF_LIST', index: 0 },
+    destination: { droppableId: 'done', index: 0 },
   });
 
   expect(component.done()[0].id).toBe('task-1');

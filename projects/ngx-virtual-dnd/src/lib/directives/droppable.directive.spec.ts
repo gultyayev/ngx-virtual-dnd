@@ -18,12 +18,7 @@ import { DragStateService } from '../services/drag-state.service';
 import { AutoScrollConfig, AutoScrollService } from '../services/auto-scroll.service';
 import { PositionCalculatorService } from '../services/position-calculator.service';
 import { DroppableRegistryService } from '../services/droppable-registry.service';
-import {
-  DraggedItem,
-  DropEvent,
-  END_OF_LIST,
-  PlaceholderMoveEvent,
-} from '../models/drag-drop.models';
+import { DraggedItem, DropEvent, PlaceholderMoveEvent } from '../models/drag-drop.models';
 
 // Test host component
 @Component({
@@ -289,7 +284,6 @@ describe('DroppableDirective', () => {
       dragStateService.updateDragPosition({
         cursorPosition: { x: 100, y: 100 },
         activeDroppableId: 'test-list',
-        placeholderId: null,
         placeholderIndex: null,
       });
       fixture.detectChanges();
@@ -312,7 +306,6 @@ describe('DroppableDirective', () => {
       dragStateService.updateDragPosition({
         cursorPosition: { x: 100, y: 100 },
         activeDroppableId: 'test-list',
-        placeholderId: null,
         placeholderIndex: null,
       });
       fixture.detectChanges();
@@ -328,7 +321,6 @@ describe('DroppableDirective', () => {
       dragStateService.updateDragPosition({
         cursorPosition: { x: 100, y: 100 },
         activeDroppableId: 'other-list',
-        placeholderId: null,
         placeholderIndex: null,
       });
       fixture.detectChanges();
@@ -346,7 +338,6 @@ describe('DroppableDirective', () => {
       dragStateService.updateDragPosition({
         cursorPosition: { x: 100, y: 100 },
         activeDroppableId: 'test-list',
-        placeholderId: null,
         placeholderIndex: null,
       });
       fixture.detectChanges();
@@ -362,7 +353,6 @@ describe('DroppableDirective', () => {
       dragStateService.updateDragPosition({
         cursorPosition: { x: 100, y: 100 },
         activeDroppableId: 'test-list',
-        placeholderId: null,
         placeholderIndex: null,
       });
       fixture.detectChanges();
@@ -370,34 +360,11 @@ describe('DroppableDirective', () => {
       dragStateService.updateDragPosition({
         cursorPosition: { x: 100, y: 100 },
         activeDroppableId: null,
-        placeholderId: null,
         placeholderIndex: null,
       });
       fixture.detectChanges();
 
       expect(droppableNative.classList.contains('vdnd-droppable-active')).toBe(false);
-
-      dragStateService.endDrag();
-    });
-  });
-
-  describe('placeholderId computed', () => {
-    it('should return null when not active', () => {
-      expect(directive.placeholderId()).toBeNull();
-    });
-
-    it('should return placeholder ID when active', () => {
-      const item = createMockDraggedItem();
-      dragStateService.startDrag(item);
-      dragStateService.updateDragPosition({
-        cursorPosition: { x: 100, y: 100 },
-        activeDroppableId: 'test-list',
-        placeholderId: 'item-2',
-        placeholderIndex: 1,
-      });
-      fixture.detectChanges();
-
-      expect(directive.placeholderId()).toBe('item-2');
 
       dragStateService.endDrag();
     });
@@ -418,7 +385,6 @@ describe('DroppableDirective', () => {
       dragStateService.updateDragPosition({
         cursorPosition: { x: 100, y: 100 },
         activeDroppableId: unsafeDroppableId,
-        placeholderId: 'item-3',
         placeholderIndex: null,
       });
       fixture.detectChanges();
@@ -429,6 +395,17 @@ describe('DroppableDirective', () => {
       expect(component.dropEvents.at(-1)?.source.index).toBe(1);
     });
 
+    it('puts an item dropped without a placeholder after the rendered ones', () => {
+      const item = createMockDraggedItem({ draggableId: 'item-9', droppableId: 'other-list' });
+      const rendered = fixture.nativeElement.querySelectorAll('[data-draggable-id]').length;
+
+      dragStateService.startDrag(item, undefined, undefined, null, 'test-list', null, 0);
+      dragStateService.endDrag();
+
+      expect(rendered).toBeGreaterThan(0);
+      expect(component.dropEvents.at(-1)?.destination.index).toBe(rendered);
+    });
+
     it('emits the drop when the target becomes active only at release (pointer-up flush)', () => {
       // The dragged item originates from another list; this droppable is never the active
       // target DURING the drag — it becomes active only in the same synchronous block as
@@ -436,23 +413,13 @@ describe('DroppableDirective', () => {
       // no change detection ever renders it active.
       const item = createMockDraggedItem({ draggableId: 'item-2', droppableId: 'other-list' });
 
-      dragStateService.startDrag(
-        item,
-        { x: 0, y: 0 },
-        { x: 0, y: 0 },
-        null,
-        'other-list',
-        null,
-        null,
-        0,
-      );
+      dragStateService.startDrag(item, { x: 0, y: 0 }, { x: 0, y: 0 }, null, 'other-list', null, 0);
       fixture.detectChanges(); // rendered inactive
 
       // Flush + end in one task, with no change detection in between.
       dragStateService.updateDragPosition({
         cursorPosition: { x: 100, y: 100 },
         activeDroppableId: 'test-list',
-        placeholderId: 'item-3',
         placeholderIndex: 2,
       });
       dragStateService.endDrag();
@@ -465,23 +432,13 @@ describe('DroppableDirective', () => {
     it('does not emit a drop for a droppable the release did not target', () => {
       const item = createMockDraggedItem({ draggableId: 'item-2', droppableId: 'other-list' });
 
-      dragStateService.startDrag(
-        item,
-        { x: 0, y: 0 },
-        { x: 0, y: 0 },
-        null,
-        'other-list',
-        null,
-        null,
-        0,
-      );
+      dragStateService.startDrag(item, { x: 0, y: 0 }, { x: 0, y: 0 }, null, 'other-list', null, 0);
       fixture.detectChanges();
 
       // Release resolves to a DIFFERENT droppable — this one must stay silent.
       dragStateService.updateDragPosition({
         cursorPosition: { x: 100, y: 100 },
         activeDroppableId: 'somewhere-else',
-        placeholderId: null,
         placeholderIndex: 1,
       });
       dragStateService.endDrag();
@@ -494,22 +451,12 @@ describe('DroppableDirective', () => {
       // A cross-list drop lands on this droppable via the pointer-up flush.
       const item = createMockDraggedItem({ draggableId: 'item-2', droppableId: 'other-list' });
 
-      dragStateService.startDrag(
-        item,
-        { x: 0, y: 0 },
-        { x: 0, y: 0 },
-        null,
-        'other-list',
-        null,
-        null,
-        0,
-      );
+      dragStateService.startDrag(item, { x: 0, y: 0 }, { x: 0, y: 0 }, null, 'other-list', null, 0);
       fixture.detectChanges();
 
       dragStateService.updateDragPosition({
         cursorPosition: { x: 100, y: 100 },
         activeDroppableId: 'test-list',
-        placeholderId: 'item-3',
         placeholderIndex: 2,
       });
       dragStateService.endDrag();
@@ -530,22 +477,12 @@ describe('DroppableDirective', () => {
     it('does not emit a drop when the active target is disabled before release', () => {
       const item = createMockDraggedItem({ draggableId: 'item-2', droppableId: 'other-list' });
 
-      dragStateService.startDrag(
-        item,
-        { x: 0, y: 0 },
-        { x: 0, y: 0 },
-        null,
-        'other-list',
-        null,
-        null,
-        0,
-      );
+      dragStateService.startDrag(item, { x: 0, y: 0 }, { x: 0, y: 0 }, null, 'other-list', null, 0);
       fixture.detectChanges();
 
       dragStateService.updateDragPosition({
         cursorPosition: { x: 100, y: 100 },
         activeDroppableId: 'test-list',
-        placeholderId: 'item-3',
         placeholderIndex: 2,
       });
       fixture.detectChanges();
@@ -578,7 +515,6 @@ describe('DroppableDirective', () => {
         { x: 0, y: 0 },
         null,
         'test-list',
-        'item-3',
         2,
         1,
         true,
@@ -607,14 +543,12 @@ describe('DroppableDirective', () => {
         null,
         sourceId,
         null,
-        null,
         0,
       );
       detectChanges();
       dragStateService.updateDragPosition({
         cursorPosition: { x: 100, y: 100 },
         activeDroppableId: targetId,
-        placeholderId: END_OF_LIST,
         placeholderIndex: 1,
       });
     };
@@ -627,7 +561,6 @@ describe('DroppableDirective', () => {
       expect(component.dropEvents.length).toBe(1);
       expect(component.dropEvents[0].destination).toEqual({
         droppableId: 'test-list',
-        placeholderId: END_OF_LIST,
         index: 1,
         data: { listId: 'list-1' },
       });
@@ -701,14 +634,12 @@ describe('DroppableDirective', () => {
         null,
         sourceId,
         null,
-        null,
         0,
       );
       host.detectChanges();
       dragStateService.updateDragPosition({
         cursorPosition: { x: 100, y: 100 },
         activeDroppableId: targetId,
-        placeholderId: END_OF_LIST,
         placeholderIndex: 0,
       });
     };
@@ -757,7 +688,6 @@ describe('DroppableDirective', () => {
         { x: 0, y: 0 },
         null,
         'late-list',
-        null,
         0,
         0,
         true,
@@ -810,7 +740,6 @@ describe('DroppableDirective', () => {
       dragStateService.updateDragPosition({
         cursorPosition: { x: 101, y: 101 },
         activeDroppableId: 'recreated-list',
-        placeholderId: END_OF_LIST,
         placeholderIndex: 0,
       });
       dragStateService.endDrag();
@@ -855,7 +784,6 @@ describe('DroppableDirective', () => {
         { x: 0, y: 0 },
         null,
         'other-list',
-        'item-1',
         0,
         0,
       );
@@ -865,7 +793,6 @@ describe('DroppableDirective', () => {
       dragStateService.updateDragPosition({
         cursorPosition: { x: 100, y: 120 },
         activeDroppableId: 'test-list',
-        placeholderId: 'item-1',
         placeholderIndex: 0,
       });
       fixture.detectChanges();
@@ -873,7 +800,6 @@ describe('DroppableDirective', () => {
       dragStateService.updateDragPosition({
         cursorPosition: { x: 100, y: 200 },
         activeDroppableId: 'test-list',
-        placeholderId: END_OF_LIST,
         placeholderIndex: 3,
       });
       fixture.detectChanges();
@@ -895,7 +821,6 @@ describe('DroppableDirective', () => {
         { x: 0, y: 0 },
         null,
         'test-list',
-        END_OF_LIST,
         1, // same-list placeholder index includes the +1 hidden-source adjustment
         0,
       );
@@ -906,7 +831,6 @@ describe('DroppableDirective', () => {
       dragStateService.updateDragPosition({
         cursorPosition: { x: 0, y: 0 },
         activeDroppableId,
-        placeholderId: END_OF_LIST,
         placeholderIndex,
       });
       fixture.detectChanges();
@@ -958,7 +882,6 @@ describe('DroppableDirective', () => {
         { x: 0, y: 0 },
         null,
         'test-list',
-        END_OF_LIST,
         3,
         0,
       );
@@ -975,7 +898,6 @@ describe('DroppableDirective', () => {
         { x: 0, y: 0 },
         null,
         'other-list',
-        END_OF_LIST,
         1,
         0,
       );
@@ -1027,7 +949,6 @@ describe('DroppableDirective', () => {
         { x: 0, y: 0 },
         null,
         'other-list',
-        END_OF_LIST,
         1,
         0,
       );
@@ -1082,7 +1003,6 @@ describe('DroppableDirective', () => {
       dragStateService.updateDragPosition({
         cursorPosition: { x: 100, y: 100 },
         activeDroppableId: 'extended-list',
-        placeholderId: null,
         placeholderIndex: null,
       });
       extended.detectChanges();
@@ -1102,7 +1022,6 @@ describe('DroppableDirective', () => {
       dragStateService.updateDragPosition({
         cursorPosition: { x: 100, y: 100 },
         activeDroppableId: 'test-list',
-        placeholderId: null,
         placeholderIndex: null,
       });
       fixture.detectChanges();

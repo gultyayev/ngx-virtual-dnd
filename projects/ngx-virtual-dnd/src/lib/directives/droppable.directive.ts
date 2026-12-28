@@ -18,7 +18,6 @@ import {
   DraggedItem,
   DragState,
   DropEvent,
-  END_OF_LIST,
   PlaceholderMoveEvent,
 } from '../models/drag-drop.models';
 import { VDND_GROUP_TOKEN } from './droppable-group.directive';
@@ -123,18 +122,6 @@ export class DroppableDirective implements OnDestroy {
   readonly isActive = computed(() => {
     const activeId = this.#dragState.activeDroppableId();
     return activeId === this.resolvedId() && !this.disabled();
-  });
-
-  /**
-   * `END_OF_LIST` while this droppable is active, otherwise null.
-   * @deprecated It never identifies an item. For the position, use the `placeholderMove` output
-   * (and `DropEvent.destination.index` on drop). Will be removed in the next major version.
-   */
-  readonly placeholderId = computed(() => {
-    if (!this.isActive()) {
-      return null;
-    }
-    return this.#dragState.placeholderId();
   });
 
   /**
@@ -273,7 +260,6 @@ export class DroppableDirective implements OnDestroy {
     }
 
     const sourceDroppableId = state.sourceDroppableId ?? '';
-    const placeholderId = state.placeholderId ?? END_OF_LIST;
 
     // Use the stored source index from drag state
     // This is critical for virtual scrolling where the original element may no longer
@@ -281,13 +267,10 @@ export class DroppableDirective implements OnDestroy {
     const sourceIndex =
       state.sourceIndex ?? this.#getItemIndex(state.draggedItem.draggableId, sourceDroppableId);
 
-    // Use the pre-calculated placeholderIndex if available (more reliable)
-    // Fall back to DOM-based calculation if not. Then normalize to the same
-    // consumer-facing insertion index emitted by DragEndEvent.
+    // Without a placeholder, the item goes after the rendered ones. The event reports the same
+    // insertion index as DragEndEvent.
     const placeholderIndex =
-      state.placeholderIndex !== null && state.placeholderIndex !== undefined
-        ? state.placeholderIndex
-        : this.#getDestinationIndex(placeholderId);
+      state.placeholderIndex ?? listItems(this.#elementRef.nativeElement).length;
     const destinationIndex = placeholderToInsertionIndex({
       sourceIndex,
       placeholderIndex,
@@ -304,7 +287,6 @@ export class DroppableDirective implements OnDestroy {
       },
       destination: {
         droppableId: this.resolvedId(),
-        placeholderId,
         index: destinationIndex,
         data: this.vdndDroppableData(),
       },
@@ -332,27 +314,6 @@ export class DroppableDirective implements OnDestroy {
       (draggable) => draggable.getAttribute('data-draggable-id') === draggableId,
     );
     return Math.max(index, 0);
-  }
-
-  /**
-   * Get the destination index based on the placeholder.
-   */
-  #getDestinationIndex(placeholderId: string): number {
-    // Not a vdnd-placeholder, nor the items of a list nested in a row
-    const draggables = listItems(this.#elementRef.nativeElement);
-
-    if (placeholderId === END_OF_LIST) {
-      return draggables.length;
-    }
-
-    // Find the index of the placeholder item
-    for (let i = 0; i < draggables.length; i++) {
-      if (draggables[i].getAttribute('data-draggable-id') === placeholderId) {
-        return i;
-      }
-    }
-
-    return 0;
   }
 
   /**

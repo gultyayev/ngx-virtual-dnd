@@ -148,7 +148,6 @@ describe('DragIndexCalculatorService', () => {
   function calculateIndex(args: {
     strategy: VirtualScrollStrategy;
     position: CursorPosition;
-    previousPosition?: CursorPosition | null;
     grabOffset: GrabOffset | null;
     draggedItemHeight: number;
     sourceDroppableId: string | null;
@@ -162,12 +161,11 @@ describe('DragIndexCalculatorService', () => {
     return service.calculatePlaceholderIndex({
       droppableElement: droppable,
       position: args.position,
-      previousPosition: args.previousPosition ?? null,
       grabOffset: args.grabOffset,
       draggedItemHeight: args.draggedItemHeight,
       sourceDroppableId: args.sourceDroppableId,
       sourceIndex: args.sourceIndex,
-    }).index;
+    });
   }
 
   it('applies same-list +1 when strategy does not yet exclude source index', () => {
@@ -285,12 +283,11 @@ describe('DragIndexCalculatorService', () => {
       service.calculatePlaceholderIndex({
         droppableElement: droppable,
         position: { x: 20, y },
-        previousPosition: null,
         grabOffset: { x: 20, y: 120 },
         draggedItemHeight: 240,
         sourceDroppableId: null,
         sourceIndex: null,
-      }).index;
+      });
 
     // Clamped below the header: preview top 101
     expect(indexAt(221)).toBe(0);
@@ -311,12 +308,11 @@ describe('DragIndexCalculatorService', () => {
       droppableElement: droppable,
       // Preview 360..410: its center (385) is 15px above the footer, over the last row
       position: { x: 20, y: 360 },
-      previousPosition: null,
       grabOffset: { x: 20, y: 0 },
       draggedItemHeight: 50,
       sourceDroppableId: null,
       sourceIndex: null,
-    }).index;
+    });
 
     expect(index).toBe(8);
   });
@@ -339,12 +335,11 @@ describe('DragIndexCalculatorService', () => {
       droppableElement: droppable,
       // Clamped below the header: preview top 101
       position: { x: 20, y: 221 },
-      previousPosition: null,
       grabOffset: { x: 20, y: 120 },
       draggedItemHeight: 240,
       sourceDroppableId: null,
       sourceIndex: null,
-    }).index;
+    });
 
     expect(index).toBe(0);
   });
@@ -709,12 +704,11 @@ describe('DragIndexCalculatorService', () => {
           args.firstRowHeight,
         ),
         position: { x: 20, y: args.previewTop + grabOffset.y },
-        previousPosition: null,
         grabOffset,
         draggedItemHeight: previewHeight,
         sourceDroppableId: null,
         sourceIndex: null,
-      }).index;
+      });
     }
 
     it('snaps page-scroll content to the first slot once its first row shows, whatever its scroll parent scrollTop', () => {
@@ -755,12 +749,11 @@ describe('DragIndexCalculatorService', () => {
       const index = service.calculatePlaceholderIndex({
         droppableElement: droppable,
         position: { x: 20, y: 121 },
-        previousPosition: null,
         grabOffset: { x: 20, y: 120 },
         draggedItemHeight: 240,
         sourceDroppableId: null,
         sourceIndex: null,
-      }).index;
+      });
       expect(index).toBe(0);
     });
 
@@ -804,12 +797,11 @@ describe('DragIndexCalculatorService', () => {
           return service.calculatePlaceholderIndex({
             droppableElement: droppable,
             position: { x: 20, y: previewTop + 25 },
-            previousPosition: null,
             grabOffset: { x: 20, y: 25 },
             draggedItemHeight: ROW,
             sourceDroppableId: null,
             sourceIndex: null,
-          }).index;
+          });
         } finally {
           scrollable.remove();
         }
@@ -900,12 +892,11 @@ describe('DragIndexCalculatorService', () => {
         return service.calculatePlaceholderIndex({
           droppableElement: droppable,
           position: { x: 20, y: args.previewTop + grabOffset.y },
-          previousPosition: null,
           grabOffset,
           draggedItemHeight: ROW,
           sourceDroppableId: null,
           sourceIndex: null,
-        }).index;
+        });
       }
 
       it('snaps to the first slot at the top it is clamped to, below the outer header', () => {
@@ -941,12 +932,11 @@ describe('DragIndexCalculatorService', () => {
           service.calculatePlaceholderIndex({
             droppableElement: droppable,
             position: { x: 20, y: previewTop + 120 },
-            previousPosition: null,
             grabOffset: { x: 20, y: 120 },
             draggedItemHeight: 240,
             sourceDroppableId: null,
             sourceIndex: null,
-          }).index;
+          });
 
         // A 240px preview whose bottom is 1px above the list's: free to move on, so its probe
         // row (279 + 2100 → row 47), not the end
@@ -977,7 +967,6 @@ describe('DragIndexCalculatorService', () => {
     const upResult = calculateIndex({
       strategy,
       position: { x: 20, y: 97 },
-      previousPosition: { x: 20, y: 110 }, // moving up
       grabOffset: { x: 20, y: 65 },
       draggedItemHeight: 130,
       sourceDroppableId: null,
@@ -989,7 +978,6 @@ describe('DragIndexCalculatorService', () => {
     const downResult = calculateIndex({
       strategy,
       position: { x: 20, y: 97 },
-      previousPosition: { x: 20, y: 90 }, // moving down
       grabOffset: { x: 20, y: 65 },
       draggedItemHeight: 130,
       sourceDroppableId: null,
@@ -1024,7 +1012,6 @@ describe('DragIndexCalculatorService', () => {
     const index = calculateIndex({
       strategy,
       position: { x: 20, y: 280 },
-      previousPosition: { x: 20, y: 270 }, // moving down
       grabOffset: { x: 20, y: 50 },
       draggedItemHeight: 100,
       sourceDroppableId: null,
@@ -1073,14 +1060,13 @@ describe('DragIndexCalculatorService', () => {
     const result = service.calculatePlaceholderIndex({
       droppableElement: droppable,
       position: { x: 10, y: 123 },
-      previousPosition: null,
       grabOffset: { x: 10, y: 60 },
       draggedItemHeight: 120,
       sourceDroppableId: 'list-v',
       sourceIndex: 1,
     });
 
-    expect(result.index).toBe(2);
+    expect(result).toBe(2);
   });
 
   it('does not displace a tall item until preview top passes its midpoint', () => {
@@ -1113,7 +1099,6 @@ describe('DragIndexCalculatorService', () => {
     const shallowOverlap = service.calculatePlaceholderIndex({
       droppableElement: droppable,
       position: { x: 10, y: 119 },
-      previousPosition: null,
       grabOffset: null,
       draggedItemHeight: 60,
       sourceDroppableId: 'list-v2',
@@ -1125,15 +1110,14 @@ describe('DragIndexCalculatorService', () => {
     const deepOverlap = service.calculatePlaceholderIndex({
       droppableElement: droppable,
       position: { x: 10, y: 74 },
-      previousPosition: null,
       grabOffset: null,
       draggedItemHeight: 60,
       sourceDroppableId: 'list-v2',
       sourceIndex: 4,
     });
 
-    expect(shallowOverlap.index).toBe(1);
-    expect(deepOverlap.index).toBe(0);
+    expect(shallowOverlap).toBe(1);
+    expect(deepOverlap).toBe(0);
   });
 
   it('constrained mode gives same index as unconstrained for dynamic heights', () => {
@@ -1199,19 +1183,14 @@ describe('DragIndexCalculatorService', () => {
     const args = {
       droppableElement: droppable,
       position: { x: 10, y: 100 }, // center = 125 -> visual index 2
-      previousPosition: null,
       grabOffset: null,
       draggedItemHeight: 50,
       sourceIndex: 1,
     };
 
     // Same list: the hidden source item is still in the DOM, so indexes at/after it shift by 1
-    expect(
-      service.calculatePlaceholderIndex({ ...args, sourceDroppableId: 'plain-list' }).index,
-    ).toBe(3);
-    expect(
-      service.calculatePlaceholderIndex({ ...args, sourceDroppableId: 'other-list' }).index,
-    ).toBe(2);
+    expect(service.calculatePlaceholderIndex({ ...args, sourceDroppableId: 'plain-list' })).toBe(3);
+    expect(service.calculatePlaceholderIndex({ ...args, sourceDroppableId: 'other-list' })).toBe(2);
   });
 
   describe('a plain list on later frames of a drag', () => {
@@ -1219,7 +1198,6 @@ describe('DragIndexCalculatorService', () => {
     const atBottomEdge = (droppable: HTMLElement) => ({
       droppableElement: droppable,
       position: { x: 10, y: 440 },
-      previousPosition: null,
       grabOffset: null,
       draggedItemHeight: 50,
       sourceDroppableId: null,
@@ -1229,12 +1207,12 @@ describe('DragIndexCalculatorService', () => {
     it('does not look for virtual containers in the DOM again', () => {
       const droppable = createDroppable('plain-list', 5);
       // The first frame resolves the droppable
-      expect(service.calculatePlaceholderIndex(atBottomEdge(droppable)).index).toBe(5);
+      expect(service.calculatePlaceholderIndex(atBottomEdge(droppable))).toBe(5);
       const querySelector = vi.spyOn(droppable, 'querySelector');
       const closest = vi.spyOn(droppable, 'closest');
       const matches = vi.spyOn(droppable, 'matches');
 
-      expect(service.calculatePlaceholderIndex(atBottomEdge(droppable)).index).toBe(5);
+      expect(service.calculatePlaceholderIndex(atBottomEdge(droppable))).toBe(5);
 
       expect(querySelector).not.toHaveBeenCalled();
       expect(closest).not.toHaveBeenCalled();
@@ -1254,18 +1232,18 @@ describe('DragIndexCalculatorService', () => {
           draggedItemHeight: 50,
         }),
       ).toBe(2);
-      expect(service.calculatePlaceholderIndex(atBottomEdge(droppable)).index).toBe(2);
+      expect(service.calculatePlaceholderIndex(atBottomEdge(droppable))).toBe(2);
     });
 
     it('counts the items it renders now', () => {
       const droppable = createDroppable('plain-list', 5);
-      expect(service.calculatePlaceholderIndex(atBottomEdge(droppable)).index).toBe(5);
+      expect(service.calculatePlaceholderIndex(atBottomEdge(droppable))).toBe(5);
 
       const added = document.createElement('div');
       added.setAttribute('data-draggable-id', 'item-5');
       droppable.appendChild(added);
 
-      expect(service.calculatePlaceholderIndex(atBottomEdge(droppable)).index).toBe(6);
+      expect(service.calculatePlaceholderIndex(atBottomEdge(droppable))).toBe(6);
     });
   });
 
@@ -1283,14 +1261,13 @@ describe('DragIndexCalculatorService', () => {
     const result = service.calculatePlaceholderIndex({
       droppableElement: droppable,
       position: { x: 10, y: 455 },
-      previousPosition: null,
       grabOffset: null,
       draggedItemHeight: 50,
       sourceDroppableId: null,
       sourceIndex: null,
     });
 
-    expect(result.index).toBe(12);
+    expect(result).toBe(12);
   });
 
   describe('vdnd-virtual-viewport droppable', () => {
@@ -1324,14 +1301,13 @@ describe('DragIndexCalculatorService', () => {
       const result = service.calculatePlaceholderIndex({
         droppableElement: createViewport(80),
         position: { x: 10, y: 155 },
-        previousPosition: null,
         grabOffset: { x: 10, y: 25 },
         draggedItemHeight: 50,
         sourceDroppableId: 'other-list',
         sourceIndex: 0,
       });
 
-      expect(result.index).toBe(1);
+      expect(result).toBe(1);
     });
 
     // A tall card among 50px rows (dynamic heights): the probe reaches half a row below the
@@ -1343,14 +1319,13 @@ describe('DragIndexCalculatorService', () => {
       const result = service.calculatePlaceholderIndex({
         droppableElement: viewport,
         position: { x: 10, y: 30 },
-        previousPosition: null,
         grabOffset: { x: 10, y: 20 },
         draggedItemHeight: 200,
         sourceDroppableId: 'other-list',
         sourceIndex: 0,
       });
 
-      expect(result.index).toBe(0);
+      expect(result).toBe(0);
     });
 
     it('reports the scroll offset of the rows below the content offset', () => {
@@ -1427,12 +1402,11 @@ describe('DragIndexCalculatorService', () => {
       service.calculatePlaceholderIndex({
         droppableElement: droppable,
         position: { x: 10, y: pointerY },
-        previousPosition: null,
         grabOffset: { x: 10, y: grabY },
         draggedItemHeight: height,
         sourceDroppableId: 'other-list',
         sourceIndex: 0,
-      }).index;
+      });
 
     it.each([100, 180])('reaches the end slot when grabbed %spx down', (grabY) => {
       for (const { name, droppable, scroller, room } of [createRowList(), createCardList()]) {
@@ -1584,17 +1558,15 @@ describe('DragIndexCalculatorService', () => {
         { pointerY: 30, grabY: 25 },
         { pointerY: 30, grabY: 45 },
         { pointerY: 65, grabY: 45 },
-      ].map(
-        ({ pointerY, grabY }) =>
-          service.calculatePlaceholderIndex({
-            droppableElement: droppable,
-            position: { x: 10, y: pointerY },
-            previousPosition: null,
-            grabOffset: { x: 10, y: grabY },
-            draggedItemHeight: 50,
-            sourceDroppableId: 'plain-list',
-            sourceIndex: 1,
-          }).index,
+      ].map(({ pointerY, grabY }) =>
+        service.calculatePlaceholderIndex({
+          droppableElement: droppable,
+          position: { x: 10, y: pointerY },
+          grabOffset: { x: 10, y: grabY },
+          draggedItemHeight: 50,
+          sourceDroppableId: 'plain-list',
+          sourceIndex: 1,
+        }),
       );
 
       expect(slots).toEqual([0, 0, 0]);
@@ -1617,17 +1589,15 @@ describe('DragIndexCalculatorService', () => {
       );
 
       // The middle of rows 26, 27 and 28, with the item held by its middle
-      const slots = [160, 200, 240].map(
-        (y) =>
-          service.calculatePlaceholderIndex({
-            droppableElement: viewport,
-            position: { x: 10, y },
-            previousPosition: null,
-            grabOffset: { x: 10, y: 20 },
-            draggedItemHeight: 40,
-            sourceDroppableId: 'other-list',
-            sourceIndex: 0,
-          }).index,
+      const slots = [160, 200, 240].map((y) =>
+        service.calculatePlaceholderIndex({
+          droppableElement: viewport,
+          position: { x: 10, y },
+          grabOffset: { x: 10, y: 20 },
+          draggedItemHeight: 40,
+          sourceDroppableId: 'other-list',
+          sourceIndex: 0,
+        }),
       );
 
       expect(slots).toEqual([26, 27, 28]);
@@ -1862,12 +1832,11 @@ describe('DragIndexCalculatorService', () => {
       service.calculatePlaceholderIndex({
         droppableElement: droppable,
         position: { x: 10, y: 210 },
-        previousPosition: null,
         grabOffset: { x: 0, y: 0 },
         draggedItemHeight: 50,
         sourceDroppableId: 'other',
         sourceIndex: 0,
-      }).index;
+      });
 
     const fixedStrategy = (itemHeight: number): FixedHeightStrategy => {
       const strategy = new FixedHeightStrategy(itemHeight);

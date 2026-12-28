@@ -32,7 +32,6 @@ import { VDND_SCROLL_CONTAINER, VdndScrollContainer } from '../tokens/scroll-con
 import { VDND_VIRTUAL_VIEWPORT, VdndVirtualViewport } from '../tokens/virtual-viewport.token';
 import { FixedHeightStrategy } from '../strategies/fixed-height.strategy';
 import type { VirtualScrollStrategy } from '../models/virtual-scroll-strategy';
-import { END_OF_LIST } from '../models/drag-drop.models';
 import { DropAnimator } from '../utils/drop-animator';
 
 const nextAnimationFrame = (): Promise<void> =>
@@ -672,7 +671,6 @@ describe('VirtualForDirective (track keys)', () => {
       null,
       'list',
       null,
-      null,
       5,
     );
     fixture.detectChanges();
@@ -1140,7 +1138,6 @@ describe('VirtualForDirective (shift animation)', () => {
       { x: 0, y: 0 },
       null,
       'list',
-      END_OF_LIST,
       1,
       0,
     );
@@ -1159,7 +1156,6 @@ describe('VirtualForDirective (shift animation)', () => {
     dragState.updateDragPosition({
       cursorPosition: { x: 0, y: 0 },
       activeDroppableId: 'list',
-      placeholderId: END_OF_LIST,
       placeholderIndex,
     });
     render();
@@ -1436,7 +1432,6 @@ describe('VirtualForDirective (change detection scope)', () => {
       { x: 0, y: 0 },
       null,
       'list',
-      END_OF_LIST,
       1,
       0,
     );
@@ -1465,7 +1460,6 @@ describe('VirtualForDirective (change detection scope)', () => {
     dragState.updateDragPosition({
       cursorPosition: { x: 0, y: 0 },
       activeDroppableId: 'list',
-      placeholderId: END_OF_LIST,
       placeholderIndex,
     });
     appRef.tick();
@@ -1742,7 +1736,6 @@ describe('VirtualForDirective (in vdnd-virtual-content during a drag)', () => {
       { x: 0, y: 0 },
       null,
       'list',
-      END_OF_LIST,
       placeholderIndex,
       sourceDroppableId === 'list' ? 0 : null,
     );
@@ -1832,7 +1825,6 @@ describe('VirtualForDirective (standalone in vdndScrollable)', () => {
       { x: 0, y: 0 },
       null,
       'list',
-      END_OF_LIST,
       placeholderIndex,
       sourceDroppableId === 'list' ? 0 : null,
     );
@@ -1843,7 +1835,6 @@ describe('VirtualForDirective (standalone in vdndScrollable)', () => {
     dragState.updateDragPosition({
       cursorPosition: { x: 0, y: 0 },
       activeDroppableId: 'list',
-      placeholderId: END_OF_LIST,
       placeholderIndex,
     });
     render();
@@ -1998,7 +1989,6 @@ describe('VirtualForDirective (standalone in vdndScrollable)', () => {
         { x: 0, y: 0 },
         null,
         'other',
-        END_OF_LIST,
         0,
         index,
       );
@@ -2332,7 +2322,6 @@ describe('VirtualForDirective (placeholder slot outside the rows of a vdnd-virtu
       { x: 0, y: 0 },
       null,
       'list',
-      END_OF_LIST,
       index,
       null,
     );
@@ -2418,7 +2407,6 @@ describe('VirtualForDirective (placeholder slot outside the rows of a vdnd-virtu
     dragState.updateDragPosition({
       cursorPosition: { x: 0, y: 0 },
       activeDroppableId: 'list',
-      placeholderId: END_OF_LIST,
       placeholderIndex: 2,
     });
     render();
