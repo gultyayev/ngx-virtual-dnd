@@ -206,10 +206,10 @@ describe('KeyboardDragSession', () => {
       expect(host.onDragStart).toHaveBeenCalledWith(
         expect.objectContaining({
           draggableId: 'item-1',
-          droppableId: 'list-1',
+          sourceDroppableId: 'list-1',
+          sourceIndex: 0,
           data: { name: 'Test' },
           position: { x: 100, y: 200 },
-          sourceIndex: 0,
         }),
       );
     });
@@ -402,9 +402,10 @@ describe('KeyboardDragSession', () => {
       expect(host.onDragEnd).toHaveBeenCalledWith(
         expect.objectContaining({
           draggableId: 'item-1',
-          droppableId: 'list-1',
           cancelled: false,
+          sourceDroppableId: 'list-1',
           sourceIndex: 1,
+          destinationDroppableId: 'list-2',
           destinationIndex: 3,
         }),
       );
@@ -434,6 +435,7 @@ describe('KeyboardDragSession', () => {
       expect(host.onDragEnd).toHaveBeenCalledWith(
         expect.objectContaining({
           cancelled: false,
+          destinationDroppableId: null,
           destinationIndex: null,
         }),
       );

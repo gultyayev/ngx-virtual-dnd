@@ -496,12 +496,14 @@ Useful signals: `isDragging`, `draggedItem`, `draggedItemId`, `sourceDroppableId
 
 | Output | Type | Emitted by |
 |---|---|---|
-| `(dragStart)` | `DragStartEvent` | `vdndDraggable` |
-| `(dragEnd)` | `DragEndEvent` | `vdndDraggable` — after every drag, dropped or not |
+| `(dragStart)` | `DragStartEvent<T>` | `vdndDraggable` |
+| `(dragEnd)` | `DragEndEvent<T>` | `vdndDraggable` — after every drag, dropped or not |
 | `(itemDrop)` | `DropEvent` | `vdndDroppable`, `vdnd-sortable-list` — destination only |
 | `(placeholderMove)` | `PlaceholderMoveEvent` | `vdndDroppable`, `vdnd-sortable-list` — each placeholder move within that list |
 
 On release, `(dragEnd)` fires first, then `(itemDrop)` on the destination, both before the next render.
+
+`T` is the type of the item's `vdndDraggableData`, inferred from the binding, so a handler takes a `DragStartEvent<Task>` without a cast. `data` in the list's events is `unknown`: the item can come from any list of the group.
 
 `DragEndEvent.destinationIndex` is `null` when nothing was dropped. Branch on `destinationIndex === null` to detect "no drop"; `cancelled` is `true` only in the first of these cases:
 

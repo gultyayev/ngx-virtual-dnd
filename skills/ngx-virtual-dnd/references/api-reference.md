@@ -213,7 +213,7 @@ Makes an element draggable via mouse, touch, or keyboard.
 | Input | Type | Default | Required | Description |
 |-------|------|---------|----------|-------------|
 | `vdndDraggable` | `string` | - | Yes | Draggable ID. Unique across all lists; must equal the list's `itemIdFn` value for the item |
-| `vdndDraggableData` | `unknown` | `undefined` | No | Custom data (in `DragStartEvent`/`DragEndEvent`/`DropSource` `data` and as the preview template's `$implicit`) |
+| `vdndDraggableData` | `T` | `undefined` | No | Custom data (in `DragStartEvent`/`DragEndEvent`/`DropSource` `data` and as the preview template's `$implicit`) |
 | `disabled` | `boolean` | `false` | No | Disable dragging |
 | `dragHandle` | `string` | `undefined` | No | CSS selector; only presses inside a matching element within the item start a drag (a matching ancestor doesn't count). Controls inside the item never start a drag; see SKILL.md, Controls inside items |
 | `dragThreshold` | `number` | `5` | No | Minimum distance (px) before drag starts |
@@ -224,8 +224,8 @@ Makes an element draggable via mouse, touch, or keyboard.
 
 | Output | Type | Description |
 |--------|------|-------------|
-| `dragStart` | `DragStartEvent` | Drag operation started |
-| `dragEnd` | `DragEndEvent` | Drag operation ended, dropped or not (see `destinationIndex`) |
+| `dragStart` | `DragStartEvent<T>` | Drag operation started |
+| `dragEnd` | `DragEndEvent<T>` | Drag operation ended, dropped or not (see `destinationIndex`) |
 
 ---
 
@@ -366,15 +366,17 @@ Marks a projected header inside `VdndVirtualContent`. Where the rows start below
 
 `DragStartEvent.sourceIndex` records the zero-based index at pickup. `DragEndEvent.sourceIndex` and `DropEvent.source.index` report the item's last tracked index in the source list, which can change during the drag.
 
+`data` in an item's own events has the type of its `vdndDraggableData`: with `[vdndDraggableData]="task"`, `(dragStart)` emits a `DragStartEvent<Task>`. In the events of a list it is `unknown`, because the item can come from any list of the group. `DropEvent` takes no type argument.
+
 ### DragStartEvent
 
 ```typescript
-interface DragStartEvent {
+interface DragStartEvent<T = unknown> {
   draggableId: string;
-  droppableId: string;
-  data?: unknown;
-  position: CursorPosition;
+  sourceDroppableId: string;
   sourceIndex: number;
+  data: T;
+  position: CursorPosition;
 }
 ```
 
@@ -403,17 +405,18 @@ interface DropDestination {
 ### DragEndEvent
 
 ```typescript
-interface DragEndEvent {
+interface DragEndEvent<T = unknown> {
   draggableId: string;
-  droppableId: string;
+  data: T;
   cancelled: boolean;
-  data?: unknown;
+  sourceDroppableId: string;
   sourceIndex: number;
+  destinationDroppableId: string | null;
   destinationIndex: number | null;
 }
 ```
 
-`droppableId` is the source droppable. `destinationIndex` is `null` when nothing was dropped:
+`destinationDroppableId` and `destinationIndex` are `null` when nothing was dropped:
 
 - a **cancelled** drag: Escape, Tab during a keyboard drag, the window losing focus, the page being hidden, a mouse release the page never saw (over a cross-origin iframe; cancelled on the next mouse move) or a system `touchcancel` during a pointer drag, or the dragged item removed from its list mid-drag (or its draggable destroyed);
 - a release outside every droppable, or over a disabled one;

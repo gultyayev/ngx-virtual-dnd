@@ -23,7 +23,7 @@ export interface DragEnd {
  *   another item), the item the drag picked up, which the drop reports too.
  * - The list: the source list as the drag started from it, as the drop reports it. Not a DOM
  *   lookup first: a draggable destroyed mid-drag (its row removed) is detached from its list here.
- * - The destination: the insertion index the drop reports (see `index-semantics.ts`).
+ * - The destination: the list and the insertion index the drop reports (see `index-semantics.ts`).
  */
 export function createDragEndEvent(
   { dragState, positionCalculator }: DragServices,
@@ -44,18 +44,19 @@ export function createDragEndEvent(
           activeDroppableId: dragState.activeDroppableId(),
         });
 
-  let droppableId = dragState.sourceDroppableId();
-  if (!droppableId) {
+  let sourceDroppableId = dragState.sourceDroppableId();
+  if (!sourceDroppableId) {
     const list = listAround(host.element);
-    droppableId = list && positionCalculator.getDroppableId(list);
+    sourceDroppableId = list && positionCalculator.getDroppableId(list);
   }
 
   return {
     draggableId: item.draggableId,
-    droppableId: droppableId ?? '',
-    cancelled,
     data: item.data,
+    cancelled,
+    sourceDroppableId: sourceDroppableId ?? '',
     sourceIndex,
+    destinationDroppableId: destinationIndex === null ? null : dragState.activeDroppableId(),
     destinationIndex,
   };
 }

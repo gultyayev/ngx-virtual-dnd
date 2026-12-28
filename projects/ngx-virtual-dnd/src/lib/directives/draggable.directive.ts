@@ -77,7 +77,7 @@ const HANDLED_KEYS = new Set([
     '(mousedown)': 'onPointerDown($event, false)',
   },
 })
-export class VdndDraggable implements OnChanges, OnInit, OnDestroy {
+export class VdndDraggable<T = unknown> implements OnChanges, OnInit, OnDestroy {
   readonly #elementRef = inject(ElementRef<HTMLElement>);
   readonly #dragState = inject(DragStateService);
   readonly #ngZone = inject(NgZone);
@@ -86,8 +86,8 @@ export class VdndDraggable implements OnChanges, OnInit, OnDestroy {
   /** Unique identifier for this draggable */
   vdndDraggable = input.required<string>();
 
-  /** Optional data associated with this draggable */
-  vdndDraggableData = input<unknown>();
+  /** Optional data associated with this draggable. Its type is the type of `data` in the events. */
+  vdndDraggableData = input<T>(undefined as T);
 
   /** Whether this draggable is disabled */
   disabled = input<boolean>(false);
@@ -114,10 +114,10 @@ export class VdndDraggable implements OnChanges, OnInit, OnDestroy {
   lockAxis = input<'x' | 'y' | null>(null);
 
   /** Emits when drag starts */
-  dragStart = output<DragStartEvent>();
+  dragStart = output<DragStartEvent<T>>();
 
   /** Emits when drag ends */
-  dragEnd = output<DragEndEvent>();
+  dragEnd = output<DragEndEvent<T>>();
 
   /** The item whose press is ready to drag (its delay has passed) */
   readonly #pendingId = signal<string | null>(null);
@@ -196,8 +196,9 @@ export class VdndDraggable implements OnChanges, OnInit, OnDestroy {
       dragDelay: this.dragDelay,
       lockAxis: this.lockAxis,
       setPending: (pending) => this.#pendingId.set(pending ? this.vdndDraggable() : null),
-      onDragStart: (event) => this.dragStart.emit(event),
-      onDragEnd: (event) => this.dragEnd.emit(event),
+      // The gestures don't know the type of the data they carry: it is this draggable's own
+      onDragStart: (event) => this.dragStart.emit(event as DragStartEvent<T>),
+      onDragEnd: (event) => this.dragEnd.emit(event as DragEndEvent<T>),
     });
     return this.#gestures;
   }

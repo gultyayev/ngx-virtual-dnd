@@ -16,15 +16,17 @@ On release, `(dragEnd)` fires first, then `(itemDrop)` on the destination, both 
 
 `DragStartEvent.sourceIndex` records the item's position at pickup. If the source list changes during the drag, `DragEndEvent.sourceIndex` and `DropEvent.source.index` report the item's last tracked position in that list. All indexes are zero-based.
 
+`data` in an item's own events has the type of its `vdndDraggableData`: with `[vdndDraggableData]="task"`, `(dragStart)` emits a `DragStartEvent<Task>`. In the events of a list it is `unknown`, because the item can come from any list of the group.
+
 ## DragStartEvent
 
 ```ts
-interface DragStartEvent {
+interface DragStartEvent<T = unknown> {
   draggableId: string;
-  droppableId: string; // the list the drag started in
-  data?: unknown; // vdndDraggableData
-  position: CursorPosition;
+  sourceDroppableId: string; // the list the drag started in
   sourceIndex: number;
+  data: T; // vdndDraggableData
+  position: CursorPosition;
 }
 ```
 
@@ -55,17 +57,18 @@ Apply the move with [`moveItem()`, `reorderItems()` or `applyMove()`](/api/utili
 ## DragEndEvent
 
 ```ts
-interface DragEndEvent {
+interface DragEndEvent<T = unknown> {
   draggableId: string;
-  droppableId: string; // the source list
+  data: T; // vdndDraggableData
   cancelled: boolean;
-  data?: unknown;
+  sourceDroppableId: string;
   sourceIndex: number;
+  destinationDroppableId: string | null;
   destinationIndex: number | null;
 }
 ```
 
-`destinationIndex` is `null` when nothing was dropped. That happens when:
+`destinationDroppableId` and `destinationIndex` are `null` when nothing was dropped. That happens when:
 
 - the drag was **cancelled**, by any of:
   - <kbd>Escape</kbd>

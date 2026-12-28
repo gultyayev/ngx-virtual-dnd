@@ -7,14 +7,14 @@ import { createDragEndEvent, endDrag } from './drag-end';
 describe('drag end', () => {
   const pickedUp = { draggableId: 'b', data: { name: 'B' } } as DraggedItem;
 
-  // [A, B, C, D] in 'list', B (source 1) dragged; the placeholder is at the end of 'list'
-  const services = (sourceDroppableId = 'list') =>
+  // [A, B, C, D] in 'list', B (source 1) dragged; the placeholder is at the end of `target`
+  const services = (sourceDroppableId = 'list', target = 'list') =>
     ({
       dragState: {
         draggedItem: () => pickedUp,
         sourceIndex: () => 1,
         sourceDroppableId: () => sourceDroppableId,
-        activeDroppableId: () => 'list',
+        activeDroppableId: () => target,
         placeholderIndex: () => 4,
         onDragEnded: vi.fn(),
         endDrag: vi.fn(),
@@ -45,12 +45,24 @@ describe('drag end', () => {
     it("reports a drop's insertion index and the draggable's live data", () => {
       expect(createDragEndEvent(services(), host(), drop)).toEqual({
         draggableId: 'b',
-        droppableId: 'list',
-        cancelled: false,
         data: { name: 'B, renamed' },
+        cancelled: false,
+        sourceDroppableId: 'list',
         sourceIndex: 1,
+        destinationDroppableId: 'list',
         destinationIndex: 3,
       });
+    });
+
+    it('names both lists of a drop in another list', () => {
+      expect(createDragEndEvent(services('list', 'other'), host(), drop)).toEqual(
+        expect.objectContaining({
+          sourceDroppableId: 'list',
+          sourceIndex: 1,
+          destinationDroppableId: 'other',
+          destinationIndex: 4,
+        }),
+      );
     });
 
     it('reports the item it picked up once the draggable renders another one', () => {
@@ -64,6 +76,7 @@ describe('drag end', () => {
       const event = createDragEndEvent(services(), host(), { ...drop, cancelled: true });
 
       expect(event.cancelled).toBe(true);
+      expect(event.destinationDroppableId).toBeNull();
       expect(event.destinationIndex).toBeNull();
     });
 
@@ -71,12 +84,13 @@ describe('drag end', () => {
       const event = createDragEndEvent(services(), host(), { ...drop, hasTarget: false });
 
       expect(event.cancelled).toBe(false);
+      expect(event.destinationDroppableId).toBeNull();
       expect(event.destinationIndex).toBeNull();
     });
 
-    it('reports the list from the DOM only when the drag state has none', () => {
-      expect(createDragEndEvent(services(), host(), drop).droppableId).toBe('list');
-      expect(createDragEndEvent(services(''), host(), drop).droppableId).toBe('list-in-dom');
+    it('reports the source list from the DOM only when the drag state has none', () => {
+      expect(createDragEndEvent(services(), host(), drop).sourceDroppableId).toBe('list');
+      expect(createDragEndEvent(services(''), host(), drop).sourceDroppableId).toBe('list-in-dom');
     });
   });
 

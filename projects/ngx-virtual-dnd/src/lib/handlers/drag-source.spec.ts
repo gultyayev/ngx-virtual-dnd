@@ -164,10 +164,10 @@ describe('drag source', () => {
       expect(item.droppableId).toBe('');
       expect(createDragStartEvent(item, source.sourceIndex, { x: 1, y: 2 })).toEqual({
         draggableId: 'x',
-        droppableId: '',
+        sourceDroppableId: '',
+        sourceIndex: 0,
         data: 1,
         position: { x: 1, y: 2 },
-        sourceIndex: 0,
       });
     });
   });

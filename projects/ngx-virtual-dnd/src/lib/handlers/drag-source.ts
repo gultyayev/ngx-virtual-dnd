@@ -82,10 +82,10 @@ export function createDragStartEvent(
 ): DragStartEvent {
   return {
     draggableId: item.draggableId,
-    droppableId: item.droppableId,
+    sourceDroppableId: item.droppableId,
+    sourceIndex,
     data: item.data,
     position,
-    sourceIndex,
   };
 }
 

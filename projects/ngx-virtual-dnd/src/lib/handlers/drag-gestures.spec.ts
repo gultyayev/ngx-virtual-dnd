@@ -196,7 +196,11 @@ describe('DragGestures', () => {
         expect(services.dragState.draggedItemId()).toBe('a');
         expect(host.onDragStart).toHaveBeenCalledTimes(1);
         expect(host.onDragStart).toHaveBeenCalledWith(
-          expect.objectContaining({ draggableId: 'a', droppableId: 'list', sourceIndex: 0 }),
+          expect.objectContaining({
+            draggableId: 'a',
+            sourceDroppableId: 'list',
+            sourceIndex: 0,
+          }),
         );
         expect(isPending).toBe(false);
         expect(listeners()).toBe(1);
@@ -216,10 +220,11 @@ describe('DragGestures', () => {
           expect(host.onDragEnd).toHaveBeenCalledTimes(1);
           expect(host.onDragEnd).toHaveBeenCalledWith({
             draggableId: 'a',
-            droppableId: 'list',
-            cancelled: true,
             data: undefined,
+            cancelled: true,
+            sourceDroppableId: 'list',
             sourceIndex: 0,
+            destinationDroppableId: null,
             destinationIndex: null,
           });
           expect(services.dragState.wasCancelled()).toBe(true);

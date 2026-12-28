@@ -7,7 +7,9 @@ import {
   ErrorHandler,
   inject,
   input,
+  InputSignal,
   OnInit,
+  OutputEmitterRef,
   signal,
   ViewEncapsulation,
 } from '@angular/core';
@@ -677,6 +679,21 @@ describe('VdndDraggable', () => {
       expect(dragStateService.isDragging()).toBe(false);
       expect(component.dragStartEvents).toEqual([]);
     });
+  });
+
+  // The types are what `npm run typecheck` checks: the tests run without them
+  it('gives its own events the type of its data', () => {
+    interface Task {
+      title: string;
+    }
+
+    expectTypeOf<VdndDraggable<Task>['vdndDraggableData']>().toEqualTypeOf<InputSignal<Task>>();
+    expectTypeOf<VdndDraggable<Task>['dragStart']>().toEqualTypeOf<
+      OutputEmitterRef<DragStartEvent<Task>>
+    >();
+    expectTypeOf<VdndDraggable<Task>['dragEnd']>().toEqualTypeOf<
+      OutputEmitterRef<DragEndEvent<Task>>
+    >();
   });
 
   describe('mousedown handling', () => {
@@ -2555,6 +2572,7 @@ describe('VdndDraggable', () => {
           }),
         }),
       );
+      expect(component.dragEndEvents[0].destinationDroppableId).toBe('test-list');
     });
 
     describe('when the list shrinks during a keyboard drag', () => {
@@ -2857,7 +2875,7 @@ describe('VdndDraggable', () => {
       document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
 
       expect(component.dragEndEvents).toEqual([
-        expect.objectContaining({ droppableId: 'test-list', cancelled: true }),
+        expect.objectContaining({ sourceDroppableId: 'test-list', cancelled: true }),
       ]);
     });
 
@@ -2872,7 +2890,7 @@ describe('VdndDraggable', () => {
       );
 
       expect(component.dragEndEvents).toEqual([
-        expect.objectContaining({ droppableId: 'test-list', cancelled: true }),
+        expect.objectContaining({ sourceDroppableId: 'test-list', cancelled: true }),
       ]);
     });
   });
@@ -2983,7 +3001,7 @@ describe('VdndDraggable', () => {
       expect(component.dragEndEvents.at(-1)?.cancelled).toBe(true);
     });
 
-    it('should report the source list as droppableId when only the dragged item is destroyed mid-drag', () => {
+    it('should report the source list when only the dragged item is destroyed mid-drag', () => {
       const conditional = TestBed.createComponent(ConditionalDraggableHostComponent);
       conditional.detectChanges();
       const item = conditional.nativeElement.querySelector(
@@ -3000,15 +3018,16 @@ describe('VdndDraggable', () => {
       expect(dragStateService.isDragging()).toBe(false);
       expect(ends.length).toBe(1);
       expect(ends[0].cancelled).toBe(true);
-      expect(ends[0].droppableId).toBe('surviving-list');
-      expect(ends[0].droppableId).toBe(
-        conditional.componentInstance.dragStartEvents[0].droppableId,
+      expect(ends[0].sourceDroppableId).toBe('surviving-list');
+      expect(ends[0].destinationDroppableId).toBeNull();
+      expect(conditional.componentInstance.dragStartEvents[0].sourceDroppableId).toBe(
+        'surviving-list',
       );
 
       conditional.destroy();
     });
 
-    it('should report the source list as droppableId when only the keyboard-dragged item is destroyed', () => {
+    it('should report the source list when only the keyboard-dragged item is destroyed', () => {
       const conditional = TestBed.createComponent(ConditionalDraggableHostComponent);
       conditional.detectChanges();
       const item = conditional.nativeElement.querySelector(
@@ -3030,7 +3049,7 @@ describe('VdndDraggable', () => {
       expect(keyboardDrag.isActive()).toBe(false);
       expect(ends.length).toBe(1);
       expect(ends[0].cancelled).toBe(true);
-      expect(ends[0].droppableId).toBe('surviving-list');
+      expect(ends[0].sourceDroppableId).toBe('surviving-list');
 
       conditional.destroy();
     });

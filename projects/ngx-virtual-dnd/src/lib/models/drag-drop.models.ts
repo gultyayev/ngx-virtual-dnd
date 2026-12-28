@@ -75,18 +75,20 @@ export interface DragState {
 
 /**
  * Event emitted when a drag operation starts.
+ *
+ * @typeParam T The type of the item's `vdndDraggableData`
  */
-export interface DragStartEvent {
+export interface DragStartEvent<T = unknown> {
   /** Unique identifier for the draggable item */
   draggableId: string;
-  /** ID of the droppable container the item originated from */
-  droppableId: string;
-  /** Optional user-provided data associated with the item */
-  data?: unknown;
-  /** Position where the drag started */
-  position: CursorPosition;
+  /** ID of the droppable the item is dragged from */
+  sourceDroppableId: string;
   /** 0-indexed position in the source list (for screen reader announcements) */
   sourceIndex: number;
+  /** The item's `vdndDraggableData`, `undefined` without one */
+  data: T;
+  /** Position where the drag started */
+  position: CursorPosition;
 }
 
 /**
@@ -99,7 +101,10 @@ export interface DropSource {
   droppableId: string;
   /** Original index in the source list */
   index: number;
-  /** Optional user-provided data associated with the item */
+  /**
+   * The item's `vdndDraggableData`. Of unknown type here: the item can come from any list of the
+   * group.
+   */
   data?: unknown;
 }
 
@@ -111,7 +116,7 @@ export interface DropDestination {
   droppableId: string;
   /** Target index in the destination list */
   index: number;
-  /** Optional user-provided data associated with the droppable */
+  /** The list's `vdndDroppableData` (`droppableData` of `vdnd-sortable-list`) */
   data?: unknown;
 }
 
@@ -148,30 +153,35 @@ export interface PlaceholderMoveEvent {
   previousIndex: number | null;
   /** New insertion index in this droppable */
   currentIndex: number;
-  /** Optional user-provided data associated with the dragged item */
+  /** The item's `vdndDraggableData`, of unknown type as in `DropSource` */
   data?: unknown;
 }
 
 /**
  * Event emitted when a drag operation ends (including cancel).
+ *
+ * @typeParam T The type of the item's `vdndDraggableData`
  */
-export interface DragEndEvent {
+export interface DragEndEvent<T = unknown> {
   /** Unique identifier for the draggable item */
   draggableId: string;
-  /** ID of the droppable container the item originated from */
-  droppableId: string;
+  /** The item's `vdndDraggableData`, `undefined` without one */
+  data: T;
   /**
    * Whether the drag was cancelled: Escape, Tab during a keyboard drag, the dragged item removed
    * from its list mid-drag or its draggable destroyed, or, during a pointer drag, the window
-   * losing focus, the page being hidden or the system cancelling the touch (`touchcancel`). Releasing over no valid target (outside any droppable, or over a disabled
-   * droppable) is NOT a cancel — it reports `cancelled: false` with `destinationIndex: null`.
+   * losing focus, the page being hidden or the system cancelling the touch (`touchcancel`).
+   * Releasing over no valid target (outside any droppable, or over a disabled droppable) is NOT a
+   * cancel — it reports `cancelled: false` with `destinationIndex: null`.
    * Branch on `destinationIndex === null` to detect "no drop occurred".
    */
   cancelled: boolean;
-  /** Optional user-provided data associated with the item */
-  data?: unknown;
+  /** ID of the droppable the item was dragged from */
+  sourceDroppableId: string;
   /** 0-indexed position of the item in the source list (for cancel announcements) */
   sourceIndex: number;
+  /** ID of the droppable the item was dropped on, or `null` when there is no valid drop target */
+  destinationDroppableId: string | null;
   /**
    * Final 0-indexed insertion position, or `null` when there is no valid drop target —
    * a cancelled drag, a release outside every droppable, a release over a disabled

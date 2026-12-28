@@ -76,13 +76,16 @@ readonly trackById = (_index: number, task: Task): string => task.id;
 readonly taskId = (task: Task): string => task.id;
 ```
 
-## Drops
+## Events
 
 | Removed                                                | Use instead                                       |
 | ------------------------------------------------------ | ------------------------------------------------- |
 | `(drop)` of `vdndDroppable` and `<vdnd-sortable-list>` | [`(itemDrop)`](/api/events), the same `DropEvent` |
+| `droppableId` in `DragStartEvent` and `DragEndEvent`   | `sourceDroppableId`                               |
 
 `drop` is also an event of the browser, so in 3.x the handler also ran, with a `DragEvent`, when someone dropped text into a field in a row, or a file onto a page that accepts files. A `(drop)` left in a template now listens to that event only, and without `strictTemplates` no error tells you about it.
+
+`DragEndEvent` now also names the list the item was dropped on, in `destinationDroppableId`. `data` in it and in `DragStartEvent` has the type of the item's `vdndDraggableData`, so a handler can take a `DragStartEvent<Task>` instead of casting. An event object that your tests build needs its `data`, and a `DragEndEvent` also its `destinationDroppableId`.
 
 ## Recycled rows
 

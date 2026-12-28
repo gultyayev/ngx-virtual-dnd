@@ -113,10 +113,9 @@ export class TasksComponent {
   readonly #dragState = inject(DragStateService);
   readonly announcement = signal('');
 
-  onDragStart(event: DragStartEvent): void {
-    const task = event.data as Task;
+  onDragStart(event: DragStartEvent<Task>): void {
     this.announcement.set(
-      `Picked up ${task.title}, position ${event.sourceIndex + 1} of ${this.tasks().length}`,
+      `Picked up ${event.data.title}, position ${event.sourceIndex + 1} of ${this.tasks().length}`,
     );
   }
 
