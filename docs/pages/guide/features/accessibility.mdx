@@ -49,7 +49,7 @@ After a keyboard drop or cancel, focus returns to the draggable element itself. 
 ## Managed for you
 
 - `tabindex="0"` on draggables (`-1` when disabled)
-- After a keyboard drag, focus returns to the moved item in its new position, or to the one it was picked up from when the drag is cancelled. The list scrolls there if it has to
+- After a keyboard drag, focus returns to the moved item in its new position, or to the one it was picked up from when the drag is cancelled. The list scrolls there if it has to. An element your app focuses when the drag ends keeps the focus, such as a name field it opens for the item
 - `aria-grabbed` on draggables and `aria-dropeffect="move"` on droppables
 
 `aria-grabbed` and `aria-dropeffect` are deprecated since ARIA 1.1, and most screen readers ignore them. They do not tell screen reader users that an item can be dragged, how to drag it, or where it is. Add instructions and announcements yourself, as described below.

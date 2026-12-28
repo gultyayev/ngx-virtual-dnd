@@ -141,7 +141,8 @@ export class KeyboardDragSession extends DragSession {
   /** End the drag, then focus the item (by the ID it renders now) in `droppableId`, where it is */
   #endIn(droppableId: string | null, end: DragEnd): void {
     const draggableId = this.host.draggableId();
-    this.end(end, () => this.#restoreFocus(draggableId, droppableId));
+    const { activeElement } = document;
+    this.end(end, () => this.#restoreFocus(draggableId, droppableId, activeElement));
   }
 
   /**
@@ -150,19 +151,22 @@ export class KeyboardDragSession extends DragSession {
    * view first (see `revealItem`): `focus()` can't in a virtual list that doesn't render it, and in
    * Firefox leaves it cut off by an edge. In a scroll container of the app's own, the list renders
    * the item only once that has told its new position, in the scroll event of the next frame: go
-   * again after that, unless the app has given the focus to something else by then. An item its list
-   * doesn't have (the app took it elsewhere) leaves the focus to the first one rendered.
+   * again after that. An item its list doesn't have (the app took it elsewhere) leaves the focus to
+   * the first one rendered.
+   *
+   * What the app has focused by then keeps the focus, such as an editor it opened for the item. What
+   * was `focused` as the drag ended doesn't: right after the pick-up, that is still the item.
    */
   #restoreFocus(
     draggableId: string,
     droppableId: string | null,
+    focused: Element | null,
     framesLeft = MAX_FRAMES_TO_RENDER,
   ): void {
     const { dragIndexCalculator, envInjector, ngZone, positionCalculator } = this.services;
     const isFocusTaken = (): boolean => {
       const { activeElement, body } = document;
-      const isFocusElsewhere = activeElement !== null && activeElement !== body;
-      return framesLeft < MAX_FRAMES_TO_RENDER && isFocusElsewhere;
+      return activeElement !== null && activeElement !== body && activeElement !== focused;
     };
     afterNextRender(
       {
@@ -185,7 +189,9 @@ export class KeyboardDragSession extends DragSession {
           if (!item && isRevealed && framesLeft > 0) {
             const goAgain = (): void => {
               if (envInjector.destroyed) return;
-              ngZone.run(() => this.#restoreFocus(draggableId, droppableId, framesLeft - 1));
+              ngZone.run(() =>
+                this.#restoreFocus(draggableId, droppableId, focused, framesLeft - 1),
+              );
             };
             ngZone.runOutsideAngular(() => requestAnimationFrame(goAgain));
             return;

@@ -248,6 +248,45 @@ describe('KeyboardDragService (in each kind of list)', () => {
     },
   );
 
+  // An editor that opens for the dropped item, say: in the listener or once Angular renders it
+  it.each(['the drop listener', 'a render hook before it'])(
+    'leaves the focus with what the app gives it in %s',
+    async (where) => {
+      const host = await render('vdnd-virtual-viewport');
+      const focus = (): void =>
+        document.querySelector<HTMLElement>('[data-draggable-id="guest"]')!.focus();
+      host.onDrop = (event) => {
+        host.rows.update((rows) => insertAt(rows.slice(1), rows[0], event.destination.index));
+        if (where === 'the drop listener') focus();
+        else afterNextRender({ write: focus }, { injector: TestBed.inject(Injector) });
+      };
+      await pickUpItem('row-0');
+
+      press('End');
+      press('Enter');
+      await settle();
+
+      expect(focused().id).toBe('guest');
+    },
+  );
+
+  // Before the browser takes the focus from the item, which the drag hides
+  describe.each(['Enter', 'Escape'])('%s in the frame of the pick-up', (key) => {
+    it.each([...VIRTUAL_LISTS, ...PLAIN_LISTS])('focuses the item in %s', async (kind) => {
+      await render(kind);
+      const item = document.querySelector<HTMLElement>('[data-draggable-id="row-0"]')!;
+      item.focus();
+
+      for (const next of [' ', 'End', key]) {
+        press(next, item);
+        TestBed.tick();
+      }
+      await settle();
+
+      expectFocusInView('row-0');
+    });
+  });
+
   it.each([...VIRTUAL_LISTS, ...PLAIN_LISTS])(
     'focuses the item dropped in %s where the user had scrolled away from',
     async (kind) => {
