@@ -14,6 +14,7 @@ import {
 } from './virtual-scroll-container.component';
 import { DroppableDirective } from '../directives/droppable.directive';
 import { AutoScrollConfig } from '../services/auto-scroll.service';
+import { VDND_RECYCLE_ROWS } from '../tokens/recycle-rows.token';
 import { DropEvent, PlaceholderMoveEvent } from '../models/drag-drop.models';
 
 /**
@@ -159,9 +160,9 @@ export class VirtualSortableListComponent<T> {
    * Reuse the views of rows that scroll out to render the rows that scroll in, instead of
    * destroying them and creating new ones. Scrolling creates fewer components and elements, but
    * a row's components, element and DOM state (focus aside) then carry over to other items.
-   * @default false
+   * @default false, unless `provideVdndRecycleRows()` sets another
    */
-  recycleRows = input<boolean>(false);
+  recycleRows = input<boolean>(inject(VDND_RECYCLE_ROWS));
 
   /** Enable auto-scroll when dragging near edges */
   autoScrollEnabled = input<boolean>(true);

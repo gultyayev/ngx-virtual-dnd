@@ -74,7 +74,9 @@
           [constrainToContainer]="constrain"
           (drop)="onDrop($event)"
         >
-          <ng-container *vdndVirtualFor="let task of filteredTasks(); itemIdFn: taskId">
+          <ng-container
+            *vdndVirtualFor="let task of filteredTasks(); itemIdFn: taskId; recycleRows: true"
+          >
             <div class="task" [class.is-done]="task.done" [vdndDraggable]="task.id">
               <span class="task-handle" aria-hidden="true">
                 <svg viewBox="0 0 24 24" fill="currentColor">

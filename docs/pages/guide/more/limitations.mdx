@@ -110,4 +110,4 @@ export class TaskRow {
 }
 ```
 
-A host binding that shows nothing but an input's value can instead read it with `untracked()`, as `vdndDraggable` does: an input changes only while Angular checks the row, and that check evaluates the row's host bindings too. Without recycling there is nothing to avoid: a row that scrolls in gets a new view, whose signals nothing tracks yet.
+A host binding that shows nothing but an input's value can instead read it with `untracked()`, as `vdndDraggable` does: an input changes only while Angular checks the row, and that check evaluates the row's host bindings too. Without recycling, only an input bound to `first` or `last` of `*vdndVirtualFor` has this effect: a row that scrolls in gets a new view, whose signals nothing tracks yet.

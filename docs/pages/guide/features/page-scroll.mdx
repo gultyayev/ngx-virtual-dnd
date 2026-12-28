@@ -108,4 +108,6 @@ The drag then treats the part of the container between them as the container:
 }
 ```
 
+With Ionic components in the rows, turn on [row recycling](/guide/features/performance#row-recycling) (`recycleRows: true` in `*vdndVirtualFor`). They draw themselves a moment after Angular creates them, so each new row that scrolls in would first show without them, and could change its height when they appear.
+
 The [page scroll demo](https://gultyayev.github.io/ngx-virtual-dnd/demo/page-scroll) is a complete Ionic task manager built this way.

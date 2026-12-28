@@ -9,7 +9,25 @@ Virtual scrolling keeps the DOM small however long the list grows, so most apps 
 
 ## Row recycling
 
-By default, `<vdnd-sortable-list>` and `<vdnd-virtual-scroll>` create a row's view (its elements, components and directives) when the row scrolls into range, and destroy it when the row scrolls out. With `[recycleRows]="true"` they keep the views of the rows that scroll out and render the rows that scroll in with them, so scrolling creates few components and elements. `*vdndVirtualFor` always recycles rows.
+By default, a virtual list creates a row's view (its elements, components and directives) when the row scrolls into range, and destroys it when the row scrolls out. With `recycleRows` it keeps the views of the rows that scroll out and renders the rows that scroll in with them, so scrolling creates few components and elements. Turn it on for rows that are costly to create (several components, many elements, web components such as Ionic's) and render only from their item:
+
+```angular-html
+<vdnd-sortable-list [recycleRows]="true" ... />
+
+<ng-container *vdndVirtualFor="let task of tasks(); itemIdFn: taskId; recycleRows: true">
+  ...
+</ng-container>
+```
+
+To turn it on for every list, add `provideVdndRecycleRows(true)` to the providers of the app, or of the component whose lists should recycle. A list's own `recycleRows` wins:
+
+```ts
+import { provideVdndRecycleRows } from 'ngx-virtual-dnd';
+
+bootstrapApplication(AppComponent, {
+  providers: [provideVdndRecycleRows(true)],
+});
+```
 
 A recycled view renders another item, and keeps whatever does not come from its bindings:
 
@@ -19,11 +37,9 @@ A recycled view renders another item, and keeps whatever does not come from its 
 
 Focus does not carry over: a view leaves the DOM before it renders another item. A row keeps its view while its item stays rendered, as without recycling.
 
-A row with a leave animation (`animate.leave`) on its root element is not recycled, by `*vdndVirtualFor` either, even when its bound value is empty: Angular keeps the row in the DOM until the leave animation has run. On Angular 22 this also applies to `animate.leave` on any element inside the row. See [Animations on rows that move](/guide/more/limitations#animations-on-rows-that-move).
+A row with a leave animation (`animate.leave`) on its root element is not recycled, even when its bound value is empty: Angular keeps the row in the DOM until the leave animation has run. On Angular 22 this also applies to `animate.leave` on any element inside the row. See [Animations on rows that move](/guide/more/limitations#animations-on-rows-that-move).
 
 A scroll step that reuses views checks only the rows that came in (and with `*vdndVirtualFor` the rows whose `first` or `last` changed), unless something in a row reads one of its signal inputs in a host binding: then Angular checks every row. See [Signals in the host bindings of recycled rows](/guide/more/limitations#signals-in-the-host-bindings-of-recycled-rows).
-
-Turn it on for rows that are costly to create (several components, many elements) and render only from their item.
 
 ## Keep a row rendered
 

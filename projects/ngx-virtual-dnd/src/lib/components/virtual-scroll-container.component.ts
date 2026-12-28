@@ -38,6 +38,7 @@ import {
 } from '../utils/dom-signal-bindings';
 import { createAutoScrollRegistration } from '../utils/auto-scroll-registration';
 import type { VirtualScrollStrategy } from '../models/virtual-scroll-strategy';
+import { VDND_RECYCLE_ROWS } from '../tokens/recycle-rows.token';
 import { bindListStrategy, createHeightStrategy } from '../strategies/strategy-binding';
 import { mapByAttribute } from '../utils/attribute-selectors';
 import { injectShiftAnimator, ShiftAnimationEntry } from '../utils/shift-animator';
@@ -321,9 +322,9 @@ export class VirtualScrollContainerComponent<T>
    * Reuse the views of rows that scroll out to render the rows that scroll in, instead of
    * destroying them and creating new ones. Scrolling creates fewer components and elements, but
    * a row's components, element and DOM state (focus aside) then carry over to other items.
-   * @default false
+   * @default false, unless `provideVdndRecycleRows()` sets another
    */
-  recycleRows = input<boolean>(false);
+  recycleRows = input<boolean>(inject(VDND_RECYCLE_ROWS));
 
   /**
    * Whether to automatically add the dragged item to the sticky list.

@@ -31,7 +31,7 @@ function createRows(prefix: string, label: string, count: number): Row[] {
  * a leaving row's element only when that animation ends, so the view of a row that fades out
  * must not render a row that scrolls in; the views of the other rows are recycled. "Rows" is a
  * `vdnd-sortable-list` with `recycleRows`; "Viewport rows" renders its rows with
- * `*vdndVirtualFor`, which always recycles. "Plain rows" is an `@for` of rows that all fade out:
+ * `*vdndVirtualFor`, and recycles them too. "Plain rows" is an `@for` of rows that all fade out:
  * a drag from it replaces its first row, as a live update would.
  */
 @Component({
@@ -93,7 +93,9 @@ function createRows(prefix: string, label: string, count: number): Row[] {
             vdndDroppable="viewport-rows"
             [itemHeight]="50"
           >
-            <ng-container *vdndVirtualFor="let row of viewportRows(); itemIdFn: rowId">
+            <ng-container
+              *vdndVirtualFor="let row of viewportRows(); itemIdFn: rowId; recycleRows: true"
+            >
               @if (row.fades) {
                 <div class="item" animate.leave="rla-leave" [vdndDraggable]="row.id">
                   <div class="item-inner">

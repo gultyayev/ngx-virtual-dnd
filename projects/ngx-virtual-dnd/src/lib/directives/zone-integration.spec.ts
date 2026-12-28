@@ -378,8 +378,7 @@ describe('rows rendered by a scroll in a zone.js app', () => {
         scroller.dispatchEvent(new Event('scroll'));
       });
       await fixture.whenStable();
-      // The last row in range: *vdndVirtualFor reuses the views of the rows that left (created in
-      // the zone) for the first rows that come in, and creates this one in the scroll event
+      // A row created in the scroll event
       const row = element.querySelector<HTMLElement>('[data-id="row-109"]');
       if (!row) {
         throw new Error('row-109 not rendered by the scroll');

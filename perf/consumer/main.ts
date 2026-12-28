@@ -152,7 +152,7 @@ class ComponentConsumer extends Consumer {}
         style="height:400px"
       >
         <div
-          *vdndVirtualFor="let row of rows; itemIdFn: itemId; overscan: overscan"
+          *vdndVirtualFor="let row of rows; itemIdFn: itemId; overscan: overscan; recycleRows: true"
           [appWorkProbe]="rowCheck(row)"
           class="row"
           [vdndDraggable]="row.id"

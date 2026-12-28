@@ -277,11 +277,13 @@ export class PageComponent {
   </ion-content>
   ```
 
+  With Ionic components in the rows, set `recycleRows: true` on `*vdndVirtualFor`: they draw themselves a moment after Angular creates them, so new rows would first show without them and could then change height.
+
 - **Sticky header or footer inside the scroll container:** pass the heights they cover as `[scrollInsetTop]` / `[scrollInsetBottom]` on `vdndScrollable`. You measure them (e.g. with a `ResizeObserver`); the drag then treats only the uncovered part as the container (constraint, auto-scroll edges, hit-testing, keyboard reveal). `vdnd-sortable-list`, `vdnd-virtual-scroll` and `vdnd-virtual-viewport` take the same inputs for content overlaid on their own rows. Details and a measuring example: [guides](references/guides.md#sticky-headers-and-scroll-insets).
 
 ## Dynamic item heights
 
-Set `[dynamicItemHeight]="true"`; `itemHeight` becomes the estimate for unmeasured items. When unsure, estimate low: one well above the real heights can leave blank space for a frame in a fast scroll. Rendered items are measured with `ResizeObserver`, and heights are cached by item ID, so they survive reordering. Changing `dynamicItemHeight` or `itemHeight` at runtime restarts from the estimate and re-measures the rendered items; turning `dynamicItemHeight` off stops measuring.
+Set `[dynamicItemHeight]="true"`; `itemHeight` becomes the estimate for unmeasured items. When unsure, estimate low: one well above the real heights can leave blank space for a frame in a fast scroll. Rendered items are measured with `ResizeObserver` (reserve the size of content that shows late, such as images: the rows after it would move), and heights are cached by item ID, so they survive reordering. Changing `dynamicItemHeight` or `itemHeight` at runtime restarts from the estimate and re-measures the rendered items; turning `dynamicItemHeight` off stops measuring.
 
 ```html
 <vdnd-sortable-list
@@ -382,7 +384,7 @@ List rendering options:
 
 - **`overscan`** (default `3`) — extra items rendered above and below the viewport. On `vdnd-sortable-list`, `vdnd-virtual-scroll` and `*vdndVirtualFor` (`overscan: 5` in the microsyntax).
 - **`stickyItemIds`** (`vdnd-virtual-scroll`, and `*vdndVirtualFor` with `stickyItemIds: ids()` in the microsyntax) — IDs of rows to keep mounted offscreen, for example one with an open editor (its field keeps the focus and unsaved text). They still scroll with the list. The dragged item is kept rendered automatically (`autoStickyDraggedItem` of `vdnd-virtual-scroll`, default `true`).
-- **`recycleRows`** (default `false`; `vdnd-sortable-list` and `vdnd-virtual-scroll`; `*vdndVirtualFor` always recycles) — rows that scroll in reuse the views of rows that scroll out, so scrolling creates few components and elements. Enable it only for rows that render purely from their item: a recycled row's components are not created again (`ngOnInit` runs once), and state no binding sets (component fields, unbound input values, classes set from code) carries over to the next item. Read item-dependent signal inputs in a row component's template, not its host bindings. Details: [guides](references/guides.md#row-recycling).
+- **`recycleRows`** (default `false`; every virtual list, `recycleRows: true` in the microsyntax of `*vdndVirtualFor`) — rows that scroll in reuse the views of rows that scroll out, so scrolling creates few components and elements. Enable it only for rows that render purely from their item: a recycled row's components are not created again (`ngOnInit` runs once), and state no binding sets (component fields, unbound input values, classes set from code) carries over to the next item. Read item-dependent signal inputs in a row component's template, not its host bindings. `provideVdndRecycleRows(true)` in the providers of the app or a component turns it on for all its lists; a list's own `recycleRows` wins. Details: [guides](references/guides.md#row-recycling).
 
 ## Drag preview and placeholder
 

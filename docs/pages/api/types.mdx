@@ -130,6 +130,14 @@ function provideVdndPreviewTopLayer(enabled: boolean): ValueProvider;
 
 By default the preview stays in the page overlay. Add `provideVdndPreviewTopLayer(true)` to the app or source component's providers to show it above native modal dialogs and popovers. The nearest provider to the draggable wins. See [Preview and placeholder](/guide/features/preview-and-placeholder).
 
+## provideVdndRecycleRows
+
+```ts
+function provideVdndRecycleRows(enabled: boolean): ValueProvider;
+```
+
+Sets the default of `recycleRows` for the lists of the app, or of the component that provides it. The nearest provider wins, and a list's own `recycleRows` over it. See [Row recycling](/guide/features/performance#row-recycling).
+
 ## Injection tokens
 
 | Token                   | Provides              | Provided by                                                                  |

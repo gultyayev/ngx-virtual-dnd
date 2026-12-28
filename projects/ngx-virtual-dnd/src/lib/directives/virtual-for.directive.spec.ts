@@ -1074,7 +1074,14 @@ describe('VirtualForDirective (dynamicItemHeight toggled at runtime)', () => {
 @Component({
   template: `
     <vdnd-virtual-viewport [itemHeight]="50" style="height: 200px;">
-      <ng-container *vdndVirtualFor="let item of items(); itemIdFn: itemId; droppableId: 'list'">
+      <ng-container
+        *vdndVirtualFor="
+          let item of items();
+          itemIdFn: itemId;
+          droppableId: 'list';
+          recycleRows: true
+        "
+      >
         <div class="item" [attr.data-id]="item.key">{{ item.key }}</div>
       </ng-container>
     </vdnd-virtual-viewport>
@@ -1365,7 +1372,8 @@ describe('VirtualForDirective (content offset)', () => {
           let i = index;
           itemHeight: 50;
           itemIdFn: itemId;
-          droppableId: 'list'
+          droppableId: 'list';
+          recycleRows: recycleRows()
         "
       >
         <div
@@ -1388,6 +1396,7 @@ class RenderCountingHostComponent implements VdndScrollContainer {
   readonly itemId = (item: { key: string }): string => item.key;
 
   readonly selected = signal<string | null>(null);
+  readonly recycleRows = signal(false);
 
   hostRenders = 0;
   readonly rowRenders: string[] = [];
@@ -1426,6 +1435,12 @@ describe('VirtualForDirective (change detection scope)', () => {
   const resetCounts = (): void => {
     host.hostRenders = 0;
     host.rowRenders.length = 0;
+  };
+
+  const recycleRows = (): void => {
+    host.recycleRows.set(true);
+    appRef.tick();
+    resetCounts();
   };
 
   /** Drag the first item, with the placeholder after it */
@@ -1485,21 +1500,27 @@ describe('VirtualForDirective (change detection scope)', () => {
     expect(host.rowRenders).toEqual([]);
   });
 
-  it('re-renders only the rows whose context changed when scrolling', () => {
+  it.each(['new', 'recycled'])('re-renders only the rows that change with %s rows', (kind) => {
+    if (kind === 'recycled') recycleRows();
+
     // First row in view goes from 0 to 4: the range goes from 0-7 to 1-11
     host.scrollTop.set(200);
     appRef.tick();
 
     expect(renderedIds()).toEqual(Array.from({ length: 11 }, (_, i) => `k${i + 1}`));
     expect(host.hostRenders).toBe(0);
-    // k1 becomes the first row and k7 stops being the last; k8-k11 are new or recycled
+    // k1 becomes the first row and k7 stops being the last; k8-k11 come in
     expect([...host.rowRenders].sort()).toEqual(['k1', 'k7', 'k8', 'k9', 'k10', 'k11'].sort());
   });
 
   it('shows the new item and index in a recycled row', () => {
+    recycleRows();
+    const [row] = rows();
     host.scrollTop.set(200);
     appRef.tick();
 
+    // The row of k0, which left the range
+    expect(rows()).toContain(row);
     expect(rows().map((row) => row.getAttribute('data-index'))).toEqual(
       Array.from({ length: 11 }, (_, i) => `${i + 1}`),
     );
@@ -1521,23 +1542,24 @@ describe('VirtualForDirective (change detection scope)', () => {
   });
 
   it('does not recycle the row that holds the dragged element', () => {
-    const dragged = rows()[0];
+    recycleRows();
+    const [dragged, other] = rows();
     // The drag's ID is not the row's, so the list does not keep the row rendered
     startDrag('row-of-k0', dragged);
 
-    // First row in view 25: rows 22-29. k0 leaves the range
+    // First row in view 25: rows 22-29. k0 leaves the range, with the others
     host.scrollTop.set(1250);
     appRef.tick();
 
     expect(renderedIds()).toContain('k22');
+    expect(rows()).toContain(other);
     expect(rows()).not.toContain(dragged);
   });
 
   it('renders a pooled row again when it comes back for the same item', () => {
-    const selectedAttr = (key: string): string | null | undefined =>
-      (fixture.nativeElement as HTMLElement)
-        .querySelector(`[data-id="${key}"]`)
-        ?.getAttribute('data-selected');
+    recycleRows();
+    const rowOf = (key: string): Element | null =>
+      (fixture.nativeElement as HTMLElement).querySelector(`[data-id="${key}"]`);
 
     // First row in view 25: rows 22-29. Then 26: k22 leaves the range and its view is pooled
     host.scrollTop.set(1250);
@@ -1545,9 +1567,10 @@ describe('VirtualForDirective (change detection scope)', () => {
     // A host re-render renders the rows too (their signal reads now count as the host's)
     host.selected.set('k29');
     appRef.tick();
+    const row = rowOf('k22');
     host.scrollTop.set(1300);
     appRef.tick();
-    expect(selectedAttr('k22')).toBeUndefined();
+    expect(rowOf('k22')).toBeNull();
 
     // State the row shows changes while its view is detached in the pool
     host.selected.set('k22');
@@ -1557,7 +1580,8 @@ describe('VirtualForDirective (change detection scope)', () => {
     host.scrollTop.set(1250);
     appRef.tick();
 
-    expect(selectedAttr('k22')).toBe('true');
+    expect(rowOf('k22')).toBe(row);
+    expect(row?.getAttribute('data-selected')).toBe('true');
   });
 });
 
@@ -1578,7 +1602,13 @@ class LiveRowDirective {
     <div class="host-render" [attr.data-count]="countHostRender()"></div>
     <div class="scroller">
       <ng-container
-        *vdndVirtualFor="let item of items; itemHeight: 50; itemIdFn: itemId; droppableId: 'list'"
+        *vdndVirtualFor="
+          let item of items;
+          itemHeight: 50;
+          itemIdFn: itemId;
+          droppableId: 'list';
+          recycleRows: recycleRows()
+        "
       >
         <div
           class="item"
@@ -1598,6 +1628,7 @@ class LiveRowDirective {
 })
 class DraggableRowsHostComponent implements VdndScrollContainer {
   readonly items = Array.from({ length: 1000 }, (_, i) => ({ key: `k${i}` }));
+  readonly recycleRows = signal(true);
   readonly itemId = (item: { key: string }): string => item.key;
 
   hostRenders = 0;
@@ -1681,6 +1712,19 @@ describe('VirtualForDirective (recycled draggable rows)', () => {
     fixture.destroy();
 
     expect(LiveRowDirective.count).toBe(0);
+  });
+
+  it('destroys the pooled rows when recycling is turned off', () => {
+    host.scrollTop.set(500);
+    appRef.tick();
+    host.scrollTop.set(49_800);
+    appRef.tick();
+    expect(LiveRowDirective.count).toBe(11);
+
+    host.recycleRows.set(false);
+    appRef.tick();
+
+    expect(LiveRowDirective.count).toBe(7);
   });
 });
 

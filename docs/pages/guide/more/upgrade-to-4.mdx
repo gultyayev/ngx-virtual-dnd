@@ -56,6 +56,20 @@ readonly trackById = (_index: number, task: Task): string => task.id;
 readonly taskId = (task: Task): string => task.id;
 ```
 
+## Recycled rows
+
+`*vdndVirtualFor` creates a new view for a row that scrolls in, as the other lists do. In 3.x it reused the views of the rows that scrolled out, which is faster with rows that are costly to create, but carries a row's own state over to other items. To keep it, turn on [row recycling](/guide/features/performance#row-recycling):
+
+```angular-html
+<ng-container *vdndVirtualFor="let task of tasks(); itemIdFn: taskId; recycleRows: true">
+  ...
+</ng-container>
+```
+
+Rows with Ionic components need it: they draw themselves a moment after Angular creates them, so [new rows would first show without them](/guide/features/page-scroll#ionic).
+
+`provideVdndRecycleRows(true)` in the app's providers turns recycling on for every list. `<vdnd-sortable-list>` and `<vdnd-virtual-scroll>` did not recycle by default in 3.x either, so set `[recycleRows]="false"` on those whose rows have state of their own.
+
 ## Removed
 
 A position in a list is an index. The placeholder IDs that 3.x deprecated held `END_OF_LIST` or `null`, never an item:

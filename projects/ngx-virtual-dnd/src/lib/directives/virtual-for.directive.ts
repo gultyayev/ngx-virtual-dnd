@@ -18,6 +18,7 @@ import {
   ViewContainerRef,
 } from '@angular/core';
 import { isPlatformBrowser } from '@angular/common';
+import { VDND_RECYCLE_ROWS } from '../tokens/recycle-rows.token';
 import { VDND_SCROLL_CONTAINER } from '../tokens/scroll-container.token';
 import {
   VDND_IN_FLOW_VIEWPORT,
@@ -151,7 +152,7 @@ export class VirtualForDirective<T> implements OnInit, OnDestroy {
   /** Whether we're inside a viewport component (use wrapper positioning) */
   readonly #useViewportPositioning = this.#viewport !== null;
 
-  /** The rows, which it always recycles */
+  /** The rows of the template */
   readonly #rowRenderer = new RowRenderer<VirtualForContext<T>>({
     shiftAnimator: this.#shiftAnimator,
     draggedElement: () => this.#dragState.draggedItem()?.element,
@@ -200,6 +201,14 @@ export class VirtualForDirective<T> implements OnInit, OnDestroy {
    * open editor. They still scroll with the list.
    */
   vdndVirtualForStickyItemIds = input<readonly string[]>([]);
+
+  /**
+   * Reuse the views of rows that scroll out to render the rows that scroll in, instead of
+   * destroying them and creating new ones. Scrolling creates fewer components and elements, but
+   * a row's components, element and DOM state (focus aside) then carry over to other items.
+   * @default false, unless `provideVdndRecycleRows()` sets another
+   */
+  vdndVirtualForRecycleRows = input<boolean>(inject(VDND_RECYCLE_ROWS));
 
   /**
    * ID of the droppable this directive belongs to.
@@ -644,10 +653,7 @@ export class VirtualForDirective<T> implements OnInit, OnDestroy {
     if (this.#spacer) this.#spacer.style.height = `${this.#rowWindow.rowsHeight()}px`;
   }
 
-  /**
-   * Update the rendered views with true view recycling.
-   * Views are kept in the DOM and have their context updated in place when possible.
-   */
+  /** Render the rows and the placeholder, once something they are rendered from has changed. */
   #updateViews(): void {
     const items = this.vdndVirtualForOf();
     const { start, end } = this.#rowWindow.range();
@@ -665,6 +671,7 @@ export class VirtualForDirective<T> implements OnInit, OnDestroy {
     const placeholderSlot = this.#rowWindow.placeholderSlot();
     const rowsHeight = this.#rowWindow.rowsHeight();
     const stickyIndices = this.#stickyIndices();
+    const recycle = this.vdndVirtualForRecycleRows();
 
     // Everything the rows and the placeholder are rendered from. While none of it changed there
     // is nothing to do: the effect's run after #frameRender rendered a change in its scroll event.
@@ -682,6 +689,7 @@ export class VirtualForDirective<T> implements OnInit, OnDestroy {
       placeholderSlot,
       rowsHeight,
       stickyIndices,
+      recycle,
     ];
     const previous = this.#rendered;
     if (rendered.every((value, i) => Object.is(value, previous[i]))) return;
@@ -702,7 +710,7 @@ export class VirtualForDirective<T> implements OnInit, OnDestroy {
       shouldKeepDragged ? [...stickyIndices, draggedIndex] : stickyIndices,
     );
     this.#rowRenderer.render(this.#viewContainer, this.#templateRef, rows, {
-      recycle: true,
+      recycle,
       viewCheckPending: false,
     });
     if (this.#useViewportPositioning) {

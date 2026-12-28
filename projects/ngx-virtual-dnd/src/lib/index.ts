@@ -12,6 +12,7 @@ export type { VdndScrollContainer } from './tokens/scroll-container.token';
 export { VDND_VIRTUAL_VIEWPORT } from './tokens/virtual-viewport.token';
 export type { VdndVirtualViewport } from './tokens/virtual-viewport.token';
 export { provideVdndPreviewTopLayer } from './tokens/preview-top-layer.token';
+export { provideVdndRecycleRows } from './tokens/recycle-rows.token';
 export { VDND_ANIMATION_CONFIG } from './tokens/animation-config.token';
 export type { VdndAnimationConfig } from './tokens/animation-config.token';
 

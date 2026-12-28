@@ -312,7 +312,6 @@ Structural directive that renders only the visible items. Must be inside `vdnd-v
 
 - Inside a viewport component it inherits `itemHeight` / `dynamicItemHeight`; directly inside `vdndScrollable` it needs `itemHeight` (falls back to 50 with a dev-mode warning).
 - `droppableId` is inherited from an enclosing `vdndDroppable`. `itemIdFn` must return the item's `vdndDraggable` ID.
-- It always recycles rows: the view of a row that scrolls out renders a row that scrolls in (as `recycleRows` does on `vdnd-virtual-scroll`; see [guides.md](guides.md#row-recycling)).
 - Directly inside `vdndScrollable` it positions each row and the drag placeholder absolutely (the rows after the placeholder move down by its height), and sets `position: relative` on the `vdndScrollable` element when neither it nor an element between it and the rows is positioned, so the rows scroll with it.
 
 **Microsyntax:**
@@ -329,6 +328,7 @@ Structural directive that renders only the visible items. Must be inside `vdnd-v
 | `vdndVirtualForItemIdFn` | `itemIdFn` | `(item: T) => string` | - | Yes | Returns each item's ID. Must equal the `vdndDraggable` value rendered for that item |
 | `vdndVirtualForItemHeight` | `itemHeight` | `number` | inherited | No* | Item height. *Required when not inside a viewport component |
 | `vdndVirtualForOverscan` | `overscan` | `number` | `3` | No | Overscan buffer |
+| `vdndVirtualForRecycleRows` | `recycleRows` | `boolean` | `false` | No | Render rows that scroll in with the views of rows that scroll out (see `vdnd-sortable-list`) |
 | `vdndVirtualForStickyItemIds` | `stickyItemIds` | `readonly string[]` | `[]` | No | IDs of items whose rows to keep mounted offscreen, for example one with an open editor |
 | `vdndVirtualForDroppableId` | `droppableId` | `string` | inherited | No | Droppable ID (inherited from parent) |
 | `vdndVirtualForDynamicItemHeight` | `dynamicItemHeight` | `boolean` | `false` | No | Enable dynamic heights (inherited from parent viewport) |
@@ -763,6 +763,14 @@ function provideVdndPreviewTopLayer(enabled: boolean): ValueProvider;
 ```
 
 Defaults to `false`. Provide `true` globally or on the component declaring the draggable to show its preview above native dialogs and popovers. The nearest provider wins. The source setting also applies during the drop animation. Without Popover API support the preview stays in the page overlay.
+
+### provideVdndRecycleRows
+
+```typescript
+function provideVdndRecycleRows(enabled: boolean): ValueProvider;
+```
+
+Sets the default of `recycleRows` (else `false`) for the lists of the app, or of the component that provides it. The nearest provider wins, and a list's own `recycleRows` over it. See [guides.md](guides.md#row-recycling).
 
 ### VDND_ANIMATION_CONFIG
 
