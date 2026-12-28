@@ -29,6 +29,10 @@ npm run docs:build    # tsc on docs/ + rspress build → dist/site (fails on dea
 npm run site:build    # lib → demo (base href /ngx-virtual-dnd/demo/) → docs → assemble (what CI deploys)
 ```
 
+## Publishing
+
+The site describes the version on npm, so `.github/workflows/main.yml` publishes it with each stable release, not with every push to `master`. A docs fix waits for the next release, or for a manual start of the workflow (`workflow_dispatch`), which publishes `master` with every change not released yet.
+
 ## Live examples
 
 - One folder per example: `src/app/examples/<slug>/<slug>.ts`, plus a route in `src/app/examples/examples.routes.ts`. `assemble-site.js` reads that routes file to create the GitHub Pages entry points.

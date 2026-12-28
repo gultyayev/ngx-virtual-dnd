@@ -1,22 +1,13 @@
 name: Deploy to GitHub Pages
 
 # Publishes one site: the Rspress docs at /ngx-virtual-dnd/ and the Angular demo at
-# /ngx-virtual-dnd/demo/ (assembled by scripts/assemble-site.js).
+# /ngx-virtual-dnd/demo/ (assembled by scripts/assemble-site.js). It describes the version on npm, so
+# a stable release publishes it: only scripts/release.js changes CHANGELOG.md. Started by hand, it
+# publishes master as it is, with the changes not released yet.
 on:
   push:
     branches: [master]
-    paths:
-      - 'src/**'
-      - 'public/**'
-      - 'projects/**'
-      - 'docs/**'
-      - 'scripts/assemble-site.js'
-      - 'tsconfig*.json'
-      - '.github/workflows/main.yml'
-      - 'CHANGELOG.md'
-      - angular.json
-      - package.json
-      - package-lock.json
+    paths: [CHANGELOG.md]
   workflow_dispatch:
 
 permissions:
@@ -32,6 +23,11 @@ concurrency:
 
 jobs:
   build-and-deploy:
+    # Not for a pre-release: its commit has a `-` in the version (`chore(release): 4.0.0-beta.0`)
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (startsWith(github.event.head_commit.message, 'chore(release): ') &&
+      !contains(github.event.head_commit.message, '-'))
     runs-on: ubuntu-latest
     environment:
       name: github-pages
