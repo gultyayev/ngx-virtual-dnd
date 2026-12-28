@@ -2,6 +2,39 @@
 
 All notable changes to this project will be documented in this file. See [commit-and-tag-version](https://github.com/absolute-version/commit-and-tag-version) for commit guidelines.
 
+## [3.8.0](https://github.com/gultyayev/ngx-virtual-dnd/compare/v3.7.0...v3.8.0) (2026-12-28)
+
+### Features
+
+- **lib:** add scrollToIndex to every virtual list ([0a859be](https://github.com/gultyayev/ngx-virtual-dnd/commit/0a859be708e1fd3f85d7dc4655974e444db98ddd))
+- **lib:** move by pages and to the ends of a list in a keyboard drag ([2b32362](https://github.com/gultyayev/ngx-virtual-dnd/commit/2b3236218edd7951f348e94cdda9ecac926aa50e))
+
+### Bug Fixes
+
+- **lib:** bring the item back into view to focus it after a keyboard drag ([566b860](https://github.com/gultyayev/ngx-virtual-dnd/commit/566b86055357253d0944baced3c43ba88fb4b5e0))
+- **lib:** keep *vdndVirtualFor rows while a panel around them fades out ([795d21b](https://github.com/gultyayev/ngx-virtual-dnd/commit/795d21b7c3d1911187b3f28927840f7802e1a7e7))
+- **lib:** keep a keyboard drag's slot in view while its rows are measured ([6b64923](https://github.com/gultyayev/ngx-virtual-dnd/commit/6b649235c58517ed800d269495a3cdcc19576d23))
+- **lib:** keep a sticky row in its slot while a tall item is dragged above it ([174611c](https://github.com/gultyayev/ngx-virtual-dnd/commit/174611cbbab90780c0bf69c596c05e807bc375f6))
+- **lib:** keep the focus in an app's own scroll container after a drag ([2e9e254](https://github.com/gultyayev/ngx-virtual-dnd/commit/2e9e2547a9ecf52386ef54ac770dce6327866fcb))
+- **lib:** keep the focus on an item dropped right after a key ([4cba24e](https://github.com/gultyayev/ngx-virtual-dnd/commit/4cba24e527b0001e449ae4be861885f3f124a207))
+- **lib:** leave a drag the app starts in dragEnd alone ([1a80d0a](https://github.com/gultyayev/ngx-virtual-dnd/commit/1a80d0a65f8264e46c7530562bbd604e5fbf7bde))
+- **lib:** leave the focus where the app puts it after a keyboard drag ([7ff9752](https://github.com/gultyayev/ngx-virtual-dnd/commit/7ff9752de1ca4647306e912ae9550d8c5d865941))
+- **lib:** leave the rows of scrollToIndex to the next render ([53f0e7c](https://github.com/gultyayev/ngx-virtual-dnd/commit/53f0e7c84cb075ffe1282075743426dda544fc0e))
+- **lib:** let scrollToIndex go as far as the rows it measures ([50b764e](https://github.com/gultyayev/ngx-virtual-dnd/commit/50b764e08b7b3d42768b205469ab7103e6ff862b))
+- **lib:** let scrollToIndex reach the last rows of a list just shown ([6d45070](https://github.com/gultyayev/ngx-virtual-dnd/commit/6d45070d056aac9f4234b53eaf3e4f7bea0cdc6a))
+- **lib:** let scrollToIndex wait for the new rows of its list ([ccb767a](https://github.com/gultyayev/ngx-virtual-dnd/commit/ccb767a73d7b0ba6e7e02ef918b28af76fd96354))
+- **lib:** measure rows that are not draggable in vdnd-virtual-scroll ([caf39b1](https://github.com/gultyayev/ngx-virtual-dnd/commit/caf39b1dcf78f1556a0c8ffe5a675300d08bf3b8))
+- **lib:** scroll *vdndVirtualFor rows in a shadow root with their container ([4a08d51](https://github.com/gultyayev/ngx-virtual-dnd/commit/4a08d51acbf41cfca8ac5e781c7064fec004b65c))
+- **lib:** scroll at once during a drag where the CSS scrolls smoothly ([0ad8073](https://github.com/gultyayev/ngx-virtual-dnd/commit/0ad8073bed768f4fb62feac8cf6d0e763445604b))
+- **lib:** scroll the page only as far as a keyboard drag's slot needs ([e4d690b](https://github.com/gultyayev/ngx-virtual-dnd/commit/e4d690b08cd3e16599373f3ad15489fb76d2ef4c))
+- **lib:** scroll to a row below the slot of a tall dragged item ([13757e4](https://github.com/gultyayev/ngx-virtual-dnd/commit/13757e41343432753e9ba8b10d1df7bf5bcf8fa8))
+- **lib:** scroll to an item by the heights the rows above it have ([59b1e45](https://github.com/gultyayev/ngx-virtual-dnd/commit/59b1e4571e55246f26cbe5a76161421f5d1d4af3))
+
+### Performance
+
+- **lib:** do nothing on a scroll within the rendered rows ([75d8e68](https://github.com/gultyayev/ngx-virtual-dnd/commit/75d8e68637c40f3949bfe65ea3df65179908f6e1))
+- **lib:** make a drag session for each drag, not for each row ([657e39a](https://github.com/gultyayev/ngx-virtual-dnd/commit/657e39ae48c15e27cbd3199823c2905df7f85eee))
+
 ## [3.7.0](https://github.com/gultyayev/ngx-virtual-dnd/compare/v3.6.6...v3.7.0) (2026-12-12)
 
 ### Features
