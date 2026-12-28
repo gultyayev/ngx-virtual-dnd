@@ -6,6 +6,7 @@ import {
   ElementRef,
   inject,
   signal,
+  viewChild,
 } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, expect } from 'vitest';
@@ -220,6 +221,8 @@ class OwnScrollDirective implements VdndScrollContainer {
   ],
 })
 class ListOfRows {
+  private readonly sortableList = viewChild<VdndSortableList<Row>>(VdndSortableList);
+  private readonly virtualFor = viewChild<VdndVirtualFor<Row>>(VdndVirtualFor);
   readonly #dragState = inject(DragStateService);
   readonly placeholderIndex = computed(() =>
     this.#dragState.activeDroppableId() === 'list' ? this.#dragState.placeholderIndex() : null,
@@ -234,6 +237,10 @@ class ListOfRows {
   readonly gap = signal(0);
   readonly idOf = (row: Row): string => row.id;
   onDrop = (event: DropEvent): void => reorderItems(event, this.rows);
+
+  scrollToIndex(index: number): void {
+    (this.sortableList() ?? this.virtualFor())!.scrollToIndex(index);
+  }
 }
 
 /**

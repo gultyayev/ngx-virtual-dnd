@@ -35,6 +35,7 @@ import { bindListStrategy, createHeightStrategy } from '../strategies/strategy-b
 import { parentAcrossShadow } from '../utils/composed-dom';
 import { injectShiftAnimator } from '../utils/shift-animator';
 import { onceRemoved } from '../utils/once-removed';
+import { followDroppedRow } from '../rendering/dropped-row';
 import { createFrameRender } from '../rendering/frame-render';
 import { createRowMeasurer } from '../rendering/row-measurer';
 import { createScrollRequest } from '../rendering/scroll-request';
@@ -455,31 +456,14 @@ export class VdndVirtualFor<T> implements OnInit, OnDestroy {
       effect(() => viewport.setPlaceholderGap(this.#rowWindow.placeholderRoom()));
     }
 
-    // A row dropped in from another list counts at the strategy's estimate until it is measured:
-    // the rows would shrink by the difference for a frame, and a scroll container scrolled near
-    // its end (the page) would clamp its scroll position for good. Give the row the height the
-    // item had, when the app inserted it at the drop index under its draggable ID.
-    effect(() => {
-      const ended = this.#dragState.endedDragState();
-      untracked(() => {
-        const droppableId = this.#effectiveDroppableId();
-        const item = ended?.draggedItem;
-        const index = ended?.placeholderIndex;
-        if (
-          !item ||
-          !droppableId ||
-          index === null ||
-          index === undefined ||
-          this.#dragState.wasCancelled() ||
-          ended?.activeDroppableId !== droppableId ||
-          ended.sourceDroppableId === droppableId
-        ) {
-          return;
-        }
-        if (this.#itemIds()[index] === item.draggableId) {
-          this.#strategy().setMeasuredHeight(item.draggableId, item.height);
-        }
-      });
+    followDroppedRow({
+      droppableId: this.#effectiveDroppableId,
+      strategy: this.#strategy,
+      itemIdAt: (index) => {
+        const item = this.vdndVirtualForOf()[index];
+        return item === undefined ? undefined : this.vdndVirtualForItemIdFn()(item);
+      },
+      viewport: this.#offsetRowsViewport,
     });
   }
 
