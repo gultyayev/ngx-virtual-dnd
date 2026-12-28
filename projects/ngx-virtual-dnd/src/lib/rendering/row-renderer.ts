@@ -4,6 +4,11 @@ import { revealDropTargetIn } from '../utils/drop-animator';
 import type { MeasurableRow } from './row-measurer';
 import { longestIncreasingRun, moveViewAfter } from './row-order';
 
+/** What a row's template shows, with the index of its item. */
+interface RowContext {
+  index: number;
+}
+
 /** A row to render: its track key and what its template shows. */
 export interface RowEntry<C> {
   readonly key: unknown;
@@ -100,7 +105,7 @@ function measuredElement(view: EmbeddedViewRef<unknown>): HTMLElement | undefine
  * - Recycling: a row that leaves is destroyed, or pooled for a row that comes in. Never the
  *   dragged item's (destroying it cancels the drag) or one a leave animation keeps in the DOM.
  */
-export class RowRenderer<C extends object> {
+export class RowRenderer<C extends RowContext> {
   readonly #host: RowRendererHost<C>;
 
   /** Rendered rows, in DOM order */
@@ -244,16 +249,16 @@ export class RowRenderer<C extends object> {
   }
 
   /**
-   * Put the placeholder before the row at `slot` (after the last row when it is past them), unless
-   * it is there already.
+   * Put the placeholder before the item at `index`: its row, or the next one that renders (after
+   * the last row without one). Unless it is there already.
    */
-  placePlaceholder(outlet: ViewContainerRef, slot: number, placeholder: HTMLElement): void {
+  placePlaceholder(outlet: ViewContainerRef, index: number, placeholder: HTMLElement): void {
     this.#placeholder = placeholder;
     // Rows are inserted before the outlet's anchor, so the anchor follows the last of them
     const anchor: Node = outlet.element.nativeElement;
     const parent = anchor.parentNode;
     if (!parent) return;
-    const before = this.#firstNodeOfRows(slot, parent) ?? anchor;
+    const before = this.#firstNodeFrom(index, parent) ?? anchor;
     if (placeholder.nextSibling !== before) {
       parent.insertBefore(placeholder, before);
     }
@@ -306,11 +311,11 @@ export class RowRenderer<C extends object> {
     this.#pool = [];
   }
 
-  /** The first node in `parent` of the rows from `index` on (null when none has one). */
-  #firstNodeOfRows(index: number, parent: Node): Node | null {
-    for (let i = index; i < this.#rows.length; i++) {
-      const nodes = this.#rows[i].view.rootNodes.filter((node) => node.parentNode === parent);
-      const node = firstInDocumentOrder(nodes);
+  /** The first node in `parent` of the rows for the items from `index` on (null without one). */
+  #firstNodeFrom(index: number, parent: Node): Node | null {
+    for (const { view } of this.#rows) {
+      if (view.context.index < index) continue;
+      const node = firstInDocumentOrder(view.rootNodes.filter((n) => n.parentNode === parent));
       if (node) return node;
     }
     return null;

@@ -38,7 +38,7 @@ Lists, items and the drag preview work inside an open shadow root, for example i
 
 Rows with an `animate.leave` or `animate.enter` animation replay it when they move, and can disappear. Turn the animations off during a drag, as shown below.
 
-This is a limitation of Angular. The lists move a row's view with `ViewContainerRef.move()`, as `*ngFor` does, and Angular animates a view that moves as if it left and came back: it plays the row's leave animation (`animate.leave`) and its enter animation (`animate.enter`). Only `@for` avoids that. Rows move when the items change order, for example after a drop or a sort. A row in `stickyItemIds` also moves each time it scrolls past the edge of the rendered rows.
+This is a limitation of Angular. The lists move a row's view with `ViewContainerRef.move()`, as `*ngFor` does, and Angular animates a view that moves as if it left and came back: it plays the row's leave animation (`animate.leave`) and its enter animation (`animate.enter`). Only `@for` avoids that. Rows move when the items change order, for example after a drop or a sort.
 
 What happens to a row with `animate.leave` then depends on the Angular version:
 
@@ -79,7 +79,7 @@ Bind `[animate.enter]` to a signal and clear it the same way, so moved rows don'
 
 Before Angular 21.2.1 this is not enough, because Angular removes a row that moves even when its leave animation is empty. Update Angular, or keep `animate.leave` off rows that can move.
 
-This only covers drags. Turn the animations off the same way around a sort of your own, and keep `animate.leave` off rows in `stickyItemIds`: they move while the list scrolls. A bound `[animate.leave]` also keeps a row from being recycled, even while its value is empty (see [Row recycling](/guide/features/performance#row-recycling)).
+This only covers drags. Turn the animations off the same way around a sort of your own. A bound `[animate.leave]` also keeps a row from being recycled, even while its value is empty (see [Row recycling](/guide/features/performance#row-recycling)).
 
 ## Signals in the host bindings of recycled rows
 

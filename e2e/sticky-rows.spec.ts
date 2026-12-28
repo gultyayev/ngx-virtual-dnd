@@ -92,4 +92,30 @@ test.describe('Sticky rows', () => {
     await poll(async () => (await placeIn(scroller, sticky)).top).toBe(100);
     await expect(sticky).toHaveAttribute('data-kept', 'true');
   });
+
+  // Moved in the DOM, the row would lose the focus, and a phone would close its keyboard
+  test('a field in a row kept rendered keeps the focus while the list scrolls away from it', async ({
+    page,
+  }) => {
+    const demo = new DemoPage(page);
+    await demo.goto({ sticky: 'list1-2' });
+    const field = demo.list1Container.locator('[data-draggable-id="list1-2"] input.kept');
+    await demo.list1Container.locator('[data-draggable-id="list1-2"]').evaluate((row) => {
+      const input = row.appendChild(document.createElement('input'));
+      input.className = 'kept';
+      input.focus({ preventScroll: true });
+    });
+    await expect(field).toBeFocused();
+
+    // In steps, so the row leaves while those below it stay rendered
+    for (let index = 2; index <= 16; index += 2) {
+      await demo.list1VirtualScroll.evaluate((el, top) => (el.scrollTop = top), index * 50);
+      await expect(
+        demo.list1Container.locator(`[data-draggable-id="list1-${index}"]`),
+      ).toBeInViewport();
+    }
+
+    await expect(demo.list1Container.locator('[data-draggable-id="list1-3"]')).toHaveCount(0);
+    await expect(field).toBeFocused();
+  });
 });

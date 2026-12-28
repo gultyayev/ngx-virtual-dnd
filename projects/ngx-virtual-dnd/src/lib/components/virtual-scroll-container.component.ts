@@ -626,12 +626,18 @@ export class VirtualScrollContainerComponent<T>
     return result;
   });
 
-  /** #renderedRows for the row renderer: their track keys and what the item template shows */
+  /**
+   * #renderedRows for the row renderer: their track keys and what the item template shows. In the
+   * order of the items, so a sticky row stays where it is in the DOM while it scrolls in and out of
+   * the range: moved, it would lose the focus of a field in it.
+   */
   readonly #rowEntries = computed(() =>
-    this.#renderedRows().map((entry, i): RowEntry<VirtualScrollItemContext<T>> => ({
-      key: this.trackEntry(i, entry),
-      context: { $implicit: entry.data as T, index: entry.index, isSticky: entry.isSticky },
-    })),
+    [...this.#renderedRows()]
+      .sort((a, b) => a.index - b.index)
+      .map((entry, i): RowEntry<VirtualScrollItemContext<T>> => ({
+        key: this.trackEntry(i, entry),
+        context: { $implicit: entry.data as T, index: entry.index, isSticky: entry.isSticky },
+      })),
   );
 
   /** Items to render, including sticky items and placeholder */
@@ -755,7 +761,10 @@ export class VirtualScrollContainerComponent<T>
   }
 
   ngAfterViewChecked(): void {
+    if (!this.#viewCheckPending) return;
     this.#viewCheckPending = false;
+    // That check created the root of a new row whose root is in a control flow block (`@if`)
+    this.#placeStickyRows();
   }
 
   /**
@@ -858,8 +867,8 @@ export class VirtualScrollContainerComponent<T>
     // The space reserved below the rows follows the last one rendered, the placeholder after it
     // too: in a drag from another list it renders past the spacer's end
     const padding = `${this.rowsBottomSpace()}px`;
-    const slot = this.#rowWindow.placeholderSlot();
-    const placeholderHeight = slot >= 0 ? this.placeholderHeight() : 0;
+    const rendersPlaceholder = this.#rowWindow.placeholderSlot() >= 0;
+    const placeholderHeight = rendersPlaceholder ? this.placeholderHeight() : 0;
 
     // Untracked: the signals the rows' templates read must not become this effect's
     untracked(() => {
@@ -886,7 +895,11 @@ export class VirtualScrollContainerComponent<T>
         this.#rowMeasurer.update();
       }
       this.#placeStickyRows();
-      this.#renderPlaceholder(outlet, slot, placeholderHeight);
+      this.#renderPlaceholder(
+        outlet,
+        rendersPlaceholder ? placeholderIndex : -1,
+        placeholderHeight,
+      );
     });
   }
 
@@ -939,12 +952,12 @@ export class VirtualScrollContainerComponent<T>
   }
 
   /**
-   * Put the placeholder in its slot among the rows, or take it out of the DOM. It is a
+   * Put the placeholder before the item at `index`, or take it out of the DOM (-1). It is a
    * DragPlaceholderComponent of its own, outside this view: moving it or setting its height checks
    * no row.
    */
-  #renderPlaceholder(outlet: ViewContainerRef, slot: number, height: number): void {
-    if (slot < 0) {
+  #renderPlaceholder(outlet: ViewContainerRef, index: number, height: number): void {
+    if (index < 0) {
       this.#rowRenderer.removePlaceholder();
       return;
     }
@@ -958,7 +971,7 @@ export class VirtualScrollContainerComponent<T>
       this.#placeholderHeightSet = height;
     }
 
-    this.#rowRenderer.placePlaceholder(outlet, slot, this.#placeholder.location.nativeElement);
+    this.#rowRenderer.placePlaceholder(outlet, index, this.#placeholder.location.nativeElement);
   }
 
   ngOnDestroy(): void {

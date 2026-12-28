@@ -4,6 +4,7 @@ import { RowRenderer } from './row-renderer';
 
 interface LabelContext {
   $implicit: string;
+  index: number;
 }
 
 @Component({
@@ -28,7 +29,7 @@ describe('RowRenderer', () => {
 
   /** Render a recycled row per key, which it shows */
   const render = (keys: string[]): void => {
-    const entries = keys.map((key) => ({ key, context: { $implicit: key } }));
+    const entries = keys.map((key, index) => ({ key, context: { $implicit: key, index } }));
     const options = { recycle: true, viewCheckPending: false };
     renderer.render(host.outlet(), host.template(), entries, options);
   };

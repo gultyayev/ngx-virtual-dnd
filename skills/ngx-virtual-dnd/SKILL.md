@@ -453,7 +453,7 @@ The config is read each time an animation starts, so getters can switch it at ru
 - It lands on the item as rendered after your `(drop)` handler, so commit the move synchronously (`moveItem()` / `reorderItems()`). If you commit later, the preview glides back to the old slot. If the item is not rendered or is scrolled out of view, the preview fades out in place.
 - Set `dropDuration: 0` to keep shift animations only.
 
-**Rows with `animate.leave` or `animate.enter` (Angular limitation):** the lists move row views when items change order (and when a `stickyItemIds` row scrolls past the rendered rows), and Angular replays a moved view's leave and enter animations; before Angular 21.2.1 it also removes a moved row with `animate.leave`. Turn the animations off from `(dragStart)` until the drop has rendered, and keep `animate.leave` off sticky rows: see [guides](references/guides.md#rows-with-animateleave-or-animateenter) for the workaround and the version details.
+**Rows with `animate.leave` or `animate.enter` (Angular limitation):** the lists move row views when items change order, and Angular replays a moved view's leave and enter animations; before Angular 21.2.1 it also removes a moved row with `animate.leave`. Turn the animations off from `(dragStart)` until the drop has rendered: see [guides](references/guides.md#rows-with-animateleave-or-animateenter) for the workaround and the version details.
 
 **Haptics:** `(placeholderMove)` on `vdndDroppable` / `vdnd-sortable-list` fires on every placeholder step (`PlaceholderMoveEvent`: `previousIndex` → `currentIndex`, same index convention as `DropEvent.destination.index`; `previousIndex` is `null` when the placeholder entered the list). It is not emitted for the initial pick-up or when the placeholder leaves. Bind it only where you use it and keep the handler cheap: like any template listener, each event marks the component and its ancestors for check.
 
@@ -564,7 +564,6 @@ On release, `(dragEnd)` fires first, then `(drop)` on the destination, both befo
 | A custom control inside an item starts a drag instead of working | Add class `no-drag` to the control (it covers everything inside it), or use `dragHandle` |
 | Preview loses styling | Styles relied on ancestor selectors; the preview lives under `<body>` — target its own classes, or use `previewTemplate` |
 | A row fades out after a drop (and disappears, before Angular 21.2.1) | It has `animate.leave`: Angular plays it for rows that move — turn it off for the drag ([guides](references/guides.md#rows-with-animateleave-or-animateenter)) |
-| A sticky row fades out or disappears while the list scrolls | It has `animate.leave`: a `stickyItemIds` row moves when it scrolls past the rendered rows — keep `animate.leave` off sticky rows |
 
 ## References
 

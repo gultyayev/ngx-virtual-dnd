@@ -107,7 +107,7 @@ A host binding that shows nothing but an input's value can read it with `untrack
 
 ## Rows with animate.leave or animate.enter
 
-This is an Angular limitation. The lists move a row's view with `ViewContainerRef.move()` (as `*ngFor` does), and Angular replays the leave and enter animations of a view that moves; only `@for` avoids it. Rows move when items change order (a drop, a sort), and a `stickyItemIds` row moves each time it scrolls past the edge of the rendered rows.
+This is an Angular limitation. The lists move a row's view with `ViewContainerRef.move()` (as `*ngFor` does), and Angular replays the leave and enter animations of a view that moves; only `@for` avoids it. Rows move when items change order (a drop, a sort).
 
 - Before Angular 21.2.1, a moved row with `animate.leave` is removed from the page when the animation ends.
 - From Angular 21.2.1, it stays, unless it moves again before the animation ends: then Angular removes it.
@@ -131,7 +131,7 @@ onDragEnd(): void {
 
 - Bind `[animate.enter]` to a signal and clear it the same way, so moved rows don't replay their enter animation.
 - Before Angular 21.2.1 this is not enough: Angular removes a row that moves even when its leave animation is empty. Update Angular, or keep `animate.leave` off rows that can move.
-- This only covers drags. Turn the animations off the same way around your own sorts, and keep `animate.leave` off `stickyItemIds` rows (they move while the list scrolls).
+- This only covers drags. Turn the animations off the same way around your own sorts.
 - A bound `[animate.leave]` also keeps a row from being recycled, even while its value is empty.
 
 ## Screen reader announcements

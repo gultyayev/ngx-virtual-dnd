@@ -345,8 +345,8 @@ describe('VirtualScrollContainerComponent', () => {
 
       await scrollContainerTo(4000);
 
-      // First visible = 80 → window 77-89; item 0 is appended only because it is sticky
-      expect(renderedIndices()).toEqual([...range(77, 89), 0]);
+      // First visible = 80 → window 77-89; item 0 is there only because it is sticky
+      expect(renderedIndices()).toEqual([0, ...range(77, 89)]);
     });
 
     it('should drop a non-sticky item once it leaves the window', async () => {
@@ -2171,17 +2171,16 @@ describe('VirtualScrollContainerComponent (change detection scope)', () => {
     }
   });
 
-  it('moves only the dragged row when the rows before it scroll out of range', async () => {
+  it('moves no row when those around the dragged one scroll out of range', async () => {
     // item-0 is dragged (and kept rendered as a sticky row)
     startDrag('list', 1);
     const removedRows = watchRemovedRows();
 
-    // The placeholder fills item-0's slot, so the first row in view is 5: rows 2-12 in range,
-    // then item-0
+    // The placeholder fills item-0's slot, so the first row in view is 5: rows 2-12 in range
     await scrollTo(250);
 
-    expect(renderedOrder()).toEqual(['P', ...items(2, 12), 'item-0']);
-    expect(removedRows().sort()).toEqual(['item-0', 'item-1']);
+    expect(renderedOrder()).toEqual(['item-0', 'P', ...items(2, 12)]);
+    expect(removedRows()).toEqual(['item-1']);
   });
 
   it('keeps the rows when the track function changes', async () => {

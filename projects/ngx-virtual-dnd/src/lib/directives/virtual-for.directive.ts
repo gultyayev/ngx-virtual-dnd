@@ -786,7 +786,7 @@ export class VirtualForDirective<T> implements OnInit, OnDestroy {
     if (!this.#useViewportPositioning) {
       placeholder.style.top = `${gap.offset}px`;
     }
-    this.#rowRenderer.placePlaceholder(this.#viewContainer, slot, placeholder);
+    this.#rowRenderer.placePlaceholder(this.#viewContainer, gap.index, placeholder);
   }
 
   #createPlaceholder(): HTMLElement {
