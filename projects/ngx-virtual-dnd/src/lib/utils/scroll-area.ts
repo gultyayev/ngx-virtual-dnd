@@ -1,5 +1,13 @@
 import { isPlatformBrowser } from '@angular/common';
-import { DestroyRef, inject, NgZone, PLATFORM_ID, signal, type Signal } from '@angular/core';
+import {
+  DestroyRef,
+  inject,
+  NgZone,
+  PLATFORM_ID,
+  signal,
+  type Signal,
+  type Type,
+} from '@angular/core';
 import { AutoScrollConfig, AutoScrollService } from '../services/auto-scroll.service';
 import { createAutoScrollRegistration } from './auto-scroll-registration';
 import {
@@ -9,15 +17,16 @@ import {
 } from './dom-signal-bindings';
 import { noteScrollCall } from './scroll-calls';
 import { refreshDragOnScrollInsetChange } from './scroll-insets-refresh';
-import { ViewportChangeListeners } from './viewport-changes';
+import { untrackedInZone, ViewportChangeListeners } from './viewport-changes';
 
 /**
- * A scroll container: the element that scrolls and the inputs for its part in a drag. Read each
- * member when it is needed, never ahead: a subclass can override it with a field, which it
- * initializes only after the base class called `createScrollArea`.
+ * A scroll container: the element that scrolls, the scroll position it gives and the inputs for its
+ * part in a drag. Read each member when it is needed, never ahead: a subclass can override it with a
+ * field, which it initializes only after the base class called `createScrollArea`.
  */
 interface ScrollAreaHost {
   readonly nativeElement: HTMLElement;
+  scrollTop: () => number;
   scrollContainerId: () => string | undefined;
   autoScrollEnabled: () => boolean;
   autoScrollConfig: () => Partial<AutoScrollConfig>;
@@ -27,8 +36,10 @@ interface ScrollAreaHost {
 
 /** The element of a built-in scroll container as the lists inside it see it. */
 export interface ScrollArea {
-  /** The scroll position the lists render for */
+  /** The scroll position */
   readonly scrollTop: Signal<number>;
+  /** The one the container gives, for the lists inside: `viewportChanges` tells them each new one */
+  scrollTopForRows(): number;
   /** The measured height */
   readonly containerHeight: Signal<number>;
   /** Told about each scroll and resize before the browser paints it */
@@ -47,16 +58,22 @@ export interface ScrollArea {
  * What `vdndScrollable` and `vdnd-virtual-viewport` have in common: the scroll position and height
  * of their element, autoscroll near its edges, and a drag that follows its scroll insets. Call it in
  * an injection context. `idPrefix` starts the ID that registers the element for autoscroll when the
- * consumer gives none.
+ * consumer gives none. `hostClass` is the class of `host` that the consumer may have extended.
  */
-export function createScrollArea(idPrefix: string, host: ScrollAreaHost): ScrollArea {
+export function createScrollArea<T extends ScrollAreaHost>(
+  idPrefix: string,
+  host: T,
+  hostClass: Type<T>,
+): ScrollArea {
   const ngZone = inject(NgZone);
   const destroyRef = inject(DestroyRef);
   const isBrowser = isPlatformBrowser(inject(PLATFORM_ID));
   const scrollTop = signal(0);
   const containerHeight = signal(0);
+  const scrollTopForRows = untrackedInZone(scrollTop);
   const viewportChanges = new ViewportChangeListeners();
-  const onCommit = (): void => viewportChanges.notify();
+  const onMove = (): void => viewportChanges.follow();
+  const onCommit = (): void => viewportChanges.render();
   const generatedId = `${idPrefix}-${Math.random().toString(36).slice(2, 9)}`;
   let heightBinding: HeightBinding | undefined;
 
@@ -81,16 +98,22 @@ export function createScrollArea(idPrefix: string, host: ScrollAreaHost): Scroll
 
   return {
     scrollTop: scrollTop.asReadonly(),
+    scrollTopForRows: () => {
+      // A subclass can work out its own from other signals too, which nothing tells the lists about
+      const isOverridden = host.scrollTop !== hostClass.prototype.scrollTop;
+      return isOverridden ? host.scrollTop() : scrollTopForRows();
+    },
     containerHeight: containerHeight.asReadonly(),
     viewportChanges,
     follow: () => {
       const element = host.nativeElement;
-      destroyRef.onDestroy(bindScrollTopSignal({ element, ngZone, scrollTop, onCommit }));
+      destroyRef.onDestroy(bindScrollTopSignal({ element, ngZone, scrollTop, onMove, onCommit }));
       heightBinding = bindResizeObserverHeightSignal({
         element,
         ngZone,
         height: containerHeight,
         scrollTop,
+        onMove,
         onCommit,
       });
       destroyRef.onDestroy(heightBinding.stop);

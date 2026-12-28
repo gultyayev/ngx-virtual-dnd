@@ -1,4 +1,4 @@
-import { computed, type Signal } from '@angular/core';
+import { computed, linkedSignal, type Signal, untracked } from '@angular/core';
 import type { VirtualScrollStrategy } from '../models/virtual-scroll-strategy';
 
 /** A row starting less than this above the viewport's bottom edge shows nothing (sub-pixel) */
@@ -25,7 +25,10 @@ export interface RowWindowSource {
   itemCount: () => number;
   /** How many rows to render past each edge of the viewport */
   overscan: () => number;
-  /** The scroll position from where the rows start (negative while they start below the top edge) */
+  /**
+   * The scroll position from where the rows start (negative while they start below the top edge).
+   * It need not be tracked where `followScroll()` is called for it (see `untrackedInZone`).
+   */
   scrollTop: () => number;
   /** The height of the scroll container */
   viewportHeight: () => number;
@@ -61,6 +64,12 @@ export interface RowWindow {
    * pushed them.
    */
   readonly placeholderSlot: Signal<number>;
+  /**
+   * Go by the scroll position there is now, also when `scrollTop` doesn't track it: then `range`
+   * tells those who read it only of the scrolls that change it. Before the first render, it leaves
+   * the position to that: the list has no inputs yet to go by.
+   */
+  followScroll(): void;
 }
 
 /**
@@ -151,17 +160,24 @@ export function createRowWindow(source: RowWindowSource): RowWindow {
     return Math.max(filling + spare, strategy.getFirstVisibleIndex(top + reach));
   };
 
-  const range = computed(
+  const rowsInView = (): { start: number; end: number } => {
+    const strategy = currentStrategy();
+    const top = toStrategyOffset(clampedScrollTop());
+    const first = strategy.getFirstVisibleIndex(top);
+    const last = lastRowBelow(first, top, strategy);
+    const overscan = source.overscan();
+    return {
+      start: Math.max(0, first - overscan),
+      end: Math.min(source.itemCount() - 1, last + overscan),
+    };
+  };
+
+  let isRendered = false;
+  const range = linkedSignal(
     () => {
-      const strategy = currentStrategy();
-      const top = toStrategyOffset(clampedScrollTop());
-      const first = strategy.getFirstVisibleIndex(top);
-      const last = lastRowBelow(first, top, strategy);
-      const overscan = source.overscan();
-      return {
-        start: Math.max(0, first - overscan),
-        end: Math.min(source.itemCount() - 1, last + overscan),
-      };
+      const rows = rowsInView();
+      isRendered = true;
+      return rows;
     },
     // Most scroll events leave it as it is, and so can new items
     { equal: (a, b) => a.start === b.start && a.end === b.end },
@@ -175,5 +191,15 @@ export function createRowWindow(source: RowWindowSource): RowWindow {
     return Math.max(0, Math.min(opened.index, end + 1) - start);
   });
 
-  return { gap, placeholderRoom, rowsHeight, rowOffset, range, placeholderSlot };
+  return {
+    gap,
+    placeholderRoom,
+    rowsHeight,
+    rowOffset,
+    range: range.asReadonly(),
+    placeholderSlot,
+    followScroll: () => {
+      if (isRendered) range.set(untracked(rowsInView));
+    },
+  };
 }

@@ -267,7 +267,7 @@ class ContentOffsetViewportHostComponent {
 
 @Component({
   template: `
-    <vdnd-virtual-content [itemHeight]="50" [contentOffset]="400">
+    <vdnd-virtual-content [itemHeight]="50" [contentOffset]="contentOffset()">
       <ng-container *vdndVirtualFor="let item of items; trackBy: trackByFn">
         <div class="item" [attr.data-id]="item.id">{{ item.label }}</div>
       </ng-container>
@@ -278,6 +278,7 @@ class ContentOffsetViewportHostComponent {
 })
 class ContentOffsetPageHostComponent implements VdndScrollContainer {
   readonly items = offsetListItems();
+  readonly contentOffset = signal(400);
   readonly trackByFn = (_index: number, item: TestItem): string => item.key;
 
   // The page-level scroll container the content sits in
@@ -1321,6 +1322,31 @@ describe('VirtualForDirective (content offset)', () => {
       const fixture = TestBed.createComponent(ContentOffsetPageHostComponent);
       fixture.componentInstance.scrollTop.set(600);
       fixture.detectChanges();
+      fixture.detectChanges();
+
+      expect(renderedIds(fixture)).toEqual(itemIds(1, 13));
+      fixture.destroy();
+    });
+
+    // One of the app's own has only its scrollTop() to tell a scroll by
+    it('should render the rows a custom scroll container scrolls to', () => {
+      const fixture = TestBed.createComponent(ContentOffsetPageHostComponent);
+      fixture.componentInstance.scrollTop.set(600);
+      fixture.detectChanges();
+
+      fixture.componentInstance.scrollTop.set(900);
+      fixture.detectChanges();
+
+      expect(renderedIds(fixture)).toEqual(itemIds(7, 19));
+      fixture.destroy();
+    });
+
+    it('should render the rows that a new offset moves into view', () => {
+      const fixture = TestBed.createComponent(ContentOffsetPageHostComponent);
+      fixture.componentInstance.scrollTop.set(900);
+      fixture.detectChanges();
+
+      fixture.componentInstance.contentOffset.set(700);
       fixture.detectChanges();
 
       expect(renderedIds(fixture)).toEqual(itemIds(1, 13));

@@ -24,7 +24,12 @@ import { VDND_SCROLL_CONTAINER, VdndScrollContainer } from '../tokens/scroll-con
 import type { VirtualScrollStrategy } from '../models/virtual-scroll-strategy';
 import { createHeightStrategy } from '../strategies/strategy-binding';
 import { ContentHeaderDirective } from '../directives/content-header.directive';
-import { hasViewportChanges, ViewportChangeListeners } from '../utils/viewport-changes';
+import {
+  hasViewportChanges,
+  scrollTopForRows,
+  ViewportChangeListeners,
+  type ViewportListener,
+} from '../utils/viewport-changes';
 
 /**
  * A virtual content component that provides wrapper-based positioning
@@ -325,14 +330,14 @@ export class VirtualContentComponent implements VdndInFlowViewport, VdndScrollCo
   }
 
   /**
-   * Call `listener` after each change of what the parent scroll container shows (its scroll and
+   * Tell `listener` each change of what the parent scroll container shows (its scroll and
    * resizes, when it tells about them: a custom scroll container doesn't), and after each header
    * resize that moves the rows: before the browser paints them (`*vdndVirtualFor` renders its rows
    * there). Returns the unsubscribe.
    *
    * @internal
    */
-  onViewportChange(listener: () => void): () => void {
+  onViewportChange(listener: ViewportListener): () => void {
     const parent = this.#parentScrollContainer;
     const stopParent = hasViewportChanges(parent)
       ? parent.onViewportChange(listener)
@@ -355,6 +360,20 @@ export class VirtualContentComponent implements VdndInFlowViewport, VdndScrollCo
     if (this.headerDirective()) this.#updateRowsOffset();
     const parent = this.#parentScrollContainer;
     if (hasViewportChanges(parent)) parent.commitViewport();
+  }
+
+  /**
+   * scrollTop() for `*vdndVirtualFor`, which is told each new position of the parent scroll
+   * container (`onViewportChange`). It tracks where the list starts, and the position where the
+   * parent has the rows track it: without zone.js, or in a custom scroll container.
+   *
+   * @internal
+   */
+  scrollTopForRows(): number {
+    // A subclass can give the rows another position, as one of the parent can (createScrollArea)
+    if (this.scrollTop !== VirtualContentComponent.prototype.scrollTop) return this.scrollTop();
+    const scrollTop = scrollTopForRows(this.#parentScrollContainer);
+    return Math.max(0, scrollTop - this.effectiveContentOffset());
   }
 
   // ========== Private Methods ==========
@@ -395,7 +414,7 @@ export class VirtualContentComponent implements VdndInFlowViewport, VdndScrollCo
       this.#ngZone.runOutsideAngular(() => {
         observer = new ResizeObserver(() => {
           if (this.#updateRowsOffset()) {
-            this.#headerChanges.notify();
+            this.#headerChanges.render();
           }
         });
         observer.observe(dir.elementRef.nativeElement, { box: 'border-box' });

@@ -212,7 +212,6 @@ describe('DOM signal bindings', () => {
 
       expect(scrollTop()).toBe(400);
       expect(onCommit).toHaveBeenCalledTimes(1);
-      expect(onCommit).toHaveBeenCalledWith(400);
       expect(requestFrame).not.toHaveBeenCalled();
     });
 
@@ -242,7 +241,6 @@ describe('DOM signal bindings', () => {
       scrollTo(402);
 
       expect(onCommit).toHaveBeenCalledTimes(1);
-      expect(onCommit).toHaveBeenCalledWith(400);
     });
 
     it('should not commit a scroll below the threshold', () => {

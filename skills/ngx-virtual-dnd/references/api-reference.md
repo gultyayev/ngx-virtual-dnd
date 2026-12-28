@@ -97,7 +97,7 @@ Low-level virtual scroll container. Use with `DroppableDirective` for custom lay
 | `scrollTo` | `(position: number) => void` | Scroll to absolute position |
 | `scrollToIndex` | `(index: number) => void` | Scroll an item to the top of the list, at once even where the CSS scrolls smoothly. Goes by the items the list renders next, so call it right after changing them. The row is there after that render: focus it in `afterNextRender()` |
 | `scrollBy` | `(delta: number) => void` | Scroll by relative delta |
-| `getScrollTop` | `() => number` | Get current scroll position |
+| `getScrollTop` | `() => number` | Get current scroll position. Not a signal: to show it in a template, listen for `scroll` |
 | `getScrollHeight` | `() => number` | Get total scroll height |
 
 ---

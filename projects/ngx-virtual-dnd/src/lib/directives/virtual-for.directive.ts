@@ -40,7 +40,7 @@ import { createScrollRequest } from '../rendering/scroll-request';
 import { createRowWindow, PlaceholderGap } from '../rendering/row-window';
 import { rootElements, RowEntry, RowRenderer } from '../rendering/row-renderer';
 import { readScrollInset } from '../utils/scroll-insets';
-import { hasViewportChanges } from '../utils/viewport-changes';
+import { hasViewportChanges, scrollTopForRows } from '../utils/viewport-changes';
 
 /**
  * Context provided to the template for each virtual item.
@@ -282,7 +282,7 @@ export class VirtualForDirective<T> implements OnInit, OnDestroy {
     strategy: this.#strategy,
     itemCount: () => this.vdndVirtualForOf().length,
     overscan: () => this.vdndVirtualForOverscan(),
-    scrollTop: () => this.#scrollContainer.scrollTop() - this.#rowsTop(),
+    scrollTop: () => scrollTopForRows(this.#scrollContainer) - this.#rowsTop(),
     viewportHeight: () => this.#scrollContainer.containerHeight(),
     placeholderIndex: this.#placeholderIndex,
     placeholderHeight: () =>
@@ -292,9 +292,8 @@ export class VirtualForDirective<T> implements OnInit, OnDestroy {
   });
 
   /** Renders the rows of a scroll or resize that the scroll container tells, before it is painted */
-  readonly #renderNow = createFrameRender({
-    scrollTop: () => this.#scrollContainer.scrollTop(),
-    viewportHeight: () => this.#scrollContainer.containerHeight(),
+  readonly #frameRender = createFrameRender({
+    rowWindow: this.#rowWindow,
     strategy: this.#strategy,
     render: () => this.#updateViews(),
   });
@@ -511,7 +510,7 @@ export class VirtualForDirective<T> implements OnInit, OnDestroy {
     // container that doesn't tell about them leaves it to the effect.
     const scrollContainer = this.#scrollContainer;
     if (hasViewportChanges(scrollContainer)) {
-      this.#viewportChangeCleanup = scrollContainer.onViewportChange(this.#renderNow);
+      this.#viewportChangeCleanup = scrollContainer.onViewportChange(this.#frameRender);
     }
   }
 
@@ -645,8 +644,7 @@ export class VirtualForDirective<T> implements OnInit, OnDestroy {
     const rowsHeight = this.#rowWindow.rowsHeight();
 
     // Everything the rows and the placeholder are rendered from. While none of it changed there
-    // is nothing to do: a scroll within the rendered range (most scroll events), and the effect's
-    // run after #renderNow rendered a change in its scroll event.
+    // is nothing to do: the effect's run after #frameRender rendered a change in its scroll event.
     const rendered: readonly unknown[] = [
       items,
       start,

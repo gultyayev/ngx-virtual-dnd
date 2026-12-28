@@ -54,6 +54,7 @@ import {
 } from '../utils/scroll-insets';
 import { scrollAtOnce } from '../utils/scroll-at-once';
 import { noteScrollCall } from '../utils/scroll-calls';
+import { untrackedInZone } from '../utils/viewport-changes';
 
 // Record only the declarations we change. A later binding on the row takes precedence.
 function liftRow(style: CSSStyleDeclaration) {
@@ -424,12 +425,15 @@ export class VirtualScrollContainerComponent<T>
   /** Current scroll position */
   readonly #scrollTop = signal(0);
 
+  /** The same for the rows: every new position calls followScroll() */
+  readonly #scrollTopForRows = untrackedInZone(this.#scrollTop);
+
   /** Which rows to render and the gap the placeholder, laid out in flow, opens among them */
   readonly #rowWindow = createRowWindow({
     strategy: this.#strategy,
     itemCount: () => this.items().length,
     overscan: () => this.overscan(),
-    scrollTop: () => this.#scrollTop() - this.rowsTop(),
+    scrollTop: () => this.#scrollTopForRows() - this.rowsTop(),
     viewportHeight: () => this.effectiveHeight(),
     spaceBelow: () => this.rowsBottomSpace(),
     placeholderIndex: () => this.placeholderIndex(),
@@ -438,9 +442,8 @@ export class VirtualScrollContainerComponent<T>
   });
 
   /** Renders the rows of a scroll or resize that the browser tells, before it paints it */
-  readonly #renderNow = createFrameRender({
-    scrollTop: () => this.#scrollTop(),
-    viewportHeight: () => this.effectiveHeight(),
+  readonly #frameRender = createFrameRender({
+    rowWindow: this.#rowWindow,
     strategy: this.#strategy,
     render: () => this.#render(),
   });
@@ -735,7 +738,8 @@ export class VirtualScrollContainerComponent<T>
       height: this.#measuredHeight,
       minDeltaPx: 1,
       scrollTop: this.#scrollTop,
-      onCommit: this.#renderNow,
+      onMove: this.#frameRender.follow,
+      onCommit: this.#frameRender.render,
     });
 
     // Scroll listener outside Angular zone: a template event binding would mark the component
@@ -745,7 +749,8 @@ export class VirtualScrollContainerComponent<T>
       ngZone: this.#ngZone,
       scrollTop: this.#scrollTop,
       thresholdPx: 5,
-      onCommit: this.#renderNow,
+      onMove: this.#frameRender.follow,
+      onCommit: this.#frameRender.render,
     });
   }
 
@@ -1077,16 +1082,22 @@ export class VirtualScrollContainerComponent<T>
     const element = this.#elementRef.nativeElement;
     element.scrollTop = position;
     noteScrollCall(element);
-    // Store where the browser actually scrolled. It clamps to the scrollable range, and if that
-    // leaves the element where it was, no scroll event arrives to correct an out-of-range value.
-    this.#scrollTop.set(element.scrollTop);
+    this.#commitScrollTop();
   }
 
   /** Like scrollTo(), but it doesn't scroll smoothly where the page's CSS asks for that. */
   #scrollAtOnce(position: number): void {
-    const element = this.#elementRef.nativeElement;
-    scrollAtOnce(element, { top: position });
-    this.#scrollTop.set(element.scrollTop);
+    scrollAtOnce(this.#elementRef.nativeElement, { top: position });
+    this.#commitScrollTop();
+  }
+
+  /**
+   * Store where the browser actually scrolled. It clamps to the scrollable range, and if that
+   * leaves the element where it was, no scroll event arrives to correct an out-of-range value.
+   */
+  #commitScrollTop(): void {
+    this.#scrollTop.set(this.#elementRef.nativeElement.scrollTop);
+    this.#rowWindow.followScroll();
   }
 
   /**

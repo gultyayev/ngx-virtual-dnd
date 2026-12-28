@@ -4,6 +4,7 @@ import { VDND_VIRTUAL_VIEWPORT } from '../tokens/virtual-viewport.token';
 import type { AutoScrollConfig } from '../services/auto-scroll.service';
 import { createScrollArea } from '../utils/scroll-area';
 import { validScrollInset } from '../utils/scroll-insets';
+import type { ViewportListener } from '../utils/viewport-changes';
 
 /**
  * Directive that marks an element as a scrollable container for virtual scrolling.
@@ -110,7 +111,7 @@ export class ScrollableDirective implements VdndScrollContainer, OnInit {
   protected readonly coveredBottom = computed(() => validScrollInset(this.scrollInsetBottom()));
 
   /** The scroll position and height, autoscroll and insets of this element */
-  readonly #scrollArea = createScrollArea('vdnd-scroll', this);
+  readonly #scrollArea = createScrollArea('vdnd-scroll', this, ScrollableDirective);
 
   // ========== VdndScrollContainer Implementation ==========
 
@@ -127,13 +128,13 @@ export class ScrollableDirective implements VdndScrollContainer, OnInit {
   }
 
   /**
-   * Call `listener` after each scroll position this container commits in its scroll event, and
+   * Tell `listener` each scroll position this container commits in its scroll event, and
    * each size or restored scroll position its ResizeObserver reports: before the browser paints
    * them (`*vdndVirtualFor` renders its rows there). Returns the unsubscribe.
    *
    * @internal
    */
-  onViewportChange(listener: () => void): () => void {
+  onViewportChange(listener: ViewportListener): () => void {
     return this.#scrollArea.viewportChanges.onViewportChange(listener);
   }
 
@@ -145,6 +146,15 @@ export class ScrollableDirective implements VdndScrollContainer, OnInit {
    */
   commitViewport(): void {
     this.#scrollArea.commit();
+  }
+
+  /**
+   * scrollTop() for `*vdndVirtualFor`, which is told each new position (`onViewportChange`).
+   *
+   * @internal
+   */
+  scrollTopForRows(): number {
+    return this.#scrollArea.scrollTopForRows();
   }
 
   // ========== Additional API ==========

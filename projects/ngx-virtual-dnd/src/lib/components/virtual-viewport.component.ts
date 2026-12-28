@@ -21,6 +21,7 @@ import { VDND_SCROLL_CONTAINER, VdndScrollContainer } from '../tokens/scroll-con
 import type { AutoScrollConfig } from '../services/auto-scroll.service';
 import { createScrollArea } from '../utils/scroll-area';
 import { validScrollInset } from '../utils/scroll-insets';
+import type { ViewportListener } from '../utils/viewport-changes';
 import type { VirtualScrollStrategy } from '../models/virtual-scroll-strategy';
 import { createHeightStrategy } from '../strategies/strategy-binding';
 
@@ -191,7 +192,7 @@ export class VirtualViewportComponent implements VdndVirtualViewport, VdndScroll
   protected readonly rowsBottomSpace = computed(() => validScrollInset(this.scrollInsetBottom()));
 
   /** The scroll position and height, autoscroll and insets of this element */
-  readonly #scrollArea = createScrollArea('vdnd-viewport', this);
+  readonly #scrollArea = createScrollArea('vdnd-viewport', this, VirtualViewportComponent);
 
   // ========== Strategy ==========
 
@@ -281,13 +282,13 @@ export class VirtualViewportComponent implements VdndVirtualViewport, VdndScroll
   }
 
   /**
-   * Call `listener` after each scroll position this viewport commits in its scroll event, and
+   * Tell `listener` each scroll position this viewport commits in its scroll event, and
    * each size or restored scroll position its ResizeObserver reports: before the browser paints
    * them (`*vdndVirtualFor` renders its rows there). Returns the unsubscribe.
    *
    * @internal
    */
-  onViewportChange(listener: () => void): () => void {
+  onViewportChange(listener: ViewportListener): () => void {
     return this.#scrollArea.viewportChanges.onViewportChange(listener);
   }
 
@@ -299,6 +300,15 @@ export class VirtualViewportComponent implements VdndVirtualViewport, VdndScroll
    */
   commitViewport(): void {
     this.#scrollArea.commit();
+  }
+
+  /**
+   * scrollTop() for `*vdndVirtualFor`, which is told each new position (`onViewportChange`).
+   *
+   * @internal
+   */
+  scrollTopForRows(): number {
+    return this.#scrollArea.scrollTopForRows();
   }
 
   // ========== Lifecycle ==========

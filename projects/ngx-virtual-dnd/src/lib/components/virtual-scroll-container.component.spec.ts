@@ -1,10 +1,14 @@
 import type { Mock } from 'vitest';
 import {
+  AfterContentInit,
   ApplicationRef,
   ChangeDetectionStrategy,
   ChangeDetectorRef,
   Component,
+  computed,
   Directive,
+  effect,
+  ElementRef,
   inject,
   input,
   OnDestroy,
@@ -3004,6 +3008,102 @@ class ConditionalRowsHostComponent extends MeasuredRowsHost {
   imports: [LegacyTemplateListComponent],
 })
 class LegacyTemplateMeasuredHostComponent extends MeasuredRowsHost {}
+
+/** Scrolls a list before it first reads its scroll position */
+@Directive({ selector: '[vdndTestScrolledBefore]' })
+class ScrolledBeforeDirective implements AfterContentInit {
+  readonly #list = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+
+  ngAfterContentInit(): void {
+    const serverRows = document.createElement('div');
+    serverRows.style.height = '5000px';
+    this.#list.append(serverRows);
+    this.#list.style.height = '300px';
+    this.#list.scrollTop = 2000;
+  }
+}
+
+@Component({
+  template: `
+    <ng-template #row let-id>
+      <div class="item" style="height:50px" [attr.data-draggable-id]="id">{{ id }}</div>
+    </ng-template>
+    <vdnd-virtual-scroll
+      vdndTestScrolledBefore
+      [items]="rows"
+      [itemHeight]="50"
+      [containerHeight]="300"
+      [itemIdFn]="idOf"
+      [itemTemplate]="row"
+    />
+  `,
+  imports: [ScrolledBeforeDirective, VirtualScrollContainerComponent],
+})
+class ScrolledBeforeHostComponent {
+  readonly rows = Array.from({ length: 100 }, (_, i) => `row-${i}`);
+  readonly idOf = (id: string): string => id;
+}
+
+// Server-rendered, the list can be scrolled before the app starts in the browser
+it('VirtualScrollContainerComponent renders the rows where it is already scrolled to', async () => {
+  const fixture = TestBed.createComponent(ScrolledBeforeHostComponent);
+  await fixture.whenStable();
+  const list: HTMLElement = fixture.nativeElement.querySelector('vdnd-virtual-scroll');
+
+  expect(list.scrollTop).toBe(2000);
+  expect(list.querySelector('.item')?.textContent).toBe('row-37');
+  expect(list.querySelector('[data-draggable-id="row-45"]')).not.toBeNull();
+  fixture.destroy();
+});
+
+/** A page that shows its list from the top whenever its filter changes */
+@Component({
+  template: `
+    <ng-template #row let-id>
+      <div class="item" style="height:50px" [attr.data-draggable-id]="id">{{ id }}</div>
+    </ng-template>
+    <vdnd-virtual-scroll
+      [items]="rows()"
+      [itemHeight]="50"
+      [containerHeight]="300"
+      [itemIdFn]="idOf"
+      [itemTemplate]="row"
+    />
+  `,
+  imports: [VirtualScrollContainerComponent],
+})
+class FilteredHostComponent {
+  readonly filter = signal('');
+  readonly rows = computed(() =>
+    Array.from({ length: 100 }, (_, i) => `row-${i}`).filter((id) => id.includes(this.filter())),
+  );
+  readonly idOf = (id: string): string => id;
+  readonly list = viewChild.required(VirtualScrollContainerComponent);
+
+  constructor() {
+    // Runs for the first time before the template has set the inputs of the list
+    effect(() => {
+      this.filter();
+      this.list().scrollTo(0);
+    });
+  }
+}
+
+it('VirtualScrollContainerComponent can be scrolled before its first render', async () => {
+  const fixture = TestBed.createComponent(FilteredHostComponent);
+  await fixture.whenStable();
+  const list: HTMLElement = fixture.nativeElement.querySelector('vdnd-virtual-scroll');
+  expect(list.querySelector('.item')?.textContent).toBe('row-0');
+
+  list.scrollTop = 2000;
+  await expect.poll(() => list.querySelector('.item')?.textContent).toBe('row-37');
+  fixture.componentInstance.filter.set('7');
+  await fixture.whenStable();
+
+  expect(list.scrollTop).toBe(0);
+  expect(list.querySelector('.item')?.textContent).toBe('row-7');
+  fixture.destroy();
+});
 
 describe('VirtualScrollContainerComponent (measured rows)', () => {
   let fixture: ComponentFixture<MeasuredRowsHost>;

@@ -1,4 +1,4 @@
-import { signal } from '@angular/core';
+import { computed, signal, untracked } from '@angular/core';
 import type { VirtualScrollStrategy } from '../models/virtual-scroll-strategy';
 import { DynamicHeightStrategy } from '../strategies/dynamic-height.strategy';
 import { FixedHeightStrategy } from '../strategies/fixed-height.strategy';
@@ -107,6 +107,55 @@ describe('createRowWindow', () => {
 
       scrollTop.set(150);
       expect(rows.range()).toEqual({ start: 3, end: 7 });
+    });
+
+    it('goes by a scroll position it does not track once told of it', () => {
+      const scrollTop = signal(100);
+      const rows = windowOf(strategyOf(30), { scrollTop: () => untracked(scrollTop) });
+      let reads = 0;
+      const seen = computed(() => (reads++, rows.range()));
+      seen();
+
+      // Within the row: nothing that reads the range has to look again
+      scrollTop.set(140);
+      rows.followScroll();
+      expect(seen()).toEqual({ start: 2, end: 6 });
+      expect(reads).toBe(1);
+
+      scrollTop.set(150);
+      rows.followScroll();
+      expect(seen()).toEqual({ start: 3, end: 7 });
+      expect(reads).toBe(2);
+    });
+
+    it('leaves a scroll position told before the first render to that render', () => {
+      const scrollTop = signal(0);
+      const itemCount = vi.fn(() => 30);
+      const rows = windowOf(strategyOf(30), { scrollTop: () => untracked(scrollTop), itemCount });
+
+      // As when the list is created: its inputs have no values yet to read
+      scrollTop.set(100);
+      rows.followScroll();
+      expect(itemCount).not.toHaveBeenCalled();
+
+      expect(rows.range()).toEqual({ start: 2, end: 6 });
+    });
+
+    it('goes by the scroll position there is when something else changes the range', () => {
+      const scrollTop = signal(100);
+      const viewportHeight = signal(200);
+      const rows = windowOf(strategyOf(30), {
+        scrollTop: () => untracked(scrollTop),
+        viewportHeight,
+      });
+      rows.range();
+
+      scrollTop.set(140);
+      rows.followScroll();
+      // The rows from 140px to 310px: at 100px, row 6 would be the spare below them
+      viewportHeight.set(170);
+
+      expect(rows.range()).toEqual({ start: 2, end: 6 });
     });
 
     it('moves the first row at the end of the list, where the last one stays', () => {

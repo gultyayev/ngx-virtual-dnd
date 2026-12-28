@@ -78,7 +78,7 @@ Low-level virtual scroller. Place it inside an element with `vdndDroppable`. See
 | `scrollTo`        | `(position: number) => void` | Scroll to an absolute offset                                                       |
 | `scrollToIndex`   | `(index: number) => void`    | Scroll an item to the top of the list, at once even where the CSS scrolls smoothly |
 | `scrollBy`        | `(delta: number) => void`    | Scroll by a relative amount                                                        |
-| `getScrollTop`    | `() => number`               | Current scroll offset                                                              |
+| `getScrollTop`    | `() => number`               | Current scroll offset. Not a signal: to show it in a template, listen for `scroll` |
 | `getScrollHeight` | `() => number`               | Total scroll height                                                                |
 
 Get the instance with `viewChild(VirtualScrollContainerComponent)`. You can call `scrollToIndex()` right after changing the items: the list goes by the ones it renders next. The item's row is there after that render, so focus it in `afterNextRender()`.

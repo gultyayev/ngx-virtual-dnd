@@ -14,7 +14,7 @@ export interface HeightBinding {
    * then, a list shown for the first time, or one with a max-height whose rows just rendered, has
    * the height it had before. A hidden element keeps what it showed.
    *
-   * It doesn't call `onCommit`, which those reports still do.
+   * It calls `onMove`, but not `onCommit`, which those reports still do.
    */
   commit(): void;
   /** Stop following the element. */
@@ -23,7 +23,8 @@ export interface HeightBinding {
 
 /**
  * Keep `scrollTop` in step with the element's scroll position: committed in the scroll event
- * itself, after a move of `thresholdPx` or more, and handed to `onCommit` right away.
+ * itself, after a move of `thresholdPx` or more, and handed to `onCommit` right away. `onMove` hears
+ * of each position before that, and of the first one: a list goes by it without tracking the signal.
  *
  * Browsers dispatch scroll events once per frame, in the frame whose scroll position they report,
  * before its animation frame callbacks, layout and paint. Whatever `onCommit` renders therefore
@@ -37,9 +38,10 @@ export function bindScrollTopSignal(options: {
   ngZone: NgZone;
   scrollTop: WritableSignal<number>;
   thresholdPx?: number;
-  onCommit?: (scrollTop: number) => void;
+  onMove?: () => void;
+  onCommit?: () => void;
 }): () => void {
-  const { element, ngZone, scrollTop, thresholdPx = 5, onCommit } = options;
+  const { element, ngZone, scrollTop, thresholdPx = 5, onMove, onCommit } = options;
 
   // The threshold is measured from the signal, which is also set elsewhere (a resize re-reads the
   // offset, programmatic scrolls set it), and from this listener's last commit: those who set the
@@ -53,7 +55,8 @@ export function bindScrollTopSignal(options: {
     }
     committed = currentScrollTop;
     scrollTop.set(currentScrollTop);
-    onCommit?.(currentScrollTop);
+    onMove?.();
+    onCommit?.();
   };
 
   ngZone.runOutsideAngular(() => {
@@ -61,6 +64,7 @@ export function bindScrollTopSignal(options: {
   });
 
   scrollTop.set(committed);
+  onMove?.();
 
   return () => {
     element.removeEventListener('scroll', onScroll);
@@ -81,7 +85,8 @@ export function bindScrollTopSignal(options: {
  * The observer reports after the frame's layout and before its paint, so whatever `onCommit`
  * renders for a changed height or scroll position shows in that frame. Left to the change
  * detection the signal change schedules, a list shown again paints its first frame with the rows
- * it had while hidden (none in view), and a taller one with no rows where it grew.
+ * it had while hidden (none in view), and a taller one with no rows where it grew. `onMove` hears of
+ * a changed scroll position, as with `bindScrollTopSignal`.
  */
 export function bindResizeObserverHeightSignal(options: {
   element: HTMLElement;
@@ -89,9 +94,10 @@ export function bindResizeObserverHeightSignal(options: {
   height: WritableSignal<number>;
   minDeltaPx?: number;
   scrollTop?: WritableSignal<number>;
+  onMove?: () => void;
   onCommit?: () => void;
 }): HeightBinding {
-  const { element, ngZone, height, minDeltaPx = 1, scrollTop, onCommit } = options;
+  const { element, ngZone, height, minDeltaPx = 1, scrollTop, onMove, onCommit } = options;
   let observer: ResizeObserver | null = null;
   /** Whether commit() took over something `onCommit` has yet to hear of */
   let isUntold = false;
@@ -106,7 +112,10 @@ export function bindResizeObserverHeightSignal(options: {
     const isResized = Math.abs(nextHeight - height()) > minDeltaPx;
     if (isResized) height.set(nextHeight);
     const isScrolled = scrollTop !== undefined && element.scrollTop !== scrollTop();
-    if (isScrolled) scrollTop.set(element.scrollTop);
+    if (isScrolled) {
+      scrollTop.set(element.scrollTop);
+      onMove?.();
+    }
     return { isResized, isScrolled };
   };
 
