@@ -49,7 +49,7 @@ const LISTS = [
               let last = last;
               itemHeight: estimate() ?? 50;
               dynamicItemHeight: estimate() !== null;
-              trackBy: trackById;
+              itemIdFn: idOf;
               stickyItemIds: stickyIds();
               droppableId: 'list'
             "
@@ -70,7 +70,7 @@ const LISTS = [
           <div
             *vdndVirtualFor="
               let id of ids;
-              trackBy: trackById;
+              itemIdFn: idOf;
               stickyItemIds: stickyIds();
               droppableId: 'list'
             "
@@ -90,7 +90,7 @@ const LISTS = [
             <div
               *vdndVirtualFor="
                 let id of ids;
-                trackBy: trackById;
+                itemIdFn: idOf;
                 stickyItemIds: stickyIds();
                 droppableId: 'list'
               "
@@ -125,7 +125,6 @@ class StickyRowsHostComponent {
   readonly list = signal<(typeof LISTS)[number]>('vdnd-virtual-scroll');
   readonly ids = Array.from({ length: 100 }, (_, i) => `${i}`);
   readonly idOf = (id: string): string => id;
-  readonly trackById = (_index: number, id: string): string => id;
   readonly stickyIds = signal(['22']);
   readonly controlFlow = signal(false);
   /** The list measures its rows, and counts those it has not rendered yet at this height */
@@ -292,7 +291,7 @@ describe.each(LISTS)('sticky rows (%s)', (list) => {
     } @else {
       <vdnd-virtual-viewport class="scroller" [itemHeight]="50">
         <div
-          *vdndVirtualFor="let id of ids(); trackBy: trackById; stickyItemIds: stickyIds()"
+          *vdndVirtualFor="let id of ids(); itemIdFn: idOf; stickyItemIds: stickyIds()"
           class="row"
           [attr.data-draggable-id]="id"
           [animate.leave]="deleted() === id ? 'fade' : ''"
@@ -325,7 +324,6 @@ class FadingRowsHostComponent {
   readonly stickyIds = signal(['2']);
   readonly deleted = signal('');
   readonly idOf = (id: string): string => id;
-  readonly trackById = (_index: number, id: string): string => id;
 }
 
 it.each(['vdnd-virtual-scroll', 'vdnd-virtual-viewport'])(

@@ -7,7 +7,7 @@ import {
 } from '../tokens/animation-config.token';
 import { MotionPreference } from './motion-preference';
 
-/** A rendered element and the identity it currently represents (trackBy key). */
+/** A rendered element and the identity it currently represents (its item's ID). */
 export type ShiftAnimationEntry = readonly [key: unknown, element: HTMLElement];
 
 /** What a list hands its shift animator. */

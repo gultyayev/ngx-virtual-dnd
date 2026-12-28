@@ -101,7 +101,7 @@ const createRows = (list: string, count: number, height: (index: number) => numb
         [dynamicItemHeight]="true"
         (drop)="onDrop($event)"
       >
-        <ng-container *vdndVirtualFor="let row of viewport(); trackBy: trackById">
+        <ng-container *vdndVirtualFor="let row of viewport(); itemIdFn: idOf">
           <div class="tc-row" [style.height.px]="row.height" [vdndDraggable]="row.id">
             {{ row.id }}
           </div>
@@ -115,7 +115,7 @@ const createRows = (list: string, count: number, height: (index: number) => numb
           [dynamicItemHeight]="true"
           (drop)="onDrop($event)"
         >
-          <ng-container *vdndVirtualFor="let row of page(); trackBy: trackById">
+          <ng-container *vdndVirtualFor="let row of page(); itemIdFn: idOf">
             <div class="tc-row" [style.height.px]="row.height" [vdndDraggable]="row.id">
               {{ row.id }}
             </div>
@@ -197,7 +197,6 @@ export class TallCardDemoComponent {
   protected readonly lastDrop = signal('');
 
   protected readonly idOf = (row: Row): string => row.id;
-  protected readonly trackById = (_index: number, row: Row): string => row.id;
 
   protected onDrop(event: DropEvent): void {
     this.lastDrop.set(`${event.destination.droppableId}:${event.destination.index}`);

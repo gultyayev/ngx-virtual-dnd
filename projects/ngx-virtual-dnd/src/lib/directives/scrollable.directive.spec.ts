@@ -273,7 +273,7 @@ describe('ScrollableDirective', () => {
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <vdnd-virtual-content [itemHeight]="50">
-      <ng-container *vdndVirtualFor="let item of items; trackBy: trackByKey; droppableId: 'outer'">
+      <ng-container *vdndVirtualFor="let item of items; itemIdFn: itemId; droppableId: 'outer'">
         <div class="row">
           @if (item.key === 'k0') {
             <div vdndScrollable style="height: 100px; overflow: auto">
@@ -281,7 +281,7 @@ describe('ScrollableDirective', () => {
                 *vdndVirtualFor="
                   let sub of subs;
                   itemHeight: 20;
-                  trackBy: trackByKey;
+                  itemIdFn: itemId;
                   droppableId: 'inner'
                 "
               >
@@ -299,7 +299,7 @@ describe('ScrollableDirective', () => {
 class NestedListHostComponent implements VdndScrollContainer {
   readonly items = Array.from({ length: 30 }, (_, i) => ({ key: `k${i}` }));
   readonly subs = Array.from({ length: 5 }, (_, i) => ({ key: `s${i}` }));
-  readonly trackByKey = (_index: number, item: { key: string }): string => item.key;
+  readonly itemId = (item: { key: string }): string => item.key;
   readonly scrollTop = signal(0);
   readonly containerHeight = signal(300);
   readonly nativeElement = document.createElement('div');
@@ -377,7 +377,7 @@ class PanelDirective extends ScrollableDirective {
   template: `
     <div vdndTestPanel>
       <div class="content" style="height: 200px; overflow: auto">
-        <ng-container *vdndVirtualFor="let id of ids; trackBy: trackBy; itemHeight: 50">
+        <ng-container *vdndVirtualFor="let id of ids; itemIdFn: itemId; itemHeight: 50">
           <div class="row" style="height: 50px">{{ id }}</div>
         </ng-container>
       </div>
@@ -387,7 +387,7 @@ class PanelDirective extends ScrollableDirective {
 })
 class PanelHostComponent {
   readonly ids = Array.from({ length: 100 }, (_, i) => `${i}`);
-  readonly trackBy = (_index: number, id: string): string => id;
+  readonly itemId = (id: string): string => id;
 }
 
 describe('ScrollableDirective (subclass)', () => {

@@ -167,7 +167,7 @@ class RecyclingVirtualScrollHostComponent {
 @Component({
   template: `
     <vdnd-virtual-viewport [itemHeight]="50">
-      <ng-container *vdndVirtualFor="let row of rows(); trackBy: trackById">
+      <ng-container *vdndVirtualFor="let row of rows(); itemIdFn: rowId">
         <div class="row" [attr.data-id]="row.id">{{ row.id }}</div>
       </ng-container>
     </vdnd-virtual-viewport>
@@ -176,13 +176,13 @@ class RecyclingVirtualScrollHostComponent {
 })
 class ViewportHostComponent {
   readonly rows = signal(ROWS);
-  readonly trackById = (_index: number, row: Row): string => row.id;
+  readonly rowId = (row: Row): string => row.id;
 }
 
 @Component({
   template: `
     <div class="scroller" vdndScrollable style="height:300px; overflow:auto">
-      <ng-container *vdndVirtualFor="let row of rows(); itemHeight: 50; trackBy: trackById">
+      <ng-container *vdndVirtualFor="let row of rows(); itemHeight: 50; itemIdFn: rowId">
         <div class="row" [attr.data-id]="row.id">{{ row.id }}</div>
       </ng-container>
     </div>
@@ -191,13 +191,13 @@ class ViewportHostComponent {
 })
 class ScrollableHostComponent {
   readonly rows = signal(ROWS);
-  readonly trackById = (_index: number, row: Row): string => row.id;
+  readonly rowId = (row: Row): string => row.id;
 }
 
 @Component({
   template: `
     <vdnd-virtual-viewport [itemHeight]="50">
-      <ng-container *vdndVirtualFor="let row of rows(); trackBy: trackById">
+      <ng-container *vdndVirtualFor="let row of rows(); itemIdFn: rowId">
         <div class="row" [attr.data-id]="row.id">{{ row.id }}</div>
       </ng-container>
     </vdnd-virtual-viewport>
@@ -207,9 +207,9 @@ class ScrollableHostComponent {
 class CountingViewportHostComponent {
   readonly rows = signal(ROWS);
   /** Track keys computed: the list computes one per row each time it reconciles its rows */
-  trackCalls = 0;
-  readonly trackById = (_index: number, row: Row): string => {
-    this.trackCalls++;
+  idCalls = 0;
+  readonly rowId = (row: Row): string => {
+    this.idCalls++;
     return row.id;
   };
 }
@@ -218,7 +218,7 @@ class CountingViewportHostComponent {
   template: `
     <div class="scroller" vdndScrollable style="height:300px; overflow:auto">
       @if (shown()) {
-        <ng-container *vdndVirtualFor="let row of rows(); itemHeight: 50; trackBy: trackById">
+        <ng-container *vdndVirtualFor="let row of rows(); itemHeight: 50; itemIdFn: rowId">
           <div class="row" [attr.data-id]="row.id">{{ row.id }}</div>
         </ng-container>
       }
@@ -229,14 +229,14 @@ class CountingViewportHostComponent {
 class RemovableListHostComponent {
   readonly rows = signal(ROWS);
   readonly shown = signal(true);
-  readonly trackById = (_index: number, row: Row): string => row.id;
+  readonly rowId = (row: Row): string => row.id;
 }
 
 @Component({
   template: `
     <div class="scroller" vdndScrollable style="height:300px; overflow:auto">
       <vdnd-virtual-content [itemHeight]="50">
-        <ng-container *vdndVirtualFor="let row of rows(); trackBy: trackById">
+        <ng-container *vdndVirtualFor="let row of rows(); itemIdFn: rowId">
           <div class="row" [attr.data-id]="row.id">{{ row.id }}</div>
         </ng-container>
       </vdnd-virtual-content>
@@ -246,7 +246,7 @@ class RemovableListHostComponent {
 })
 class VirtualContentHostComponent {
   readonly rows = signal(ROWS);
-  readonly trackById = (_index: number, row: Row): string => row.id;
+  readonly rowId = (row: Row): string => row.id;
 }
 
 @Component({
@@ -254,7 +254,7 @@ class VirtualContentHostComponent {
     <div class="scroller" vdndScrollable style="height:300px; overflow:auto">
       <vdnd-virtual-content [itemHeight]="50">
         <h3 vdndContentHeader>Today</h3>
-        <ng-container *vdndVirtualFor="let row of rows(); trackBy: trackById">
+        <ng-container *vdndVirtualFor="let row of rows(); itemIdFn: rowId">
           <div class="row" [attr.data-id]="row.id">{{ row.id }}</div>
         </ng-container>
       </vdnd-virtual-content>
@@ -269,7 +269,7 @@ class VirtualContentHostComponent {
 })
 class VirtualContentHeaderHostComponent {
   readonly rows = signal(ROWS);
-  readonly trackById = (_index: number, row: Row): string => row.id;
+  readonly rowId = (row: Row): string => row.id;
 }
 
 const originalResizeObserver = globalThis.ResizeObserver;
@@ -390,7 +390,7 @@ describe('reconciling the rows of *vdndVirtualFor', () => {
     const fixture = setUp(CountingViewportHostComponent);
     const host = fixture.componentInstance;
     const scroller = query(fixture, 'vdnd-virtual-viewport');
-    host.trackCalls = 0;
+    host.idCalls = 0;
 
     // 20px, then 40px down: rows 0-6 are in view, and rows 0-9 still cover them
     scroll(scroller, 20);
@@ -398,21 +398,21 @@ describe('reconciling the rows of *vdndVirtualFor', () => {
     fixture.detectChanges();
 
     expect(renderedIds(fixture)).toEqual(rowIds(0, 9));
-    expect(host.trackCalls).toBe(0);
+    expect(host.idCalls).toBe(0);
     fixture.destroy();
   });
 
   it('reconciles them once for a scroll that changes the rendered rows', () => {
     const fixture = setUp(CountingViewportHostComponent);
     const host = fixture.componentInstance;
-    host.trackCalls = 0;
+    host.idCalls = 0;
 
     // Rendered in the scroll event; the change detection it schedules finds nothing to do
     scroll(query(fixture, 'vdnd-virtual-viewport'), 5000);
     fixture.detectChanges();
 
     expect(renderedIds(fixture)).toEqual(rowIds(97, 109));
-    expect(host.trackCalls).toBe(13);
+    expect(host.idCalls).toBe(13);
     fixture.destroy();
   });
 

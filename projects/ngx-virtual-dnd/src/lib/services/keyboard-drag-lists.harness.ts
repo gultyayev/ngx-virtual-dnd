@@ -99,7 +99,7 @@ class OwnScrollDirective implements VdndScrollContainer {
             [dynamicItemHeight]="measured()"
             [scrollInsetTop]="covered()"
           >
-            <ng-container *vdndVirtualFor="let row of rows(); trackBy: trackBy">
+            <ng-container *vdndVirtualFor="let row of rows(); itemIdFn: idOf">
               <div [vdndDraggable]="row.id" [style.height.px]="row.height"></div>
             </ng-container>
           </vdnd-virtual-viewport>
@@ -119,7 +119,7 @@ class OwnScrollDirective implements VdndScrollContainer {
               [itemHeight]="estimate()"
               [dynamicItemHeight]="measured()"
             >
-              <ng-container *vdndVirtualFor="let row of rows(); trackBy: trackBy">
+              <ng-container *vdndVirtualFor="let row of rows(); itemIdFn: idOf">
                 <div [vdndDraggable]="row.id" [style.height.px]="row.height"></div>
               </ng-container>
             </vdnd-virtual-content>
@@ -137,7 +137,7 @@ class OwnScrollDirective implements VdndScrollContainer {
             <ng-container
               *vdndVirtualFor="
                 let row of rows();
-                trackBy: trackBy;
+                itemIdFn: idOf;
                 itemHeight: estimate();
                 dynamicItemHeight: measured()
               "
@@ -156,7 +156,7 @@ class OwnScrollDirective implements VdndScrollContainer {
             <ng-container
               *vdndVirtualFor="
                 let row of rows();
-                trackBy: trackBy;
+                itemIdFn: idOf;
                 itemHeight: estimate();
                 dynamicItemHeight: measured()
               "
@@ -234,7 +234,6 @@ class ListOfRows {
   readonly gap = signal(0);
   readonly idOf = (row: Row): string => row.id;
   onDrop = (event: DropEvent): void => reorderItems(event, this.rows);
-  readonly trackBy = (_index: number, row: Row): string => row.id;
 }
 
 /**

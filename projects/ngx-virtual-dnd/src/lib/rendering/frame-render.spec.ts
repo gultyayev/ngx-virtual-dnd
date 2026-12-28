@@ -38,7 +38,7 @@ const LISTS = [
         @case ('vdndScrollable') {
           <div class="scroller" vdndScrollable vdndDroppable="list">
             <div
-              *vdndVirtualFor="let id of ids; itemHeight: 40; trackBy: trackById"
+              *vdndVirtualFor="let id of ids; itemHeight: 40; itemIdFn: idOf"
               class="row"
               [vdndDraggable]="id"
             ></div>
@@ -47,7 +47,7 @@ const LISTS = [
         @case ('vdnd-virtual-viewport') {
           <vdnd-virtual-viewport class="scroller" vdndDroppable="list" [itemHeight]="40">
             <div
-              *vdndVirtualFor="let id of ids; trackBy: trackById"
+              *vdndVirtualFor="let id of ids; itemIdFn: idOf"
               class="row"
               [vdndDraggable]="id"
             ></div>
@@ -57,7 +57,7 @@ const LISTS = [
           <div class="scroller" vdndScrollable>
             <vdnd-virtual-content vdndDroppable="list" [itemHeight]="40">
               <div
-                *vdndVirtualFor="let id of ids; trackBy: trackById"
+                *vdndVirtualFor="let id of ids; itemIdFn: idOf"
                 class="row"
                 [vdndDraggable]="id"
               ></div>
@@ -91,7 +91,6 @@ class ListHostComponent {
   readonly list = signal<(typeof LISTS)[number]>('vdnd-virtual-scroll');
   readonly ids = Array.from({ length: 100 }, (_, i) => `${i}`);
   readonly idOf = (id: string): string => id;
-  readonly trackById = (_index: number, id: string): string => id;
 }
 
 describe('a drag that scrolls its list', () => {

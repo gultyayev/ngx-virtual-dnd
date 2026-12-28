@@ -65,7 +65,7 @@ const createRows = (prefix: string, name: string, count: number): Row[] =>
             data-testid="nested-column"
             (drop)="onDrop($event)"
           >
-            <ng-container *vdndVirtualFor="let row of column(); itemHeight: 50; trackBy: trackById">
+            <ng-container *vdndVirtualFor="let row of column(); itemHeight: 50; itemIdFn: rowId">
               <div class="item" [vdndDraggable]="row.id" [vdndDraggableData]="row">
                 <div class="item-inner">
                   <span class="item-text">{{ row.name }}</span>
@@ -281,8 +281,6 @@ export class NestedScrollDemoComponent {
   readonly inner = signal<Row[]>(createRows('inner', 'Inner row', 40));
   readonly side = signal<Row[]>(createRows('side', 'Side row', 40));
   readonly plain = signal<Row[]>(createRows('plain', 'Plain row', 20));
-
-  readonly trackById = (_index: number, row: Row): string => row.id;
   readonly rowId = (row: Row): string => row.id;
 
   onDrop(event: DropEvent): void {

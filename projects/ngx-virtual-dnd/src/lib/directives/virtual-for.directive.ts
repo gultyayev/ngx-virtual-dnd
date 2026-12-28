@@ -91,7 +91,7 @@ function isPositioned(element: Element): boolean {
  * Inside a viewport component (itemHeight and droppableId inherited automatically):
  * ```html
  * <vdnd-virtual-viewport [itemHeight]="50" style="height: 400px">
- *   <ng-container *vdndVirtualFor="let item of items(); trackBy: trackById">
+ *   <ng-container *vdndVirtualFor="let item of items(); itemIdFn: itemId">
  *     <div class="item">{{ item.name }}</div>
  *   </ng-container>
  * </vdnd-virtual-viewport>
@@ -101,7 +101,7 @@ function isPositioned(element: Element): boolean {
  * Standalone usage (itemHeight required):
  * ```html
  * <div vdndScrollable style="overflow: auto; height: 400px">
- *   <ng-container *vdndVirtualFor="let item of items(); itemHeight: 50; trackBy: trackById">
+ *   <ng-container *vdndVirtualFor="let item of items(); itemHeight: 50; itemIdFn: itemId">
  *     <div class="item">{{ item.name }}</div>
  *   </ng-container>
  * </div>
@@ -189,14 +189,14 @@ export class VirtualForDirective<T> implements OnInit, OnDestroy {
    */
   vdndVirtualForItemHeight = input<number>();
 
-  /** Track-by function for efficient updates */
-  vdndVirtualForTrackBy = input.required<(index: number, item: T) => unknown>();
+  /** Returns an item's unique ID: the `vdndDraggable` of the row rendered for it */
+  vdndVirtualForItemIdFn = input.required<(item: T) => string>();
 
   /** Number of items to render outside the visible area */
   vdndVirtualForOverscan = input<number>(3);
 
   /**
-   * IDs (track keys) of rows to keep rendered while they are out of view, for example one with an
+   * IDs of items whose rows to keep rendered while they are out of view, for example one with an
    * open editor. They still scroll with the list.
    */
   vdndVirtualForStickyItemIds = input<readonly string[]>([]);
@@ -342,28 +342,27 @@ export class VirtualForDirective<T> implements OnInit, OnDestroy {
   });
 
   /**
-   * Every item's track key, in order. Computed once per items change, and only when something
-   * reads it: a dynamic-height strategy, a drag or a sticky row. A fixed-height strategy needs only
-   * the count.
+   * Every item's ID, in order. Computed once per items change, and only when something reads it: a
+   * dynamic-height strategy, a drag or a sticky row. A fixed-height strategy needs only the count.
    */
   readonly #keySnapshot = computed(() => {
     const items = this.vdndVirtualForOf();
-    const key = this.vdndVirtualForTrackBy();
+    const itemId = this.vdndVirtualForItemIdFn();
     // A keyboard drag can retain this version without reading all its keys on pickup.
-    return computed(() => items.map((item, index) => key(index, item)));
+    return computed(() => items.map((item) => itemId(item)));
   });
-  readonly #itemKeys = () => this.#keySnapshot()();
+  readonly #itemIds = () => this.#keySnapshot()();
 
   /** The index of each sticky row. None on a server: it has no state to keep in rows out of view. */
   readonly #stickyIndices = computed<readonly number[]>(() => {
-    const ids = new Set<unknown>(this.#isBrowser ? this.vdndVirtualForStickyItemIds() : []);
-    if (ids.size === 0) return [];
-    return this.#itemKeys().flatMap((key, index) => (ids.has(key) ? [index] : []));
+    const stickyIds = new Set(this.#isBrowser ? this.vdndVirtualForStickyItemIds() : []);
+    if (stickyIds.size === 0) return [];
+    return this.#itemIds().flatMap((id, index) => (stickyIds.has(id) ? [index] : []));
   });
 
   /**
    * Index of the dragged item in this list (-1 if not present or not dragging). The index where
-   * the drag found its item is checked first: it spares a search of every track key.
+   * the drag found its item is checked first: it spares a search of every ID.
    */
   readonly #draggedItemIndex = computed(() => {
     const draggedItem = this.#dragState.draggedItem();
@@ -374,15 +373,15 @@ export class VirtualForDirective<T> implements OnInit, OnDestroy {
     if (sourceIndex !== null && sourceIndex >= 0 && sourceIndex < items.length) {
       const item = items[sourceIndex];
       if (
-        this.vdndVirtualForTrackBy()(sourceIndex, item) === draggedItem.draggableId ||
+        this.vdndVirtualForItemIdFn()(item) === draggedItem.draggableId ||
         (draggedItem.data !== null && draggedItem.data !== undefined && item === draggedItem.data)
       ) {
         return sourceIndex;
       }
     }
 
-    // The last item with the key, as an index map filled in order would give
-    const byId = this.#itemKeys().lastIndexOf(draggedItem.draggableId);
+    // The last item with the ID, as an index map filled in order would give
+    const byId = this.#itemIds().lastIndexOf(draggedItem.draggableId);
     if (byId >= 0) {
       return byId;
     }
@@ -397,7 +396,7 @@ export class VirtualForDirective<T> implements OnInit, OnDestroy {
 
   /**
    * Index of the dragged item while the strategy excludes it (a drag from this list), else -1.
-   * Only the source list looks for the dragged item (in all its keys).
+   * Only the source list looks for the dragged item (in all its IDs).
    */
   readonly #excludedDraggedIndex = computed(() => {
     const droppableId = this.#effectiveDroppableId();
@@ -413,7 +412,7 @@ export class VirtualForDirective<T> implements OnInit, OnDestroy {
     bindListStrategy({
       strategy: this.#strategy,
       itemCount: () => this.vdndVirtualForOf().length,
-      itemKeys: this.#itemKeys,
+      itemKeys: this.#itemIds,
       keySnapshot: this.#keySnapshot,
       droppableId: this.#effectiveDroppableId,
       excludedIndex: this.#excludedDraggedIndex,
@@ -455,7 +454,7 @@ export class VirtualForDirective<T> implements OnInit, OnDestroy {
         ) {
           return;
         }
-        if (this.#itemKeys()[index] === item.draggableId) {
+        if (this.#itemIds()[index] === item.draggableId) {
           this.#strategy().setMeasuredHeight(item.draggableId, item.height);
         }
       });
@@ -678,7 +677,7 @@ export class VirtualForDirective<T> implements OnInit, OnDestroy {
       draggedIndex,
       isDragging,
       this.#dragState.draggedItem(),
-      this.vdndVirtualForTrackBy(),
+      this.vdndVirtualForItemIdFn(),
       gap,
       placeholderSlot,
       rowsHeight,
@@ -762,41 +761,41 @@ export class VirtualForDirective<T> implements OnInit, OnDestroy {
     end: number,
     keptIndices: readonly number[],
   ): RowEntry<VirtualForContext<T>>[] {
-    const trackByFn = this.vdndVirtualForTrackBy();
+    const itemId = this.vdndVirtualForItemIdFn();
     const count = items.length;
     const rows: RowEntry<VirtualForContext<T>>[] = [];
-    const keys = new Set<unknown>();
-    const addRow = (key: unknown, index: number, first: boolean, last: boolean): void => {
-      rows.push({ key, context: { $implicit: items[index], index, first, last, count } });
+    const ids = new Set<string>();
+    const addRow = (id: string, index: number, first: boolean, last: boolean): void => {
+      rows.push({ key: id, context: { $implicit: items[index], index, first, last, count } });
     };
 
     for (let i = start; i <= end; i++) {
-      const key = trackByFn(i, items[i]);
-      if (keys.has(key)) {
-        this.#warnDuplicateTrackByKey(key);
+      const id = itemId(items[i]);
+      if (ids.has(id)) {
+        this.#warnDuplicateId(id);
         continue;
       }
-      keys.add(key);
-      addRow(key, i, i === start, i === end);
+      ids.add(id);
+      addRow(id, i, i === start, i === end);
     }
 
     for (const index of keptIndices) {
-      const key = trackByFn(index, items[index]);
+      const id = itemId(items[index]);
       // In range, or the dragged item's and sticky too
-      if (keys.has(key)) continue;
-      keys.add(key);
-      addRow(key, index, false, false);
+      if (ids.has(id)) continue;
+      ids.add(id);
+      addRow(id, index, false, false);
     }
 
     return rows.sort((a, b) => a.context.index - b.context.index);
   }
 
-  /** Only the first item with a key renders, with a warning in dev mode. */
-  #warnDuplicateTrackByKey(key: unknown): void {
+  /** Only the first item with an ID renders, with a warning in dev mode. */
+  #warnDuplicateId(id: string): void {
     if (isDevMode()) {
       console.warn(
-        `[ngx-virtual-dnd] Duplicate trackBy key detected in vdndVirtualFor: ${String(key)}. ` +
-          'Skipping duplicate item to avoid view reconciliation errors.',
+        `[ngx-virtual-dnd] vdndVirtualFor has two items with the ID ${id} and renders only the ` +
+          'first. Give every item a unique ID (itemIdFn).',
       );
     }
   }

@@ -317,7 +317,7 @@ export class DragIndexCalculatorService {
   }
 
   /**
-   * Scroll a droppable to one of its items (by its draggable ID, which its track key is), as
+   * Scroll a droppable to one of its items (by its ID), as
    * `revealSlot` does to a slot. A virtual list renders it there: it may not have where it was
    * scrolled to, or only among rows still to be measured, which would move the item out of view.
    * False when the list doesn't have the item, or doesn't show. For after a drag: it leaves no

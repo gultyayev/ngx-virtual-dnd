@@ -41,7 +41,7 @@ The same input exists on every virtual container:
 
 <!-- *vdndVirtualFor directly inside a vdndScrollable, with no parent viewport -->
 <ng-container
-  *vdndVirtualFor="let note of notes(); itemHeight: 80; dynamicItemHeight: true; trackBy: trackById"
+  *vdndVirtualFor="let note of notes(); itemHeight: 80; dynamicItemHeight: true; itemIdFn: noteId"
 >
   ...
 </ng-container>

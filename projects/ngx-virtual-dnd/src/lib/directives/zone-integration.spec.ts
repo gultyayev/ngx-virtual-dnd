@@ -120,7 +120,7 @@ class ScrolledRowsHostComponent implements DoCheck {
 @Component({
   template: `
     <div class="scroller" vdndScrollable style="height:300px; overflow:auto">
-      <ng-container *vdndVirtualFor="let row of rows; itemHeight: 50; trackBy: trackById">
+      <ng-container *vdndVirtualFor="let row of rows; itemHeight: 50; itemIdFn: rowId">
         <button type="button" [attr.data-id]="row.id" (click)="clicks = clicks + 1">
           {{ row.id }}
         </button>
@@ -132,7 +132,7 @@ class ScrolledRowsHostComponent implements DoCheck {
 })
 class ScrolledVirtualForHostComponent implements DoCheck {
   readonly rows = CLICK_ROWS;
-  readonly trackById = (_index: number, row: ClickRow): string => row.id;
+  readonly rowId = (row: ClickRow): string => row.id;
   readonly list = viewChild.required(VirtualForDirective);
   clicks = 0;
   checks = 0;
@@ -145,7 +145,7 @@ class ScrolledVirtualForHostComponent implements DoCheck {
 @Component({
   template: `
     <vdnd-virtual-viewport class="scroller" [itemHeight]="50" style="height:300px">
-      <ng-container *vdndVirtualFor="let row of rows; trackBy: trackById">
+      <ng-container *vdndVirtualFor="let row of rows; itemIdFn: rowId">
         <div style="height:50px" [attr.data-id]="row.id">{{ row.id }}</div>
       </ng-container>
     </vdnd-virtual-viewport>
@@ -154,7 +154,7 @@ class ScrolledVirtualForHostComponent implements DoCheck {
 })
 class ScrolledViewportHostComponent implements DoCheck {
   readonly rows = CLICK_ROWS;
-  readonly trackById = (_index: number, row: ClickRow): string => row.id;
+  readonly rowId = (row: ClickRow): string => row.id;
   checks = 0;
 
   ngDoCheck(): void {
@@ -168,7 +168,7 @@ class ScrolledViewportHostComponent implements DoCheck {
     <div class="scroller" vdndScrollable style="display:flex; height:300px; overflow:auto">
       @for (column of ['a', 'b']; track column) {
         <vdnd-virtual-content [itemHeight]="50" style="flex:1">
-          <ng-container *vdndVirtualFor="let row of rows; trackBy: trackById">
+          <ng-container *vdndVirtualFor="let row of rows; itemIdFn: rowId">
             <div style="height:50px" [attr.data-id]="column + '-' + row.id">{{ row.id }}</div>
           </ng-container>
         </vdnd-virtual-content>
@@ -179,7 +179,7 @@ class ScrolledViewportHostComponent implements DoCheck {
 })
 class ScrolledBoardHostComponent implements DoCheck {
   readonly rows = CLICK_ROWS;
-  readonly trackById = (_index: number, row: ClickRow): string => row.id;
+  readonly rowId = (row: ClickRow): string => row.id;
   checks = 0;
 
   ngDoCheck(): void {
@@ -193,11 +193,11 @@ class ScrolledBoardHostComponent implements DoCheck {
     <p>{{ positions() }}</p>
     <div class="scroller" vdndScrollable style="height:300px; overflow:auto">
       <vdnd-virtual-content [itemHeight]="50">
-        <div *vdndVirtualFor="let row of rows; trackBy: trackById" style="height:50px"></div>
+        <div *vdndVirtualFor="let row of rows; itemIdFn: rowId" style="height:50px"></div>
       </vdnd-virtual-content>
     </div>
     <vdnd-virtual-viewport class="scroller" [itemHeight]="50" style="height:300px">
-      <div *vdndVirtualFor="let row of rows; trackBy: trackById" style="height:50px"></div>
+      <div *vdndVirtualFor="let row of rows; itemIdFn: rowId" style="height:50px"></div>
     </vdnd-virtual-viewport>
   `,
   imports: [
@@ -209,7 +209,7 @@ class ScrolledBoardHostComponent implements DoCheck {
 })
 class ShownPositionHostComponent {
   readonly rows = CLICK_ROWS;
-  readonly trackById = (_index: number, row: ClickRow): string => row.id;
+  readonly rowId = (row: ClickRow): string => row.id;
   readonly scrollable = viewChild.required(ScrollableDirective);
   readonly content = viewChild.required(VirtualContentComponent);
   readonly viewport = viewChild.required(VirtualViewportComponent);
@@ -240,7 +240,7 @@ class BelowHeaderDirective extends ScrollableDirective {
     >
       <div [style.height.px]="headerHeight()"></div>
       <div style="position:relative">
-        <ng-container *vdndVirtualFor="let row of rows; itemHeight: 50; trackBy: trackById">
+        <ng-container *vdndVirtualFor="let row of rows; itemHeight: 50; itemIdFn: rowId">
           <div style="height:50px" [attr.data-id]="row.id"></div>
         </ng-container>
       </div>
@@ -250,7 +250,7 @@ class BelowHeaderDirective extends ScrollableDirective {
 })
 class BelowHeaderHostComponent {
   readonly rows = CLICK_ROWS;
-  readonly trackById = (_index: number, row: ClickRow): string => row.id;
+  readonly rowId = (row: ClickRow): string => row.id;
   readonly headerHeight = signal(400);
 }
 
@@ -280,7 +280,7 @@ class BelowHeaderContentComponent extends VirtualContentComponent {
   template: `
     <div class="scroller" vdndScrollable style="height:300px; overflow:auto; overflow-anchor:none">
       <vdnd-test-below-header [itemHeight]="50" [headerHeight]="headerHeight()">
-        <ng-container *vdndVirtualFor="let row of rows; trackBy: trackById">
+        <ng-container *vdndVirtualFor="let row of rows; itemIdFn: rowId">
           <div style="height:50px" [attr.data-id]="row.id"></div>
         </ng-container>
       </vdnd-test-below-header>
@@ -290,7 +290,7 @@ class BelowHeaderContentComponent extends VirtualContentComponent {
 })
 class BelowHeaderContentHostComponent {
   readonly rows = CLICK_ROWS;
-  readonly trackById = (_index: number, row: ClickRow): string => row.id;
+  readonly rowId = (row: ClickRow): string => row.id;
   readonly headerHeight = signal(400);
 }
 
@@ -314,7 +314,7 @@ class BelowHeaderContentHostComponent {
       [style.height.px]="height()"
     >
       <div
-        *vdndVirtualFor="let row of rows; trackBy: trackById"
+        *vdndVirtualFor="let row of rows; itemIdFn: idOf"
         class="row"
         [style.height.px]="rowHeight()"
       ></div>
@@ -325,7 +325,6 @@ class BelowHeaderContentHostComponent {
 class GrowingListsHostComponent {
   readonly rows = CLICK_ROWS;
   readonly idOf = (row: ClickRow): string => row.id;
-  readonly trackById = (_index: number, row: ClickRow): string => row.id;
   readonly height = signal(300);
   readonly rowHeight = signal(52);
 }

@@ -30,7 +30,7 @@ Turn it on for rows that are costly to create (several components, many elements
 A row leaves the DOM when it scrolls out of view, recycled or not. A field in it loses its focus, and text the app has not saved yet is gone. Put the row's ID in `stickyItemIds` to keep it, for example while its editor is open:
 
 ```angular-html
-<ng-container *vdndVirtualFor="let task of tasks(); trackBy: trackById; stickyItemIds: editing()">
+<ng-container *vdndVirtualFor="let task of tasks(); itemIdFn: taskId; stickyItemIds: editing()">
   ...
 </ng-container>
 ```
@@ -46,7 +46,7 @@ Each scroll renders the rows for its new position in its scroll event, before th
 ```angular-html
 <vdnd-sortable-list [overscan]="5" ... />
 
-<ng-container *vdndVirtualFor="let task of tasks(); trackBy: trackById; overscan: 5">
+<ng-container *vdndVirtualFor="let task of tasks(); itemIdFn: taskId; overscan: 5">
   ...
 </ng-container>
 ```

@@ -77,7 +77,6 @@ class Consumer {
   readonly dynamic = settings.dynamic;
   readonly overscan = settings.overscan;
   readonly itemId = (row: Row) => row.id;
-  readonly trackBy = (_index: number, row: Row) => row.id;
   readonly height = (row: Row) => (this.dynamic ? 40 + (row.index % 3) * 10 : 50);
   readonly rowCheck = (row: Row) => {
     work.rowChecks++;
@@ -112,7 +111,6 @@ class Consumer {
         [overscan]="overscan"
         [recycleRows]="true"
         [itemIdFn]="itemId"
-        [trackByFn]="trackBy"
         [itemTemplate]="rowTemplate"
       />
       <ng-template #rowTemplate let-row>
@@ -154,7 +152,7 @@ class ComponentConsumer extends Consumer {}
         style="height:400px"
       >
         <div
-          *vdndVirtualFor="let row of rows; trackBy: trackBy; overscan: overscan"
+          *vdndVirtualFor="let row of rows; itemIdFn: itemId; overscan: overscan"
           [appWorkProbe]="rowCheck(row)"
           class="row"
           [vdndDraggable]="row.id"

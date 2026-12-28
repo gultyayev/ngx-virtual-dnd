@@ -60,13 +60,13 @@ class MockResizeObserver {
   ],
   template: `
     <vdnd-virtual-viewport vdndDroppable vdndGroup="g" [itemHeight]="60">
-      <div *vdndVirtualFor="let item of items; trackBy: key">{{ item }}</div>
+      <div *vdndVirtualFor="let item of items; itemIdFn: itemId">{{ item }}</div>
     </vdnd-virtual-viewport>
   `,
 })
 class AnonymousViewport {
   readonly items = ['one', 'two'];
-  readonly key = (_index: number, item: string): string => item;
+  readonly itemId = (item: string): string => item;
 }
 
 it('registers a virtual-for strategy under its viewport’s generated ID', () => {
@@ -84,7 +84,7 @@ it('registers a virtual-for strategy under its viewport’s generated ID', () =>
 @Component({
   template: `
     <vdnd-virtual-viewport [itemHeight]="50" style="height: 200px;">
-      <ng-container *vdndVirtualFor="let item of items(); trackBy: trackByFn">
+      <ng-container *vdndVirtualFor="let item of items(); itemIdFn: itemId">
         <div class="item" [attr.data-id]="item.id">
           <span class="label">{{ item.label }}</span>
           <div class="parts">
@@ -100,14 +100,14 @@ it('registers a virtual-for strategy under its viewport’s generated ID', () =>
 })
 class TestHostComponent {
   readonly items = signal<TestItem[]>([]);
-  readonly trackByFn = (_index: number, item: TestItem): string => item.key;
+  readonly itemId = (item: TestItem): string => item.key;
 }
 
 @Component({
   template: `
     <vdnd-virtual-viewport [itemHeight]="50" [dynamicItemHeight]="true" style="height: 200px;">
       <ng-container
-        *vdndVirtualFor="let item of items(); trackBy: trackByFn; dynamicItemHeight: true"
+        *vdndVirtualFor="let item of items(); itemIdFn: itemId; dynamicItemHeight: true"
       >
         <div class="item" [attr.data-id]="item.id" [style.height.px]="item.height">
           {{ item.label }}
@@ -119,26 +119,26 @@ class TestHostComponent {
 })
 class DynamicHeightTestHostComponent {
   readonly items = signal<{ id: string; key: string; label: string; height: number }[]>([]);
-  readonly trackByFn = (_index: number, item: { key: string }): string => item.key;
+  readonly itemId = (item: { key: string }): string => item.key;
 }
 
-/** Counts the calls of its trackBy function, which returns the item ID (the draggable ID) */
+/** Counts the calls of its itemIdFn */
 @Component({
   template: `
     <vdnd-virtual-viewport [itemHeight]="50" [dynamicItemHeight]="dynamic()" style="height: 200px;">
-      <ng-container *vdndVirtualFor="let item of items(); trackBy: trackByFn; droppableId: 'list'">
+      <ng-container *vdndVirtualFor="let item of items(); itemIdFn: itemId; droppableId: 'list'">
         <div class="item" [attr.data-id]="item.id">{{ item.label }}</div>
       </ng-container>
     </vdnd-virtual-viewport>
   `,
   imports: [VirtualViewportComponent, VirtualForDirective],
 })
-class TrackCountingHostComponent {
+class IdCountingHostComponent {
   readonly items = signal<TestItem[]>([]);
   readonly dynamic = signal(false);
-  trackCalls = 0;
-  readonly trackByFn = (_index: number, item: TestItem): string => {
-    this.trackCalls++;
+  idCalls = 0;
+  readonly itemId = (item: TestItem): string => {
+    this.idCalls++;
     return item.id;
   };
 }
@@ -199,7 +199,7 @@ class ReorderingStrategy implements VirtualScrollStrategy {
     <ng-container
       *vdndVirtualFor="
         let item of items;
-        trackBy: trackByFn;
+        itemIdFn: itemId;
         droppableId: 'list';
         dynamicItemHeight: dynamic()
       "
@@ -220,7 +220,7 @@ class CustomViewportHostComponent implements VdndScrollContainer, VdndVirtualVie
     label: `Item ${i}`,
     parts: [],
   }));
-  readonly trackByFn = (_index: number, item: TestItem): string => item.id;
+  readonly itemId = (item: TestItem): string => item.id;
 
   readonly dynamic = signal(false);
 
@@ -257,7 +257,7 @@ const offsetListItems = (): TestItem[] =>
       [scrollInsetTop]="insetTop()"
       style="height: 300px;"
     >
-      <ng-container *vdndVirtualFor="let item of items; trackBy: trackByFn">
+      <ng-container *vdndVirtualFor="let item of items; itemIdFn: itemId">
         <div class="item" [attr.data-id]="item.id">{{ item.label }}</div>
       </ng-container>
     </vdnd-virtual-viewport>
@@ -267,13 +267,13 @@ const offsetListItems = (): TestItem[] =>
 class ContentOffsetViewportHostComponent {
   readonly items = offsetListItems();
   readonly insetTop = signal(0);
-  readonly trackByFn = (_index: number, item: TestItem): string => item.key;
+  readonly itemId = (item: TestItem): string => item.key;
 }
 
 @Component({
   template: `
     <vdnd-virtual-content [itemHeight]="50" [contentOffset]="contentOffset()">
-      <ng-container *vdndVirtualFor="let item of items; trackBy: trackByFn">
+      <ng-container *vdndVirtualFor="let item of items; itemIdFn: itemId">
         <div class="item" [attr.data-id]="item.id">{{ item.label }}</div>
       </ng-container>
     </vdnd-virtual-content>
@@ -284,7 +284,7 @@ class ContentOffsetViewportHostComponent {
 class ContentOffsetPageHostComponent implements VdndScrollContainer {
   readonly items = offsetListItems();
   readonly contentOffset = signal(400);
-  readonly trackByFn = (_index: number, item: TestItem): string => item.key;
+  readonly itemId = (item: TestItem): string => item.key;
 
   // The page-level scroll container the content sits in
   scrollTop = signal(0);
@@ -297,7 +297,7 @@ class ContentOffsetPageHostComponent implements VdndScrollContainer {
   template: `
     <vdnd-virtual-content [itemHeight]="50">
       @if (showList()) {
-        <ng-container *vdndVirtualFor="let item of items; trackBy: trackByFn; droppableId: 'list'">
+        <ng-container *vdndVirtualFor="let item of items; itemIdFn: itemId; droppableId: 'list'">
           <div class="item" [attr.data-id]="item.key">{{ item.key }}</div>
         </ng-container>
       }
@@ -309,7 +309,7 @@ class ContentOffsetPageHostComponent implements VdndScrollContainer {
 class PageListHostComponent implements VdndScrollContainer {
   readonly items = Array.from({ length: 30 }, (_, i) => ({ key: `k${i}` }));
   readonly showList = signal(true);
-  readonly trackByFn = (_index: number, item: { key: string }): string => item.key;
+  readonly itemId = (item: { key: string }): string => item.key;
 
   // The page-level scroll container the content sits in, scrolled to the top
   scrollTop = signal(0);
@@ -362,7 +362,7 @@ describe('VirtualForDirective', () => {
     vi.restoreAllMocks();
   });
 
-  it('should render item views for unique trackBy keys', () => {
+  it('should render item views for unique IDs', () => {
     component.items.set([
       { id: 'item-1', key: 'a', label: 'A', parts: ['a1'] },
       { id: 'item-2', key: 'b', label: 'B', parts: ['b1', 'b2'] },
@@ -375,7 +375,7 @@ describe('VirtualForDirective', () => {
     expect(renderedItems.length).toBe(3);
   });
 
-  it('should skip and warn about items whose trackBy key collides', () => {
+  it('should skip and warn about items whose ID collides', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     component.items.set([
       { id: 'item-1', key: 'a', label: 'A1', parts: ['a'] },
@@ -386,7 +386,7 @@ describe('VirtualForDirective', () => {
 
     expect(() => fixture.detectChanges()).not.toThrow();
     expect(renderedIds()).toHaveLength(3);
-    expect(warn).toHaveBeenCalledWith(expect.stringContaining('Duplicate trackBy key'));
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('two items with the ID a'));
   });
 
   it('should render the new items when replacing the full item list', () => {
@@ -473,7 +473,7 @@ describe('VirtualForDirective', () => {
     });
   });
 
-  describe('view recycling with trackBy', () => {
+  describe('view recycling', () => {
     // As with @for: a moved row loses focus and replays its leave and enter animations
     it('should move only the rows out of order when an item moves', () => {
       const items = ['a', 'b', 'c', 'd'].map((key) => ({
@@ -568,9 +568,9 @@ describe('VirtualForDirective', () => {
   });
 });
 
-describe('VirtualForDirective (track keys)', () => {
-  let fixture: ComponentFixture<TrackCountingHostComponent>;
-  let host: TrackCountingHostComponent;
+describe('VirtualForDirective (item IDs)', () => {
+  let fixture: ComponentFixture<IdCountingHostComponent>;
+  let host: IdCountingHostComponent;
   let dragState: DragStateService;
   const originalResizeObserver = globalThis.ResizeObserver;
 
@@ -607,8 +607,8 @@ describe('VirtualForDirective (track keys)', () => {
     globalThis.ResizeObserver = MockResizeObserver as unknown as typeof ResizeObserver;
     // Give the viewport its 200px height (4 rows of 50px)
     vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(200);
-    TestBed.configureTestingModule({ imports: [TrackCountingHostComponent] });
-    fixture = TestBed.createComponent(TrackCountingHostComponent);
+    TestBed.configureTestingModule({ imports: [IdCountingHostComponent] });
+    fixture = TestBed.createComponent(IdCountingHostComponent);
     host = fixture.componentInstance;
     dragState = TestBed.inject(DragStateService);
     host.items.set(makeItems(1000));
@@ -622,8 +622,8 @@ describe('VirtualForDirective (track keys)', () => {
     globalThis.ResizeObserver = originalResizeObserver;
   });
 
-  it('computes only the track keys of the rendered rows when fixed-height items change', () => {
-    host.trackCalls = 0;
+  it('computes only the IDs of the rendered rows when fixed-height items change', () => {
+    host.idCalls = 0;
 
     const [first, ...rest] = host.items();
     host.items.set([...rest, first]);
@@ -631,19 +631,19 @@ describe('VirtualForDirective (track keys)', () => {
 
     expect(renderedIds()).toEqual(Array.from({ length: 8 }, (_, i) => `item-${i + 1}`));
     // Not one per item: a fixed-height strategy needs only the count
-    expect(host.trackCalls).toBeLessThan(100);
+    expect(host.idCalls).toBeLessThan(100);
     expect(strategy()?.getItemCount()).toBe(1000);
   });
 
-  it('finds the dragged item without computing the track keys again (dynamic heights)', () => {
+  it('finds the dragged item without computing the IDs again (dynamic heights)', () => {
     host.dynamic.set(true);
     fixture.detectChanges();
-    host.trackCalls = 0;
+    host.idCalls = 0;
 
     startDragOf('item-5');
 
     // The keys computed for the height cache serve the drag's lookup too
-    expect(host.trackCalls).toBeLessThan(100);
+    expect(host.idCalls).toBeLessThan(100);
     expect(strategy()?.getOffsetForIndex(6)).toBe(250);
   });
 
@@ -662,7 +662,7 @@ describe('VirtualForDirective (track keys)', () => {
   });
 
   it('finds the dragged item at the source index of the drag without computing every key', () => {
-    host.trackCalls = 0;
+    host.idCalls = 0;
 
     dragState.startDrag(
       {
@@ -681,12 +681,12 @@ describe('VirtualForDirective (track keys)', () => {
     );
     fixture.detectChanges();
 
-    expect(host.trackCalls).toBeLessThan(100);
+    expect(host.idCalls).toBeLessThan(100);
     expect(strategy()?.getOffsetForIndex(6)).toBe(250);
   });
 
   it('does not look for the item of a drag from another list', () => {
-    host.trackCalls = 0;
+    host.idCalls = 0;
 
     dragState.startDrag({
       draggableId: 'elsewhere-5',
@@ -697,12 +697,12 @@ describe('VirtualForDirective (track keys)', () => {
     });
     fixture.detectChanges();
 
-    // A fixed-height list computes no track key for it
-    expect(host.trackCalls).toBeLessThan(100);
+    // A fixed-height list computes no ID for it
+    expect(host.idCalls).toBeLessThan(100);
     expect(strategy()?.getOffsetForIndex(6)).toBe(300);
   });
 
-  it('finds the dragged item by its data when its ID is not a track key', () => {
+  it('finds the dragged item by its data when no item has its ID', () => {
     const items = makeItems(20);
     host.items.set(items);
     fixture.detectChanges();
@@ -895,7 +895,7 @@ class RecordingResizeObserver {
 @Component({
   template: `
     <vdnd-virtual-viewport [itemHeight]="50" [dynamicItemHeight]="dynamic()" style="height: 200px;">
-      <ng-container *vdndVirtualFor="let item of items(); trackBy: trackByFn">
+      <ng-container *vdndVirtualFor="let item of items(); itemIdFn: itemId">
         <div class="item" [attr.data-id]="item.key">{{ item.key }}</div>
       </ng-container>
     </vdnd-virtual-viewport>
@@ -905,7 +905,7 @@ class RecordingResizeObserver {
 class ToggleDynamicHeightHostComponent {
   readonly dynamic = signal(false);
   readonly items = signal(Array.from({ length: 3 }, (_, i) => ({ key: `key-${i}` })));
-  readonly trackByFn = (_index: number, item: { key: string }): string => item.key;
+  readonly itemId = (item: { key: string }): string => item.key;
 }
 
 @Component({
@@ -915,9 +915,7 @@ class ToggleDynamicHeightHostComponent {
       [dynamicItemHeight]="true"
       style="height: 200px;"
     >
-      <ng-container
-        *vdndVirtualFor="let item of items; trackBy: trackByFn; dynamicItemHeight: true"
-      >
+      <ng-container *vdndVirtualFor="let item of items; itemIdFn: itemId; dynamicItemHeight: true">
         <div class="item" [attr.data-id]="item.key">{{ item.key }}</div>
       </ng-container>
     </vdnd-virtual-viewport>
@@ -927,7 +925,7 @@ class ToggleDynamicHeightHostComponent {
 class ChangingEstimateHostComponent {
   readonly itemHeight = signal(50);
   readonly items = Array.from({ length: 3 }, (_, i) => ({ key: `key-${i}` }));
-  readonly trackByFn = (_index: number, item: { key: string }): string => item.key;
+  readonly itemId = (item: { key: string }): string => item.key;
 }
 
 describe('VirtualForDirective (dynamicItemHeight toggled at runtime)', () => {
@@ -1076,7 +1074,7 @@ describe('VirtualForDirective (dynamicItemHeight toggled at runtime)', () => {
 @Component({
   template: `
     <vdnd-virtual-viewport [itemHeight]="50" style="height: 200px;">
-      <ng-container *vdndVirtualFor="let item of items(); trackBy: trackByFn; droppableId: 'list'">
+      <ng-container *vdndVirtualFor="let item of items(); itemIdFn: itemId; droppableId: 'list'">
         <div class="item" [attr.data-id]="item.key">{{ item.key }}</div>
       </ng-container>
     </vdnd-virtual-viewport>
@@ -1086,7 +1084,7 @@ describe('VirtualForDirective (dynamicItemHeight toggled at runtime)', () => {
 })
 class AnimatedTestHostComponent {
   readonly items = signal<{ key: string }[]>([]);
-  readonly trackByFn = (_index: number, item: { key: string }): string => item.key;
+  readonly itemId = (item: { key: string }): string => item.key;
 }
 
 describe('VirtualForDirective (shift animation)', () => {
@@ -1366,7 +1364,7 @@ describe('VirtualForDirective (content offset)', () => {
           let item of items;
           let i = index;
           itemHeight: 50;
-          trackBy: trackByFn;
+          itemIdFn: itemId;
           droppableId: 'list'
         "
       >
@@ -1387,7 +1385,7 @@ describe('VirtualForDirective (content offset)', () => {
 })
 class RenderCountingHostComponent implements VdndScrollContainer {
   readonly items = Array.from({ length: 30 }, (_, i) => ({ key: `k${i}` }));
-  readonly trackByFn = (_index: number, item: { key: string }): string => item.key;
+  readonly itemId = (item: { key: string }): string => item.key;
 
   readonly selected = signal<string | null>(null);
 
@@ -1524,7 +1522,7 @@ describe('VirtualForDirective (change detection scope)', () => {
 
   it('does not recycle the row that holds the dragged element', () => {
     const dragged = rows()[0];
-    // The drag's ID is not the row's track key, so the list does not keep the row rendered
+    // The drag's ID is not the row's, so the list does not keep the row rendered
     startDrag('row-of-k0', dragged);
 
     // First row in view 25: rows 22-29. k0 leaves the range
@@ -1580,7 +1578,7 @@ class LiveRowDirective {
     <div class="host-render" [attr.data-count]="countHostRender()"></div>
     <div class="scroller">
       <ng-container
-        *vdndVirtualFor="let item of items; itemHeight: 50; trackBy: trackByFn; droppableId: 'list'"
+        *vdndVirtualFor="let item of items; itemHeight: 50; itemIdFn: itemId; droppableId: 'list'"
       >
         <div
           class="item"
@@ -1600,7 +1598,7 @@ class LiveRowDirective {
 })
 class DraggableRowsHostComponent implements VdndScrollContainer {
   readonly items = Array.from({ length: 1000 }, (_, i) => ({ key: `k${i}` }));
-  readonly trackByFn = (_index: number, item: { key: string }): string => item.key;
+  readonly itemId = (item: { key: string }): string => item.key;
 
   hostRenders = 0;
   readonly rowRenders: string[] = [];
@@ -1695,7 +1693,7 @@ describe('VirtualForDirective (recycled draggable rows)', () => {
           *vdndVirtualFor="
             let item of items();
             itemHeight: 50;
-            trackBy: trackByFn;
+            itemIdFn: itemId;
             droppableId: 'list';
             overscan: overscan()
           "
@@ -1709,7 +1707,7 @@ describe('VirtualForDirective (recycled draggable rows)', () => {
 })
 class StandaloneScrollableHostComponent {
   readonly items = signal(Array.from({ length: 30 }, (_, i) => ({ key: `k${i}` })));
-  readonly trackByFn = (_index: number, item: { key: string }): string => item.key;
+  readonly itemId = (item: { key: string }): string => item.key;
   readonly scrollerPosition = signal<string | null>(null);
   readonly overscan = signal(3);
   readonly showList = signal(true);
@@ -2110,14 +2108,14 @@ describe('VirtualForDirective (standalone in vdndScrollable)', () => {
     <div class="scroller" vdndScrollable>
       @if (showA()) {
         <ng-container
-          *vdndVirtualFor="let item of items; itemHeight: 50; trackBy: trackByFn; droppableId: 'a'"
+          *vdndVirtualFor="let item of items; itemHeight: 50; itemIdFn: itemId; droppableId: 'a'"
         >
           <div class="item">{{ item.key }}</div>
         </ng-container>
       }
       @if (showB()) {
         <ng-container
-          *vdndVirtualFor="let item of items; itemHeight: 50; trackBy: trackByFn; droppableId: 'b'"
+          *vdndVirtualFor="let item of items; itemHeight: 50; itemIdFn: itemId; droppableId: 'b'"
         >
           <div class="item">{{ item.key }}</div>
         </ng-container>
@@ -2128,7 +2126,7 @@ describe('VirtualForDirective (standalone in vdndScrollable)', () => {
 })
 class SharedScrollableHostComponent {
   readonly items = Array.from({ length: 5 }, (_, i) => ({ key: `k${i}` }));
-  readonly trackByFn = (_index: number, item: { key: string }): string => item.key;
+  readonly itemId = (item: { key: string }): string => item.key;
   readonly showA = signal(true);
   readonly showB = signal(true);
 }
@@ -2190,7 +2188,7 @@ describe('VirtualForDirective (lists sharing a vdndScrollable)', () => {
           let item of items();
           itemHeight: 50;
           dynamicItemHeight: true;
-          trackBy: trackByFn
+          itemIdFn: itemId
         "
       >
         @if (item.wide) {
@@ -2205,7 +2203,7 @@ describe('VirtualForDirective (lists sharing a vdndScrollable)', () => {
 })
 class ConditionalRootHostComponent {
   readonly items = signal(Array.from({ length: 10 }, (_, i) => ({ key: `k${i}`, wide: false })));
-  readonly trackByFn = (_index: number, item: { key: string }): string => item.key;
+  readonly itemId = (item: { key: string }): string => item.key;
 }
 
 describe('VirtualForDirective (row root in a control flow block)', () => {
@@ -2274,7 +2272,7 @@ describe('VirtualForDirective (row root in a control flow block)', () => {
       <ng-container
         *vdndVirtualFor="
           let item of items;
-          trackBy: trackBy;
+          itemIdFn: itemId;
           droppableId: 'list';
           overscan: overscan()
         "
@@ -2288,7 +2286,7 @@ describe('VirtualForDirective (row root in a control flow block)', () => {
 class SlotOutsideRowsHostComponent {
   readonly items = Array.from({ length: 60 }, (_, i) => `k${i}`);
   readonly overscan = signal(3);
-  readonly trackBy = (_index: number, item: string): string => item;
+  readonly itemId = (item: string): string => item;
 }
 
 // In a vdnd-virtual-viewport the placeholder is laid out in flow among the rows: with its slot
@@ -2428,7 +2426,7 @@ describe('VirtualForDirective (placeholder slot outside the rows of a vdnd-virtu
   template: `
     <section>
       @if (open()) {
-        <ng-container *vdndVirtualFor="let item of items; trackBy: trackByFn; itemHeight: 50">
+        <ng-container *vdndVirtualFor="let item of items; itemIdFn: itemId; itemHeight: 50">
           <div (animate.leave)="leaving().push($event)">{{ item }}</div>
         </ng-container>
       }
@@ -2438,7 +2436,7 @@ describe('VirtualForDirective (placeholder slot outside the rows of a vdnd-virtu
 })
 class ShadowListComponent {
   readonly items = Array.from({ length: 40 }, (_, i) => `item ${i}`);
-  readonly trackByFn = (_index: number, item: string): string => item;
+  readonly itemId = (item: string): string => item;
   readonly open = input.required<boolean>();
   readonly leaving = input.required<AnimationCallbackEvent[]>();
 }
@@ -2449,10 +2447,10 @@ class ShadowListComponent {
     @if (open()) {
       <section (animate.leave)="leaving.push($event)">
         <vdnd-virtual-viewport class="viewport" [itemHeight]="50">
-          <div class="item" *vdndVirtualFor="let item of items; trackBy: trackByFn">{{ item }}</div>
+          <div class="item" *vdndVirtualFor="let item of items; itemIdFn: itemId">{{ item }}</div>
         </vdnd-virtual-viewport>
         <div class="scrollable" vdndScrollable>
-          <div class="item" *vdndVirtualFor="let item of items; trackBy: trackByFn; itemHeight: 50">
+          <div class="item" *vdndVirtualFor="let item of items; itemIdFn: itemId; itemHeight: 50">
             {{ item }}
           </div>
         </div>
@@ -2462,21 +2460,21 @@ class ShadowListComponent {
       <div>
         @if (open()) {
           <section (animate.leave)="leaving.push($event)">
-            <ng-container *vdndVirtualFor="let item of items; trackBy: trackByFn; itemHeight: 50">
+            <ng-container *vdndVirtualFor="let item of items; itemIdFn: itemId; itemHeight: 50">
               <div class="item">{{ item }}</div>
             </ng-container>
           </section>
         }
       </div>
       @if (showNext()) {
-        <ng-container *vdndVirtualFor="let item of items; trackBy: trackByFn; itemHeight: 50">
+        <ng-container *vdndVirtualFor="let item of items; itemIdFn: itemId; itemHeight: 50">
           <div>{{ item }}</div>
         </ng-container>
       }
     </div>
     <div class="animated-rows" vdndScrollable>
       @if (open()) {
-        <ng-container *vdndVirtualFor="let item of items; trackBy: trackByFn; itemHeight: 50">
+        <ng-container *vdndVirtualFor="let item of items; itemIdFn: itemId; itemHeight: 50">
           <div class="item" (animate.leave)="leaving.push($event)">{{ item }}</div>
         </ng-container>
       }
@@ -2508,7 +2506,7 @@ class ShadowListComponent {
 })
 class LeavingListsHostComponent {
   readonly items = Array.from({ length: 40 }, (_, i) => `item ${i}`);
-  readonly trackByFn = (_index: number, item: string): string => item;
+  readonly itemId = (item: string): string => item;
   readonly open = signal(true);
   readonly showNext = signal(false);
   readonly leaving: AnimationCallbackEvent[] = [];
@@ -2712,7 +2710,7 @@ class LeavingDirective implements OnDestroy {
         @if (!isLoading()) {
           <i [vdndTestLeaving]="onLeave()"></i>
           <div
-            *vdndVirtualFor="let row of rows; trackBy: trackBy"
+            *vdndVirtualFor="let row of rows; itemIdFn: rowId"
             [style.height.px]="rowHeight()"
           ></div>
         }
@@ -2725,7 +2723,7 @@ class LeavingDirective implements OnDestroy {
           @if (!isLoading()) {
             <i [vdndTestLeaving]="onLeave()"></i>
             <div
-              *vdndVirtualFor="let row of rows; trackBy: trackBy"
+              *vdndVirtualFor="let row of rows; itemIdFn: rowId"
               [style.height.px]="rowHeight()"
             ></div>
           }
@@ -2750,7 +2748,7 @@ class RowHeightHostComponent {
   readonly onLeave = signal<() => void>(() => undefined);
   readonly list = viewChild(VirtualForDirective);
   readonly rows = Array.from({ length: 200 }, (_, i) => i);
-  readonly trackBy = (_index: number, row: number): number => row;
+  readonly rowId = (row: number): string => String(row);
 }
 
 describe('VirtualForDirective (row height changed at runtime)', () => {
@@ -2820,13 +2818,13 @@ describe('VirtualForDirective (row height changed at runtime)', () => {
 @Component({
   selector: 'vdnd-test-reloaded-rows',
   template: `
-    <div *vdndVirtualFor="let item of items; trackBy: trackByFn; itemHeight: 50">{{ item }}</div>
+    <div *vdndVirtualFor="let item of items; itemIdFn: itemId; itemHeight: 50">{{ item }}</div>
   `,
   imports: [VirtualForDirective],
 })
 class ReloadedRowsComponent {
   readonly items = Array.from({ length: 40 }, (_, i) => `item ${i}`);
-  readonly trackByFn = (_index: number, item: string): string => item;
+  readonly itemId = (item: string): string => item;
 }
 
 @Component({

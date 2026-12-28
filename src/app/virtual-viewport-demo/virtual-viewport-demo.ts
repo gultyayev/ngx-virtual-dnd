@@ -86,7 +86,7 @@ function createRows(prefix: string, label: string, count: number): Row[] {
               [scrollInsetBottom]="insets ? 30 : 0"
               (drop)="onDrop($event)"
             >
-              <ng-container *vdndVirtualFor="let row of tasks(); trackBy: trackById">
+              <ng-container *vdndVirtualFor="let row of tasks(); itemIdFn: rowId">
                 <div class="item" [vdndDraggable]="row.id" [vdndDraggableData]="row">
                   <div class="item-inner">
                     <span class="item-text">{{ row.name }}</span>
@@ -114,7 +114,7 @@ function createRows(prefix: string, label: string, count: number): Row[] {
             [contentOffset]="contentOffset"
             (drop)="onDrop($event)"
           >
-            <ng-container *vdndVirtualFor="let row of backlog(); trackBy: trackById">
+            <ng-container *vdndVirtualFor="let row of backlog(); itemIdFn: rowId">
               <div class="item" [vdndDraggable]="row.id" [vdndDraggableData]="row">
                 <div class="item-inner">
                   <span class="item-text">{{ row.name }}</span>
@@ -227,7 +227,7 @@ export class VirtualViewportDemoComponent {
   readonly lastDropSourceIndex = computed(() => this.lastDrop()?.source.index ?? null);
   readonly lastDropDestinationIndex = computed(() => this.lastDrop()?.destination.index ?? null);
 
-  readonly trackById = (_index: number, row: Row): string => row.id;
+  readonly rowId = (row: Row): string => row.id;
 
   onDrop(event: DropEvent): void {
     this.lastDrop.set(event);

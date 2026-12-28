@@ -99,7 +99,7 @@ export class DynamicHeightDemoComponent {
     return c;
   });
 
-  trackById = (_index: number, task: DynamicTask): string => task.id;
+  taskId = (task: DynamicTask): string => task.id;
 
   setCategory(cat: CategoryFilter): void {
     this.category.set(cat);

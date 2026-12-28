@@ -28,7 +28,7 @@ const rows: Row[] = Array.from({ length: 20 }, (_, i) => ({ id: `row-${i}` }));
         [dynamicItemHeight]="true"
         style="height: 200px"
       >
-        <ng-container *vdndVirtualFor="let row of rows; trackBy: trackById">
+        <ng-container *vdndVirtualFor="let row of rows; itemIdFn: rowId">
           <div [vdndDraggable]="row.id">{{ row.id }}</div>
         </ng-container>
       </vdnd-virtual-viewport>
@@ -46,7 +46,7 @@ const rows: Row[] = Array.from({ length: 20 }, (_, i) => ({ id: `row-${i}` }));
 })
 class ViewportHostComponent {
   readonly rows = rows;
-  readonly trackById = (_index: number, row: Row): string => row.id;
+  readonly rowId = (row: Row): string => row.id;
 }
 
 @Component({
@@ -54,7 +54,7 @@ class ViewportHostComponent {
     <div vdndScrollable style="height: 300px; overflow: auto">
       <vdnd-virtual-content [itemHeight]="50" [dynamicItemHeight]="true">
         <div vdndContentHeader>Header</div>
-        <ng-container *vdndVirtualFor="let row of rows; trackBy: trackById">
+        <ng-container *vdndVirtualFor="let row of rows; itemIdFn: rowId">
           <div [attr.data-row]="row.id">{{ row.id }}</div>
         </ng-container>
       </vdnd-virtual-content>
@@ -69,19 +69,14 @@ class ViewportHostComponent {
 })
 class PageScrollHostComponent {
   readonly rows = rows;
-  readonly trackById = (_index: number, row: Row): string => row.id;
+  readonly rowId = (row: Row): string => row.id;
 }
 
 @Component({
   template: `
     <div vdndScrollable style="height: 300px; overflow: auto">
       <ng-container
-        *vdndVirtualFor="
-          let row of rows;
-          trackBy: trackById;
-          itemHeight: 50;
-          dynamicItemHeight: true
-        "
+        *vdndVirtualFor="let row of rows; itemIdFn: rowId; itemHeight: 50; dynamicItemHeight: true"
       >
         <div [attr.data-row]="row.id">{{ row.id }}</div>
       </ng-container>
@@ -91,7 +86,7 @@ class PageScrollHostComponent {
 })
 class StandaloneVirtualForHostComponent {
   readonly rows = rows;
-  readonly trackById = (_index: number, row: Row): string => row.id;
+  readonly rowId = (row: Row): string => row.id;
 }
 
 @Component({

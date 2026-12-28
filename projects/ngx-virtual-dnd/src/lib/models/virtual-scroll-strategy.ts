@@ -37,10 +37,10 @@ export interface VirtualScrollStrategy {
    */
   getLikelyDistance?(from: number, to: number): number;
 
-  /** Record measured height for a trackBy key */
+  /** Record the measured height of an item, by its ID */
   setMeasuredHeight(key: unknown, height: number): void;
 
-  /** Update item order (trackBy keys in index order) */
+  /** Update the item order (item IDs in index order) */
   setItemKeys(keys: unknown[]): void;
 
   /** Set excluded index for same-list drag */

@@ -38,7 +38,6 @@ const ROW_COUNT = 20;
 abstract class RowsHost {
   readonly rows: Row[] = Array.from({ length: ROW_COUNT }, (_, i) => ({ id: `row-${i}` }));
   readonly rowId = (row: Row): string => row.id;
-  readonly trackById = (_index: number, row: Row): string => row.id;
 }
 
 @Component({
@@ -84,10 +83,7 @@ class StickyRowHostComponent extends RowsHost {}
   selector: 'vdnd-hydration-root',
   template: `
     <vdnd-virtual-viewport data-scroller [itemHeight]="50">
-      <div
-        *vdndVirtualFor="let row of rows; trackBy: trackById; stickyItemIds: ['row-15']"
-        data-row
-      >
+      <div *vdndVirtualFor="let row of rows; itemIdFn: rowId; stickyItemIds: ['row-15']" data-row>
         {{ row.id }}
       </div>
     </vdnd-virtual-viewport>
@@ -125,7 +121,7 @@ class SortableListHostComponent extends RowsHost {}
     <p data-static>Static</p>
     <div vdndGroup="hydration">
       <vdnd-virtual-viewport vdndDroppable="list" [itemHeight]="50" style="height: 200px">
-        <ng-container *vdndVirtualFor="let row of rows; trackBy: trackById">
+        <ng-container *vdndVirtualFor="let row of rows; itemIdFn: rowId">
           <div [vdndDraggable]="row.id" data-row>{{ row.id }}</div>
         </ng-container>
       </vdnd-virtual-viewport>
@@ -148,7 +144,7 @@ class ViewportHostComponent extends RowsHost {}
     <div vdndScrollable style="height: 300px; overflow: auto">
       <vdnd-virtual-content [itemHeight]="50">
         <div vdndContentHeader>Header</div>
-        <ng-container *vdndVirtualFor="let row of rows; trackBy: trackById">
+        <ng-container *vdndVirtualFor="let row of rows; itemIdFn: rowId">
           <div data-row>{{ row.id }}</div>
         </ng-container>
       </vdnd-virtual-content>
@@ -168,7 +164,7 @@ class ContentHostComponent extends RowsHost {}
   template: `
     <p data-static>Static</p>
     <div vdndScrollable style="height: 300px; overflow: auto">
-      <ng-container *vdndVirtualFor="let row of rows; trackBy: trackById; itemHeight: 50">
+      <ng-container *vdndVirtualFor="let row of rows; itemIdFn: rowId; itemHeight: 50">
         <div data-row>{{ row.id }}</div>
       </ng-container>
     </div>

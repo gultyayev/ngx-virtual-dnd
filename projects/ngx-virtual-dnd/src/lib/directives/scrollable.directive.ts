@@ -21,7 +21,7 @@ import type { ViewportListener } from '../utils/viewport-changes';
  * Basic usage with a custom scroll container:
  * ```html
  * <div vdndScrollable style="overflow: auto; height: 400px;">
- *   <ng-container *vdndVirtualFor="let item of items(); itemHeight: 50; trackBy: trackById">
+ *   <ng-container *vdndVirtualFor="let item of items(); itemHeight: 50; itemIdFn: itemId">
  *     <div>{{ item.name }}</div>
  *   </ng-container>
  * </div>
@@ -31,7 +31,7 @@ import type { ViewportListener } from '../utils/viewport-changes';
  * With Ionic ion-content:
  * ```html
  * <ion-content vdndScrollable class="ion-content-scroll-host">
- *   <ng-container *vdndVirtualFor="let item of items(); itemHeight: 50; trackBy: trackById">
+ *   <ng-container *vdndVirtualFor="let item of items(); itemHeight: 50; itemIdFn: itemId">
  *     <div>{{ item.name }}</div>
  *   </ng-container>
  * </ion-content>

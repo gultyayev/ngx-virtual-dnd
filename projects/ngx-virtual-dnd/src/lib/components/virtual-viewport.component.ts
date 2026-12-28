@@ -38,7 +38,7 @@ import { createHeightStrategy } from '../strategies/strategy-binding';
  * Basic usage:
  * ```html
  * <vdnd-virtual-viewport [itemHeight]="50" style="height: 400px;">
- *   <ng-container *vdndVirtualFor="let item of items(); trackBy: trackById">
+ *   <ng-container *vdndVirtualFor="let item of items(); itemIdFn: itemId">
  *     <div class="item">{{ item.name }}</div>
  *   </ng-container>
  * </vdnd-virtual-viewport>
@@ -51,7 +51,7 @@ import { createHeightStrategy } from '../strategies/strategy-binding';
  *   [itemHeight]="50"
  *   [dynamicItemHeight]="true"
  *   style="height: 400px;">
- *   <ng-container *vdndVirtualFor="let item of items(); trackBy: trackById">
+ *   <ng-container *vdndVirtualFor="let item of items(); itemIdFn: itemId">
  *     <div class="item">{{ item.name }}</div>
  *   </ng-container>
  * </vdnd-virtual-viewport>

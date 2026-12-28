@@ -39,6 +39,23 @@ An item can't have another group than the list it is in:
 
 `vdndGroup` also counts for the lists nested in its element, if their templates are declared there. Give those a `vdndGroup` of their own to keep them apart.
 
+## Item IDs
+
+Every list tells its items apart by `itemIdFn`. It takes the item only and returns a string: the `vdndDraggable` of the item's row.
+
+| Removed                                                           | Use instead                                       |
+| ----------------------------------------------------------------- | ------------------------------------------------- |
+| `trackBy` of `*vdndVirtualFor`                                    | [`itemIdFn`](/api/directives#virtualfordirective) |
+| `trackByFn` of `<vdnd-sortable-list>` and `<vdnd-virtual-scroll>` | nothing: they track rows by `itemIdFn`            |
+
+```ts
+// 3.x: trackBy: trackById
+readonly trackById = (_index: number, task: Task): string => task.id;
+
+// 4.0: itemIdFn: taskId
+readonly taskId = (task: Task): string => task.id;
+```
+
 ## Removed
 
 A position in a list is an index. The placeholder IDs that 3.x deprecated held `END_OF_LIST` or `null`, never an item:

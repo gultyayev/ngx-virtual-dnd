@@ -166,7 +166,6 @@ class EarlyDirective implements OnInit, AfterViewInit {
             [dynamicItemHeight]="measured()"
             [scrollInsetTop]="covered()"
             [itemIdFn]="idOf"
-            [trackByFn]="trackBy"
             [itemTemplate]="row"
           />
         }
@@ -179,7 +178,7 @@ class EarlyDirective implements OnInit, AfterViewInit {
             [contentOffset]="offset()"
             [scrollInsetTop]="covered()"
           >
-            <ng-container *vdndVirtualFor="let id of rows(); trackBy: trackBy; droppableId: 'list'">
+            <ng-container *vdndVirtualFor="let id of rows(); itemIdFn: idOf; droppableId: 'list'">
               <div class="row" [vdndRow]="id" [attr.data-row]="id" [style.height.px]="rowHeight()">
                 <vdnd-test-editor [row]="id" [isOpen]="editing() === id" />
               </div>
@@ -202,9 +201,7 @@ class EarlyDirective implements OnInit, AfterViewInit {
               [dynamicItemHeight]="measured()"
             >
               <div vdndContentHeader [style.height.px]="offset()"></div>
-              <ng-container
-                *vdndVirtualFor="let id of rows(); trackBy: trackBy; droppableId: 'list'"
-              >
+              <ng-container *vdndVirtualFor="let id of rows(); itemIdFn: idOf; droppableId: 'list'">
                 <div
                   class="row"
                   [vdndRow]="id"
@@ -230,7 +227,7 @@ class EarlyDirective implements OnInit, AfterViewInit {
             <ng-container
               *vdndVirtualFor="
                 let id of rows();
-                trackBy: trackBy;
+                itemIdFn: idOf;
                 itemHeight: estimate();
                 dynamicItemHeight: measured()
               "
@@ -276,7 +273,6 @@ class Lists {
   /** The row whose editor is open */
   readonly editing = signal('');
   readonly idOf = (id: string): string => id;
-  readonly trackBy = (_index: number, id: string): string => id;
   readonly changeDetector = inject(ChangeDetectorRef);
 
   private readonly sortable = viewChild(VirtualSortableListComponent);
@@ -307,7 +303,7 @@ class Lists {
   template: `
     <vdnd-virtual-content [itemHeight]="50" [contentOffset]="offset()">
       <div
-        *vdndVirtualFor="let id of rows(); trackBy: trackBy"
+        *vdndVirtualFor="let id of rows(); itemIdFn: itemId"
         style="height: 50px"
         [attr.data-row]="id"
       ></div>
@@ -319,7 +315,7 @@ class Lists {
 class SectionComponent {
   readonly rows = input.required<string[]>();
   readonly offset = input(0);
-  readonly trackBy = (_index: number, id: string): string => id;
+  readonly itemId = (id: string): string => id;
   readonly list = viewChild.required(VirtualForDirective);
   readonly changeDetector = inject(ChangeDetectorRef);
 }
@@ -377,7 +373,7 @@ class OwnScrollComponent implements VdndScrollContainer, AfterViewInit {
 @Component({
   template: `
     <vdnd-test-own-scroll>
-      <ng-container *vdndVirtualFor="let id of rows(); trackBy: trackBy; itemHeight: 50">
+      <ng-container *vdndVirtualFor="let id of rows(); itemIdFn: itemId; itemHeight: 50">
         <div class="row" style="height: 50px" [attr.data-row]="id"></div>
       </ng-container>
     </vdnd-test-own-scroll>
@@ -386,7 +382,7 @@ class OwnScrollComponent implements VdndScrollContainer, AfterViewInit {
 })
 class ListInOwnScroll {
   readonly rows = signal(Array.from({ length: 60 }, (_, i) => `row-${i}`));
-  readonly trackBy = (_index: number, id: string): string => id;
+  readonly itemId = (id: string): string => id;
   readonly list = viewChild.required(VirtualForDirective);
   readonly scroll = viewChild.required(OwnScrollComponent);
   first: (() => void) | null = null;

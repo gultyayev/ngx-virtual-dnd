@@ -69,7 +69,7 @@ function parseOverscan(value: string | null): number {
               *vdndVirtualFor="
                 let row of tasks();
                 itemHeight: 50;
-                trackBy: trackById;
+                itemIdFn: rowId;
                 overscan: tasksOverscan
               "
             >
@@ -93,9 +93,7 @@ function parseOverscan(value: string | null): number {
             vdndDroppable="scrollable-b"
             (drop)="onDrop($event)"
           >
-            <ng-container
-              *vdndVirtualFor="let row of backlog(); itemHeight: 50; trackBy: trackById"
-            >
+            <ng-container *vdndVirtualFor="let row of backlog(); itemHeight: 50; itemIdFn: rowId">
               <div class="item" [vdndDraggable]="row.id" [vdndDraggableData]="row">
                 <div class="item-inner">
                   <span class="item-text">{{ row.name }}</span>
@@ -169,7 +167,7 @@ export class ScrollableVirtualForDemoComponent {
   readonly lastDropSourceIndex = computed(() => this.lastDrop()?.source.index ?? null);
   readonly lastDropDestinationIndex = computed(() => this.lastDrop()?.destination.index ?? null);
 
-  readonly trackById = (_index: number, row: Row): string => row.id;
+  readonly rowId = (row: Row): string => row.id;
 
   onDrop(event: DropEvent): void {
     this.lastDrop.set(event);

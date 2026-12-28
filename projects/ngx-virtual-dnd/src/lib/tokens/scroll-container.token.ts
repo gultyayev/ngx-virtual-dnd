@@ -44,7 +44,7 @@ export interface VdndScrollContainer {
  * @example
  * ```html
  * <div vdndScrollable style="overflow: auto; height: 400px;">
- *   <ng-container *vdndVirtualFor="let item of items(); itemHeight: 50; trackBy: trackById">
+ *   <ng-container *vdndVirtualFor="let item of items(); itemHeight: 50; itemIdFn: itemId">
  *     <div>{{ item.name }}</div>
  *   </ng-container>
  * </div>

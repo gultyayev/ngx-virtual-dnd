@@ -98,7 +98,7 @@ interface RenderedEntry<T> {
  *   [items]="items()"
  *   [itemHeight]="50"
  *   [containerHeight]="400"
- *   [trackByFn]="trackById">
+ *   [itemIdFn]="itemId">
  *   <ng-template let-item let-index="index">
  *     <div class="item">{{ item.name }}</div>
  *   </ng-template>
@@ -110,7 +110,7 @@ interface RenderedEntry<T> {
  *   [itemHeight]="50"
  *   [dynamicItemHeight]="true"
  *   [containerHeight]="400"
- *   [trackByFn]="trackById">
+ *   [itemIdFn]="itemId">
  *   <ng-template let-item let-index="index">
  *     <div class="item">{{ item.description }}</div>
  *   </ng-template>
@@ -214,11 +214,11 @@ export class VirtualScrollContainerComponent<T>
     },
   });
 
-  /** The track function that gave the rendered rows their keys */
-  #renderedTrackBy: unknown = null;
+  /** The function that gave the rendered rows their IDs */
+  #renderedItemIdFn: unknown = null;
 
-  /** Whether duplicate track keys were reported (once per list) */
-  #warnedDuplicateKeys = false;
+  /** Whether duplicate IDs were reported (once per list) */
+  #warnedDuplicateIds = false;
 
   /**
    * Set while this component's view is about to be checked in the current change detection pass:
@@ -308,12 +308,6 @@ export class VirtualScrollContainerComponent<T>
   itemIdFn = input.required<(item: T) => string>();
 
   /**
-   * Track-by function for the @for loop.
-   * Optional - if not provided, will be derived from itemIdFn.
-   */
-  trackByFn = input<(index: number, item: T) => string | number>();
-
-  /**
    * ID of the droppable this virtual scroll belongs to.
    * Defaults to the enclosing vdndDroppable.
    */
@@ -346,28 +340,16 @@ export class VirtualScrollContainerComponent<T>
   );
 
   /**
-   * Effective track-by function - uses provided trackByFn or derives from itemIdFn.
-   */
-  protected readonly effectiveTrackByFn = computed(() => {
-    const userFn = this.trackByFn();
-    if (userFn) return userFn;
-
-    const idFn = this.itemIdFn();
-    return (_index: number, item: T) => idFn(item);
-  });
-
-  /**
    * Track function for rendered entries (items + placeholder).
    */
   protected trackEntry(
     _index: number,
     entry: { type: 'item' | 'placeholder'; data: T | null; index: number },
-  ): string | number {
+  ): string {
     if (entry.type === 'placeholder') {
       return '__placeholder__';
     }
-    const trackFn = this.effectiveTrackByFn();
-    return trackFn(entry.index, entry.data as T);
+    return this.itemIdFn()(entry.data as T);
   }
 
   /**
@@ -609,7 +591,7 @@ export class VirtualScrollContainerComponent<T>
   });
 
   /**
-   * #renderedRows for the row renderer: their track keys and what the item template shows. In the
+   * #renderedRows for the row renderer: their IDs and what the item template shows. In the
    * order of the items, so a sticky row stays where it is in the DOM while it scrolls in and out of
    * the range: moved, it would lose the focus of a field in it.
    */
@@ -843,7 +825,7 @@ export class VirtualScrollContainerComponent<T>
 
     const template = this.itemTemplate() ?? null;
     const entries = this.#rowEntries();
-    const trackBy = this.effectiveTrackByFn();
+    const itemIdFn = this.itemIdFn();
     const recycle = this.recycleRows();
     const transform = this.contentTransform();
     // The space reserved below the rows follows the last one rendered, the placeholder after it
@@ -864,9 +846,9 @@ export class VirtualScrollContainerComponent<T>
         wrapper.style.paddingBottom = padding;
         this.#contentPaddingSet = padding;
       }
-      // A new track function gives the rendered rows new keys; they keep their views (as with @for)
-      if (trackBy !== this.#renderedTrackBy) {
-        this.#renderedTrackBy = trackBy;
+      // A new ID function gives the rendered rows new keys; they keep their views (as with @for)
+      if (itemIdFn !== this.#renderedItemIdFn) {
+        this.#renderedItemIdFn = itemIdFn;
         this.#rowRenderer.rekey(({ $implicit, index }) =>
           this.trackEntry(index, { type: 'item', data: $implicit, index }),
         );
@@ -875,7 +857,7 @@ export class VirtualScrollContainerComponent<T>
       const viewCheckPending = this.#viewCheckPending;
       const options = { recycle, viewCheckPending };
       if (this.#rowRenderer.render(outlet, template, entries, options)) {
-        this.#warnDuplicateKeys(entries);
+        this.#warnDuplicateIds(entries);
         this.#rowMeasurer.update();
       }
       this.#placeStickyRows();
@@ -887,16 +869,16 @@ export class VirtualScrollContainerComponent<T>
     });
   }
 
-  /** Items sharing a track key still render (a view each), but drag and drop needs unique IDs. */
-  #warnDuplicateKeys(entries: readonly RowEntry<VirtualScrollItemContext<T>>[]): void {
-    if (this.#warnedDuplicateKeys || !isDevMode()) return;
+  /** Items sharing an ID still render (a view each), but drag and drop needs unique ones. */
+  #warnDuplicateIds(entries: readonly RowEntry<VirtualScrollItemContext<T>>[]): void {
+    if (this.#warnedDuplicateIds || !isDevMode()) return;
     const seen = new Set<unknown>();
     for (const { key } of entries) {
       if (seen.has(key)) {
-        this.#warnedDuplicateKeys = true;
+        this.#warnedDuplicateIds = true;
         console.warn(
-          `[ngx-virtual-dnd] vdnd-virtual-scroll rendered two items with the track key ` +
-            `${String(key)}. Give every item a unique ID (itemIdFn, or trackByFn).`,
+          `[ngx-virtual-dnd] vdnd-virtual-scroll has two items with the ID ${String(key)}. ` +
+            'Give every item a unique ID (itemIdFn).',
         );
         return;
       }

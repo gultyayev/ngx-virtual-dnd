@@ -158,7 +158,7 @@ export class PageScrollDemoComponent implements OnDestroy {
     this.#resizeObserver?.disconnect();
   }
 
-  trackById = (_index: number, task: Task): string => task.id;
+  taskId = (task: Task): string => task.id;
 
   setCategory(cat: CategoryFilter): void {
     this.category.set(cat);

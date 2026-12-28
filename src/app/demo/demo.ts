@@ -363,11 +363,6 @@ export class DemoComponent {
     });
   }
 
-  /** Track by function for items */
-  readonly trackById = (_index: number, item: Item): string => {
-    return item.id;
-  };
-
   /** Get item ID */
   readonly getItemId = (item: Item): string => {
     return item.id;

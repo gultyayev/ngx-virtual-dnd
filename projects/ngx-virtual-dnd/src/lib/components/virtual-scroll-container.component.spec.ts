@@ -117,7 +117,6 @@ interface TestItem {
       [overscan]="overscan()"
       [stickyItemIds]="stickyItemIds()"
       [itemIdFn]="itemIdFn"
-      [trackByFn]="trackByFn"
       [itemTemplate]="otherTemplate() ? otherItemTpl : itemTpl"
       [dynamicItemHeight]="dynamicItemHeight()"
       [scrollContainerId]="scrollContainerId()"
@@ -151,7 +150,6 @@ class TestHostComponent {
   recycleRows = signal(false);
 
   readonly itemIdFn = (item: TestItem): string => item.id;
-  readonly trackByFn = (_: number, item: TestItem): string => item.id;
 }
 
 /** Dynamic heights, with rows that render their item ID twice: on the row and inside it */
@@ -1501,8 +1499,7 @@ class RowViewDirective implements OnDestroy {
       [items]="items()"
       [itemHeight]="50"
       [containerHeight]="200"
-      [itemIdFn]="itemIdFn"
-      [trackByFn]="trackByFn()"
+      [itemIdFn]="itemIdFn()"
       [itemTemplate]="
         template() === 'controlFlow' ? controlFlowTpl : template() === 'none' ? noTemplate : itemTpl
       "
@@ -1521,10 +1518,9 @@ class RenderCountingHostComponent {
     Array.from({ length: 30 }, (_, i) => ({ id: `item-${i}`, name: `Item ${i}` })),
   );
   readonly template = signal<'plain' | 'controlFlow' | 'none'>('plain');
-  readonly trackByFn = signal<((index: number, item: TestItem) => string) | undefined>(undefined);
   readonly recycleRows = signal(false);
   readonly autoStickyDraggedItem = signal(true);
-  readonly itemIdFn = (item: TestItem): string => item.id;
+  readonly itemIdFn = signal((item: TestItem): string => item.id);
   /** A plain field: the rows show it when this component renders them */
   selectedId: string | null = null;
   // A misconfigured list: the template input is required, but a bound value can still be missing
@@ -1986,7 +1982,7 @@ describe('VirtualScrollContainerComponent (change detection scope)', () => {
     expect(rowElement('item-5')?.getAttribute('data-index')).toBe('6');
   });
 
-  it('shows a replaced item in the row of its track key', () => {
+  it('shows a replaced item in the row of its ID', () => {
     const row = rowElement('item-3');
     host.items.set(
       host.items().map((item) => (item.id === 'item-3' ? { ...item, name: 'Renamed' } : item)),
@@ -2083,7 +2079,7 @@ describe('VirtualScrollContainerComponent (change detection scope)', () => {
     expect(entries).toEqual([...items(0, 2), 'P', ...items(3, 8)]);
   });
 
-  it('renders every item of a duplicated track key and warns once', () => {
+  it('renders every item of a duplicated ID and warns once', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     const duplicated = [...host.items()];
     duplicated[2] = { id: 'item-1', name: 'Duplicate' };
@@ -2175,11 +2171,11 @@ describe('VirtualScrollContainerComponent (change detection scope)', () => {
     expect(removedRows()).toEqual(['item-1']);
   });
 
-  it('keeps the rows when the track function changes', async () => {
+  it('keeps the rows when itemIdFn changes', async () => {
     const row = rowElement('item-5');
 
-    // The same items get other keys
-    host.trackByFn.set((_index, item) => item.name);
+    // The same items get other IDs
+    host.itemIdFn.set((item) => item.name);
     render();
     await scrollTo(200);
 
@@ -2885,7 +2881,6 @@ describe('VirtualScrollContainerComponent (placeholder slot above the rendered r
 class MeasuredRowsHost {
   readonly items = signal<TestItem[]>(['a', 'b', 'c'].map((id) => ({ id, name: `Item ${id}` })));
   readonly itemIdFn = (item: TestItem): string => item.id;
-  readonly trackByFn = (_index: number, item: TestItem): string => `track-${item.id}`;
 }
 
 @Component({
@@ -2899,7 +2894,6 @@ class MeasuredRowsHost {
       [dynamicItemHeight]="true"
       [containerHeight]="200"
       [itemIdFn]="itemIdFn"
-      [trackByFn]="trackByFn"
       [itemTemplate]="itemTpl"
     />
   `,

@@ -93,7 +93,7 @@ function createRows(prefix: string, label: string, count: number): Row[] {
             vdndDroppable="viewport-rows"
             [itemHeight]="50"
           >
-            <ng-container *vdndVirtualFor="let row of viewportRows(); trackBy: trackById">
+            <ng-container *vdndVirtualFor="let row of viewportRows(); itemIdFn: rowId">
               @if (row.fades) {
                 <div class="item" animate.leave="rla-leave" [vdndDraggable]="row.id">
                   <div class="item-inner">
@@ -184,7 +184,6 @@ export class RowLeaveAnimationDemoComponent {
   );
 
   readonly rowId = (row: Row): string => row.id;
-  readonly trackById = (_index: number, row: Row): string => row.id;
 
   replaceFirstPlainRow(): void {
     const replacement: Row = { id: 'plain-new', name: 'New plain row', fades: true };

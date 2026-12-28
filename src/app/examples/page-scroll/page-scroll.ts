@@ -35,7 +35,7 @@ interface Task {
         <!-- Measured automatically, and scrolls together with the rows -->
         <h3 class="page-header" vdndContentHeader>Today</h3>
 
-        <ng-container *vdndVirtualFor="let task of tasks(); trackBy: trackById">
+        <ng-container *vdndVirtualFor="let task of tasks(); itemIdFn: taskId">
           <div class="row" [vdndDraggable]="task.id">{{ task.title }}</div>
         </ng-container>
       </vdnd-virtual-content>
@@ -51,7 +51,7 @@ export class PageScrollExampleComponent {
     Array.from({ length: 500 }, (_, i) => ({ id: `task-${i + 1}`, title: `Task ${i + 1}` })),
   );
 
-  readonly trackById = (_index: number, task: Task): string => task.id;
+  readonly taskId = (task: Task): string => task.id;
 
   onDrop(event: DropEvent): void {
     reorderItems(event, this.tasks);

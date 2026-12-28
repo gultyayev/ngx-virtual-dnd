@@ -1,7 +1,7 @@
 /**
  * Cache for measured item heights in dynamic virtual scrolling.
  *
- * Tracks heights by trackBy key (survives reordering). Maintains a cumulative
+ * Tracks heights by item ID (survives reordering). Maintains a cumulative
  * offset prefix-sum array and binary searches it for scroll-to-index lookups.
  *
  * The prefix sums are brought up to date lazily and only as far as a lookup needs:
@@ -18,11 +18,11 @@ export class HeightCache {
   /** Estimated height used for unmeasured items */
   readonly #estimatedHeight: number;
 
-  /** Map from trackBy key to measured height */
+  /** Map from item ID to measured height */
   readonly #heightsByKey = new Map<unknown, number>();
 
   /**
-   * Current ordered list of trackBy keys (index-aligned with item array). A copy of the array
+   * Current ordered list of item IDs (index-aligned with item array). A copy of the array
    * given to `setKeys`, so a caller that changes its array in place and passes it again is seen.
    */
   #keys: unknown[] = [];
@@ -30,7 +30,7 @@ export class HeightCache {
   /** Index of each key's first occurrence in `#keys` */
   #firstIndexByKey = new Map<unknown, number>();
 
-  /** Whether a key occurs more than once in `#keys` (a trackBy misconfiguration) */
+  /** Whether a key occurs more than once in `#keys` (IDs that are not unique) */
   #hasDuplicateKeys = false;
 
   /** Prefix sums: offsets[i] = cumulative height of items 0..i-1 */
@@ -60,7 +60,7 @@ export class HeightCache {
   }
 
   /**
-   * Update the ordered list of trackBy keys.
+   * Update the ordered list of item IDs.
    * This must be called whenever items change order or the array changes.
    */
   setKeys(keys: unknown[]): boolean {
@@ -98,7 +98,7 @@ export class HeightCache {
   }
 
   /**
-   * Record a measured height for a trackBy key.
+   * Record a measured height for an item ID.
    * @returns true if the height actually changed (triggers version bump)
    */
   setHeight(key: unknown, height: number): boolean {

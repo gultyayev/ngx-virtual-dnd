@@ -32,7 +32,6 @@ High-level component combining droppable, virtual scroll, and placeholder. Defau
 | `itemIdFn` | `(item: T) => string` | - | Yes | Returns each item's ID. Must equal the `vdndDraggable` value rendered for that item |
 | `itemTemplate` | `TemplateRef<VirtualScrollItemContext<T>>` | - | Yes | Template for rendering each item; its root element should carry `[vdndDraggable]` |
 | `dynamicItemHeight` | `boolean` | `false` | No | Enable auto-measured variable heights |
-| `trackByFn` | `(index: number, item: T) => string \| number` | derived from `itemIdFn` | No | Track-by function for rendering |
 | `droppableData` | `unknown` | `undefined` | No | Custom data attached to this droppable (available in `DropDestination.data`) |
 | `disabled` | `boolean` | `false` | No | Disable dropping into this list (forwarded to its droppable). Items can still be dragged out; disable the draggables too for a read-only list |
 | `containerHeight` | `number` | `undefined` | No | Container height in pixels. Without it, the inner `vdnd-virtual-scroll` must get a CSS height |
@@ -84,7 +83,6 @@ Low-level virtual scroll container. Use with `DroppableDirective` for custom lay
 | `overscan` | `number` | `3` | No | Items to render beyond visible viewport |
 | `recycleRows` | `boolean` | `false` | No | Render rows that scroll in with the views of rows that scroll out (see `vdnd-sortable-list`) |
 | `stickyItemIds` | `string[]` | `[]` | No | IDs of rows to keep mounted offscreen, for example a focused editor |
-| `trackByFn` | `(index: number, item: T) => string \| number` | derived from `itemIdFn` | No | Track-by function |
 | `autoStickyDraggedItem` | `boolean` | `true` | No | Auto-stick dragged item during drag |
 
 **Outputs:** None
@@ -109,7 +107,7 @@ Self-scrolling viewport for `*vdndVirtualFor` content, positioned with a single 
 
 ```html
 <vdnd-virtual-viewport [itemHeight]="50" style="height: 400px">
-  <ng-container *vdndVirtualFor="let item of items(); trackBy: trackById">
+  <ng-container *vdndVirtualFor="let item of items(); itemIdFn: getItemId">
     <div class="item">{{ item.name }}</div>
   </ng-container>
 </vdnd-virtual-viewport>
@@ -214,7 +212,7 @@ Makes an element draggable via mouse, touch, or keyboard.
 
 | Input | Type | Default | Required | Description |
 |-------|------|---------|----------|-------------|
-| `vdndDraggable` | `string` | - | Yes | Draggable ID. Unique across all lists; must equal the list's `itemIdFn`/`trackBy` value for the item |
+| `vdndDraggable` | `string` | - | Yes | Draggable ID. Unique across all lists; must equal the list's `itemIdFn` value for the item |
 | `vdndDraggableData` | `unknown` | `undefined` | No | Custom data (in `DragStartEvent`/`DragEndEvent`/`DropSource` `data` and as the preview template's `$implicit`) |
 | `disabled` | `boolean` | `false` | No | Disable dragging |
 | `dragHandle` | `string` | `undefined` | No | CSS selector; only presses inside a matching element within the item start a drag (a matching ancestor doesn't count). Controls inside the item never start a drag; see SKILL.md, Controls inside items |
@@ -313,14 +311,14 @@ The consumer measures the insets, from the element's border box; they are re-rea
 Structural directive that renders only the visible items. Must be inside `vdnd-virtual-viewport`, `vdnd-virtual-content`, or a `vdndScrollable` element.
 
 - Inside a viewport component it inherits `itemHeight` / `dynamicItemHeight`; directly inside `vdndScrollable` it needs `itemHeight` (falls back to 50 with a dev-mode warning).
-- `droppableId` is inherited from an enclosing `vdndDroppable`. The `trackBy` key must equal the item's `vdndDraggable` ID.
+- `droppableId` is inherited from an enclosing `vdndDroppable`. `itemIdFn` must return the item's `vdndDraggable` ID.
 - It always recycles rows: the view of a row that scrolls out renders a row that scrolls in (as `recycleRows` does on `vdnd-virtual-scroll`; see [guides.md](guides.md#row-recycling)).
 - Directly inside `vdndScrollable` it positions each row and the drag placeholder absolutely (the rows after the placeholder move down by its height), and sets `position: relative` on the `vdndScrollable` element when neither it nor an element between it and the rows is positioned, so the rows scroll with it.
 
 **Microsyntax:**
 
 ```html
-*vdndVirtualFor="let item of items(); trackBy: trackById; itemHeight: 50; overscan: 3"
+*vdndVirtualFor="let item of items(); itemIdFn: getItemId; itemHeight: 50; overscan: 3"
 ```
 
 **Inputs:**
@@ -328,10 +326,10 @@ Structural directive that renders only the visible items. Must be inside `vdnd-v
 | Input | Microsyntax Key | Type | Default | Required | Description |
 |-------|----------------|------|---------|----------|-------------|
 | `vdndVirtualForOf` | `of` | `T[]` | - | Yes | Array of items |
-| `vdndVirtualForTrackBy` | `trackBy` | `(index: number, item: T) => unknown` | - | Yes | Track-by function |
+| `vdndVirtualForItemIdFn` | `itemIdFn` | `(item: T) => string` | - | Yes | Returns each item's ID. Must equal the `vdndDraggable` value rendered for that item |
 | `vdndVirtualForItemHeight` | `itemHeight` | `number` | inherited | No* | Item height. *Required when not inside a viewport component |
 | `vdndVirtualForOverscan` | `overscan` | `number` | `3` | No | Overscan buffer |
-| `vdndVirtualForStickyItemIds` | `stickyItemIds` | `readonly string[]` | `[]` | No | IDs (track keys) of rows to keep mounted offscreen, for example one with an open editor |
+| `vdndVirtualForStickyItemIds` | `stickyItemIds` | `readonly string[]` | `[]` | No | IDs of items whose rows to keep mounted offscreen, for example one with an open editor |
 | `vdndVirtualForDroppableId` | `droppableId` | `string` | inherited | No | Droppable ID (inherited from parent) |
 | `vdndVirtualForDynamicItemHeight` | `dynamicItemHeight` | `boolean` | `false` | No | Enable dynamic heights (inherited from parent viewport) |
 

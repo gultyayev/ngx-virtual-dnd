@@ -6,7 +6,7 @@ import { DynamicHeightStrategy } from './dynamic-height.strategy';
 import { FixedHeightStrategy } from './fixed-height.strategy';
 
 /**
- * Give a list's strategy its items: `count` of them, with the track keys `keys` returns (the
+ * Give a list's strategy its items: `count` of them, with the IDs `keys` returns (the
  * list's own array, which it goes on reading).
  *
  * - FixedHeightStrategy's `setItemKeys` only counts the keys: it gets the count, and the keys are
@@ -62,7 +62,7 @@ export interface ListStrategySource {
   itemCount: () => number;
   /** Only read when the strategy needs them (see `setStrategyItems`). */
   itemKeys: () => unknown[];
-  /** A stable, lazy reader per immutable items array and tracking function. */
+  /** A stable, lazy reader per immutable items array and `itemIdFn`. */
   keySnapshot?: () => () => readonly unknown[];
   /** The list's droppable ID, if it is one */
   droppableId: () => string | null | undefined;

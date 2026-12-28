@@ -30,7 +30,7 @@ npm install ngx-virtual-dnd
 
 These mistakes produce no build error, only a list that does not drag or drops wrongly. Check every integration against them.
 
-1. **The `vdndDraggable` ID must equal the item's list ID** — `itemIdFn(item)` for `vdnd-sortable-list` / `vdnd-virtual-scroll`, or the `trackBy` key for `*vdndVirtualFor`. The list uses it to keep the dragged item rendered while it is scrolled out of view, to exclude it from layout math, and to find elements for height measurement. IDs are strings; convert numeric IDs (e.g. `String(item.id)`) the same way in both places.
+1. **The `vdndDraggable` ID must equal the item's list ID** — what the list's `itemIdFn(item)` returns. The list uses it to keep the dragged item rendered while it is scrolled out of view, to exclude it from layout math, and to find elements for height measurement. IDs are strings; convert numeric IDs (e.g. `String(item.id)`) the same way in both places.
 
 2. Omit `droppableId` on sortable lists or use a bare `vdndDroppable` to generate an ID for the lifetime of the list. Reserve the `vdnd-auto-` prefix for the library. Give lists explicit names for `moveItem()`. **Draggable IDs must be unique across all lists, and droppable IDs unique on the page.** Drag state is a single app-wide service: every draggable whose ID matches the dragged ID is treated as being dragged and hidden. This includes hidden lists on stacked pages. Duplicate droppable IDs are unsupported. Development builds warn about collisions and the library skips ambiguous drops.
 
@@ -46,7 +46,7 @@ These mistakes produce no build error, only a list that does not drag or drops w
 
 8. **With fixed heights, every row must be exactly `itemHeight` px tall**, borders and padding included (`box-sizing: border-box`). Fixed-height offsets are `index * itemHeight`, so rows of another height drift from the calculated positions and items drop in the wrong place (dev mode warns when a drag picks one up). Use `[dynamicItemHeight]="true"` when rows differ.
 
-9. **Track the lists and rows of an `@for` by their ID** (`track column.id`), not by object. With immutable state, tracking by object re-creates a list or row whenever its object changes, which breaks a drag in progress: the drag cancels when its row is re-created, and a keyboard drag stops responding when its target list is. Replace arrays immutably and keep item keys stable. Keyboard drags reuse the virtual list’s keys until the array or tracking function changes.
+9. **Track the lists and rows of an `@for` by their ID** (`track column.id`), not by object. With immutable state, tracking by object re-creates a list or row whenever its object changes, which breaks a drag in progress: the drag cancels when its row is re-created, and a keyboard drag stops responding when its target list is. Replace arrays immutably and keep item keys stable. Keyboard drags reuse the virtual list’s IDs until the array or `itemIdFn` changes.
 
 ## Quick start
 
@@ -123,7 +123,6 @@ export class BoardComponent {
 
 - `vdndGroup` lets the two lists exchange items. It can also go on each list: `<vdnd-sortable-list vdndGroup="board">`.
 - **Single list:** one `vdnd-sortable-list` without `vdndGroup`, and `reorderItems(event, this.items)` in the handler.
-- `trackByFn` is optional; it defaults to `itemIdFn`.
 - The item template receives `VirtualScrollItemContext`: `let-item` (the item), `let-index="index"` (index in the full list), `let-isSticky="isSticky"`.
 - The library styles neither rows nor the placeholder: style `.vdnd-drag-placeholder` globally (see Drag preview and placeholder) and keep rows exactly `itemHeight` tall (rule 8).
 
@@ -243,7 +242,7 @@ The scroller inherits the enclosing `vdndDroppable` ID. `vdnd-virtual-scroll` al
         <!-- Auto-measured header that scrolls with the list -->
         <h2 vdndContentHeader>Tasks</h2>
 
-        <ng-container *vdndVirtualFor="let item of items(); trackBy: trackById">
+        <ng-container *vdndVirtualFor="let item of items(); itemIdFn: getItemId">
           <div class="item" [vdndDraggable]="item.id">{{ item.name }}</div>
         </ng-container>
       </vdnd-virtual-content>
@@ -257,7 +256,7 @@ The scroller inherits the enclosing `vdndDroppable` ID. `vdnd-virtual-scroll` al
 })
 export class PageComponent {
   readonly items = signal<Task[]>([]);
-  readonly trackById = (_index: number, item: Task): string => item.id;
+  readonly getItemId = (item: Task): string => item.id;
 
   onDrop(event: DropEvent): void {
     reorderItems(event, this.items);
@@ -266,7 +265,7 @@ export class PageComponent {
 ```
 
 - `vdnd-virtual-content` must be inside a `vdndScrollable` element, and that element must be the one that actually scrolls.
-- Inside `vdnd-virtual-content` / `vdnd-virtual-viewport`, `*vdndVirtualFor` inherits `itemHeight` and `dynamicItemHeight` from the parent component and `droppableId` from the enclosing `vdndDroppable` — only `trackBy` is required. Used directly inside a `vdndScrollable`, it also needs `itemHeight`; it positions its rows absolutely and sets `position: relative` on that element when nothing between it and the rows is positioned.
+- Inside `vdnd-virtual-content` / `vdnd-virtual-viewport`, `*vdndVirtualFor` inherits `itemHeight` and `dynamicItemHeight` from the parent component and `droppableId` from the enclosing `vdndDroppable` — only `itemIdFn` is required. Used directly inside a `vdndScrollable`, it also needs `itemHeight`; it positions its rows absolutely and sets `position: relative` on that element when nothing between it and the rows is positioned.
 - `vdndContentHeader` marks a projected header. Where the rows start below it is measured (the header's margins and anything above it in the scroll container, such as padding, count) and used as the list's offset, again when the header or the scroll container resizes. For a header outside the component, pass the space above the rows (from inside the container's border) via `[contentOffset]` instead.
 - **Ionic:** `<ion-content>` scrolls an element inside its shadow DOM, so don't put `vdndScrollable` on `ion-content` itself. Disable its scrolling and use a light-DOM scroll host with `height: 100%; overflow-y: auto;`:
 
@@ -303,7 +302,7 @@ Set `[dynamicItemHeight]="true"`; `itemHeight` becomes the estimate for unmeasur
 
 <!-- *vdndVirtualFor used directly in a vdndScrollable (no parent viewport) -->
 <ng-container
-  *vdndVirtualFor="let item of items(); itemHeight: 80; dynamicItemHeight: true; trackBy: trackById"
+  *vdndVirtualFor="let item of items(); itemHeight: 80; dynamicItemHeight: true; itemIdFn: getItemId"
 >
   ...
 </ng-container>
@@ -544,7 +543,7 @@ On release, `(dragEnd)` fires first, then `(drop)` on the destination, both befo
 | An item does not drag; the console says it is in no list | It is rendered outside every list: render it in one, or put `vdndGroup` on it |
 | List area is empty / 0 px tall | No height (rule 4) |
 | Dragging works but nothing follows the pointer | Missing `<vdnd-drag-preview />` |
-| Drag cancels when the dragged item scrolls out of view, or dynamic heights are wrong | `vdndDraggable` ID ≠ `itemIdFn` / `trackBy` value (rule 1) |
+| Drag cancels when the dragged item scrolls out of view, or dynamic heights are wrong | `vdndDraggable` ID ≠ `itemIdFn` value (rule 1) |
 | Drops land a row or more off, worse further down | Rows are not exactly `itemHeight` tall (rule 8) |
 | Items in other lists disappear while dragging | Duplicate draggable IDs across lists (rule 2) |
 | Cannot drop into another list | The lists share no group (`vdndGroup` missing, or its directive not imported: rule 7), or that list has no `(drop)` handler (rule 6) |

@@ -18,7 +18,7 @@ import { Directive, ElementRef, inject } from '@angular/core';
  *   <div class="page-header" vdndContentHeader>
  *     <h1>My List</h1>
  *   </div>
- *   <ng-container *vdndVirtualFor="let item of items(); trackBy: trackById">
+ *   <ng-container *vdndVirtualFor="let item of items(); itemIdFn: itemId">
  *     <div>{{ item.name }}</div>
  *   </ng-container>
  * </vdnd-virtual-content>

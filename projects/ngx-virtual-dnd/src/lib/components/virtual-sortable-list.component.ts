@@ -55,7 +55,6 @@ class SortableListOutputsDirective {
  *     [itemHeight]="50"
  *     [stickyItemIds]="stickyIds()"
  *     [itemIdFn]="getItemId"
- *     [trackByFn]="trackById"
  *     [itemTemplate]="itemTpl">
  *   </vdnd-virtual-scroll>
  * </div>
@@ -92,7 +91,6 @@ class SortableListOutputsDirective {
         [itemHeight]="itemHeight()"
         [dynamicItemHeight]="dynamicItemHeight()"
         [itemIdFn]="itemIdFn()"
-        [trackByFn]="trackByFn()"
         [itemTemplate]="itemTemplate()"
         [autoStickyDraggedItem]="true"
         [containerHeight]="containerHeight()"
@@ -141,12 +139,6 @@ export class VirtualSortableListComponent<T> {
   itemTemplate = input.required<TemplateRef<VirtualScrollItemContext<T>>>();
 
   // ========== Optional Inputs ==========
-
-  /**
-   * Track-by function for the @for loop.
-   * Optional - if not provided, will be derived from itemIdFn.
-   */
-  trackByFn = input<(index: number, item: T) => string | number>();
 
   /** Optional data associated with this droppable */
   droppableData = input<unknown>();

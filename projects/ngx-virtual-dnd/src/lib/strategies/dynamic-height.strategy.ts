@@ -6,7 +6,7 @@ import { HeightCache } from '../utils/height-cache';
  * Dynamic-height virtual scroll strategy.
  *
  * Uses a `HeightCache` with prefix-sum offsets and binary search for O(log N)
- * scroll-to-index lookups. Heights are tracked by trackBy key (survive
+ * scroll-to-index lookups. Heights are tracked by item ID (survive
  * reordering) and auto-measured via ResizeObserver by the directive.
  *
  * The `version` signal bumps whenever heights change, causing dependent

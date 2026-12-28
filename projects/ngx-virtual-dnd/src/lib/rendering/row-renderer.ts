@@ -9,14 +9,14 @@ interface RowContext {
   index: number;
 }
 
-/** A row to render: its track key and what its template shows. */
+/** A row to render: its item's ID as its key, and what its template shows. */
 export interface RowEntry<C> {
   readonly key: unknown;
   /** A view created for the row takes it as its own context, which later renders write to */
   readonly context: C;
 }
 
-/** A rendered row: a view of the template and the track key it renders. */
+/** A rendered row: a view of the template and the key it renders. */
 export interface RenderedRow<C> {
   key: unknown;
   readonly view: EmbeddedViewRef<C>;
@@ -93,9 +93,9 @@ function measuredElement(view: EmbeddedViewRef<unknown>): HTMLElement | undefine
 
 /**
  * The rows of a virtual list (`vdnd-virtual-scroll` or `*vdndVirtualFor`): a view of its template
- * per entry, keyed by track key. Which rows those are, and their layout and measuring, is up to
+ * per entry, keyed by item ID. Which rows those are, and their layout and measuring, is up to
  * the list. The renderer's rules:
- * - Identity: a row keeps its view (and the components in it) while its track key stays rendered,
+ * - Identity: a row keeps its view (and the components in it) while its key stays rendered,
  *   as with `@for`. A new template renders every row anew.
  * - Duplicate keys: every entry renders, a view each (an entry takes the first view left for its
  *   key).
@@ -241,7 +241,7 @@ export class RowRenderer<C extends RowContext> {
     return true;
   }
 
-  /** Give the rendered rows the keys of a new track function: they keep their views. */
+  /** Give the rendered rows the keys of a new `itemIdFn`: they keep their views. */
   rekey(keyOf: (context: C) => unknown): void {
     for (const row of this.#rows) {
       row.key = keyOf(row.view.context);
@@ -272,7 +272,7 @@ export class RowRenderer<C extends RowContext> {
 
   /**
    * The root elements of the rows and the placeholder, for the shift animations. Rows by their
-   * track keys: a recycled view renders another item, so its element is no identity.
+   * keys: a recycled view renders another item, so its element is no identity.
    */
   *shiftEntries(): Iterable<ShiftAnimationEntry> {
     for (const { key, view } of this.#rows) {

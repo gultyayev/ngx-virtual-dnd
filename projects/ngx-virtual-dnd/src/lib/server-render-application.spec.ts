@@ -45,7 +45,6 @@ abstract class RowsHost implements AfterViewInit {
   @ViewChild(VirtualScrollContainerComponent) scroll?: VirtualScrollContainerComponent<Row>;
   @ViewChild(VirtualForDirective) virtualFor?: VirtualForDirective<Row>;
   readonly rows: Row[] = Array.from({ length: ROW_COUNT }, (_, i) => ({ id: `row-${i}` }));
-  readonly trackById = (_index: number, row: Row): string => row.id;
   readonly rowId = (row: Row): string => row.id;
 
   ngAfterViewInit(): void {
@@ -66,7 +65,7 @@ function viewportHost(dynamic: boolean): Type<unknown> {
           [dynamicItemHeight]="dynamic"
           style="height: 200px"
         >
-          <ng-container *vdndVirtualFor="let row of rows; trackBy: trackById">
+          <ng-container *vdndVirtualFor="let row of rows; itemIdFn: rowId">
             <div [vdndDraggable]="row.id" data-row>{{ row.id }}</div>
           </ng-container>
         </vdnd-virtual-viewport>
@@ -95,7 +94,7 @@ function contentHost(dynamic: boolean): Type<unknown> {
       <div vdndScrollable style="height: 300px; overflow: auto">
         <vdnd-virtual-content [itemHeight]="50" [dynamicItemHeight]="dynamic">
           <div vdndContentHeader>Header</div>
-          <ng-container *vdndVirtualFor="let row of rows; trackBy: trackById">
+          <ng-container *vdndVirtualFor="let row of rows; itemIdFn: rowId">
             <div data-row>{{ row.id }}</div>
           </ng-container>
         </vdnd-virtual-content>
@@ -122,7 +121,7 @@ function standaloneHost(dynamic: boolean): Type<unknown> {
         <ng-container
           *vdndVirtualFor="
             let row of rows;
-            trackBy: trackById;
+            itemIdFn: rowId;
             itemHeight: 50;
             dynamicItemHeight: dynamic
           "

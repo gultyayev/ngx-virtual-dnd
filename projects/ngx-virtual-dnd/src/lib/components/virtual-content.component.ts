@@ -53,7 +53,7 @@ import {
  * <div vdndScrollable style="overflow: auto; height: 100vh;">
  *   <vdnd-virtual-content [itemHeight]="50">
  *     <div class="header" vdndContentHeader>Welcome!</div>
- *     <ng-container *vdndVirtualFor="let item of items(); trackBy: trackById">
+ *     <ng-container *vdndVirtualFor="let item of items(); itemIdFn: itemId">
  *       <div class="item">{{ item.name }}</div>
  *     </ng-container>
  *   </vdnd-virtual-content>
@@ -66,7 +66,7 @@ import {
  * <div vdndScrollable style="overflow: auto; height: 100vh;">
  *   <div class="header" #header>Welcome!</div>
  *   <vdnd-virtual-content [itemHeight]="50" [contentOffset]="header.offsetHeight">
- *     <ng-container *vdndVirtualFor="let item of items(); trackBy: trackById">
+ *     <ng-container *vdndVirtualFor="let item of items(); itemIdFn: itemId">
  *       <div class="item">{{ item.name }}</div>
  *     </ng-container>
  *   </vdnd-virtual-content>
