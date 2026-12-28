@@ -38,7 +38,7 @@ A minimal, professional design system for the `ngx-virtual-dnd` Angular library,
 
 **Copy style:**
 - Short, imperative labels: "Regenerate", "Enable dragging", "Use drag handle"
-- Code names are always in monospace: `VirtualSortableListComponent`, `moveItem()`
+- Code names are always in monospace: `VdndSortableList`, `moveItem()`
 - Hint text is lowercase, parenthetical: "Using `VirtualSortableList` + `moveItem()`"
 - Navigation links use arrow: "View Page-Level Scroll Demo →"
 

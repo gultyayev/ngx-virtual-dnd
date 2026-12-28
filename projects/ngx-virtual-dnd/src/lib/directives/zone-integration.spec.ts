@@ -15,18 +15,18 @@ import {
   viewChild,
 } from '@angular/core';
 import { ComponentFixtureAutoDetect, TestBed } from '@angular/core/testing';
-import { DraggableDirective } from './draggable.directive';
-import { DroppableDirective } from './droppable.directive';
-import { ScrollableDirective } from './scrollable.directive';
-import { VirtualForDirective } from './virtual-for.directive';
-import { VirtualContentComponent } from '../components/virtual-content.component';
+import { VdndDraggable } from './draggable.directive';
+import { VdndDroppable } from './droppable.directive';
+import { VdndScrollable } from './scrollable.directive';
+import { VdndVirtualFor } from './virtual-for.directive';
+import { VdndVirtualContent } from '../components/virtual-content.component';
 import { DragSchedulerService } from '../services/drag-scheduler.service';
 import { DragStateService } from '../services/drag-state.service';
 import { VDND_SCROLL_CONTAINER } from '../tokens/scroll-container.token';
 import { VDND_VIRTUAL_VIEWPORT } from '../tokens/virtual-viewport.token';
 import { VirtualScrollContainerComponent } from '../components/virtual-scroll-container.component';
-import { VirtualViewportComponent } from '../components/virtual-viewport.component';
-import { DroppableGroupDirective } from './droppable-group.directive';
+import { VdndVirtualViewport } from '../components/virtual-viewport.component';
+import { VdndGroup } from './droppable-group.directive';
 
 declare const Zone: { root: { run<T>(fn: () => T): T } };
 
@@ -44,7 +44,7 @@ declare const Zone: { root: { run<T>(fn: () => T): T } };
     </div>
     <p data-testid="counts">{{ dragEnds }}/{{ drops }}</p>
   `,
-  imports: [DraggableDirective, DroppableDirective, DroppableGroupDirective],
+  imports: [VdndDraggable, VdndDroppable, VdndGroup],
 })
 class ZoneHostComponent {
   // Plain fields, not signals: with zone.js only a render triggered by the zone shows them
@@ -59,13 +59,13 @@ class ZoneHostComponent {
 
 @Component({
   template: `<div vdndDraggable="item-a" vdndGroup="g" [dragDelay]="50">A</div>`,
-  imports: [DraggableDirective, DroppableGroupDirective],
+  imports: [VdndDraggable, VdndGroup],
 })
 class DelayedZoneHostComponent {}
 
 // A consumer directive that overrides the pointer press handler and records where it ran
 @Directive({ selector: '[vdndTestPressRecordingDraggable]' })
-class PressRecordingDraggableDirective extends DraggableDirective {
+class PressRecordingDraggableDirective extends VdndDraggable {
   pressesInZone: boolean[] = [];
 
   protected override onPointerDown(event: MouseEvent | TouchEvent, isTouch: boolean): void {
@@ -76,7 +76,7 @@ class PressRecordingDraggableDirective extends DraggableDirective {
 
 @Component({
   template: `<div vdndTestPressRecordingDraggable vdndDraggable="item-a" vdndGroup="g"></div>`,
-  imports: [PressRecordingDraggableDirective, DroppableGroupDirective],
+  imports: [PressRecordingDraggableDirective, VdndGroup],
 })
 class PressRecordingHostComponent {}
 
@@ -128,12 +128,12 @@ class ScrolledRowsHostComponent implements DoCheck {
     </div>
     <p data-testid="clicks">{{ clicks }}</p>
   `,
-  imports: [ScrollableDirective, VirtualForDirective],
+  imports: [VdndScrollable, VdndVirtualFor],
 })
 class ScrolledVirtualForHostComponent implements DoCheck {
   readonly rows = CLICK_ROWS;
   readonly rowId = (row: ClickRow): string => row.id;
-  readonly list = viewChild.required(VirtualForDirective);
+  readonly list = viewChild.required(VdndVirtualFor);
   clicks = 0;
   checks = 0;
 
@@ -150,7 +150,7 @@ class ScrolledVirtualForHostComponent implements DoCheck {
       </ng-container>
     </vdnd-virtual-viewport>
   `,
-  imports: [VirtualForDirective, VirtualViewportComponent],
+  imports: [VdndVirtualFor, VdndVirtualViewport],
 })
 class ScrolledViewportHostComponent implements DoCheck {
   readonly rows = CLICK_ROWS;
@@ -175,7 +175,7 @@ class ScrolledViewportHostComponent implements DoCheck {
       }
     </div>
   `,
-  imports: [ScrollableDirective, VirtualContentComponent, VirtualForDirective],
+  imports: [VdndScrollable, VdndVirtualContent, VdndVirtualFor],
 })
 class ScrolledBoardHostComponent implements DoCheck {
   readonly rows = CLICK_ROWS;
@@ -200,19 +200,14 @@ class ScrolledBoardHostComponent implements DoCheck {
       <div *vdndVirtualFor="let row of rows; itemIdFn: rowId" style="height:50px"></div>
     </vdnd-virtual-viewport>
   `,
-  imports: [
-    ScrollableDirective,
-    VirtualContentComponent,
-    VirtualForDirective,
-    VirtualViewportComponent,
-  ],
+  imports: [VdndScrollable, VdndVirtualContent, VdndVirtualFor, VdndVirtualViewport],
 })
 class ShownPositionHostComponent {
   readonly rows = CLICK_ROWS;
   readonly rowId = (row: ClickRow): string => row.id;
-  readonly scrollable = viewChild.required(ScrollableDirective);
-  readonly content = viewChild.required(VirtualContentComponent);
-  readonly viewport = viewChild.required(VirtualViewportComponent);
+  readonly scrollable = viewChild.required(VdndScrollable);
+  readonly content = viewChild.required(VdndVirtualContent);
+  readonly viewport = viewChild.required(VdndVirtualViewport);
   readonly positions = computed(() =>
     [this.scrollable(), this.content(), this.viewport()].map((list) => list.scrollTop()).join(),
   );
@@ -223,7 +218,7 @@ class ShownPositionHostComponent {
   selector: '[vdndTestBelowHeader]',
   providers: [{ provide: VDND_SCROLL_CONTAINER, useExisting: BelowHeaderDirective }],
 })
-class BelowHeaderDirective extends ScrollableDirective {
+class BelowHeaderDirective extends VdndScrollable {
   readonly headerHeight = input.required<number>({ alias: 'vdndTestBelowHeader' });
 
   override scrollTop(): number {
@@ -246,7 +241,7 @@ class BelowHeaderDirective extends ScrollableDirective {
       </div>
     </div>
   `,
-  imports: [BelowHeaderDirective, VirtualForDirective],
+  imports: [BelowHeaderDirective, VdndVirtualFor],
 })
 class BelowHeaderHostComponent {
   readonly rows = CLICK_ROWS;
@@ -268,7 +263,7 @@ class BelowHeaderHostComponent {
     </div>
   `,
 })
-class BelowHeaderContentComponent extends VirtualContentComponent {
+class BelowHeaderContentComponent extends VdndVirtualContent {
   readonly headerHeight = input.required<number>();
 
   override scrollTop(): number {
@@ -286,7 +281,7 @@ class BelowHeaderContentComponent extends VirtualContentComponent {
       </vdnd-test-below-header>
     </div>
   `,
-  imports: [BelowHeaderContentComponent, ScrollableDirective, VirtualForDirective],
+  imports: [BelowHeaderContentComponent, VdndScrollable, VdndVirtualFor],
 })
 class BelowHeaderContentHostComponent {
   readonly rows = CLICK_ROWS;
@@ -320,7 +315,7 @@ class BelowHeaderContentHostComponent {
       ></div>
     </vdnd-virtual-viewport>
   `,
-  imports: [VirtualForDirective, VirtualScrollContainerComponent, VirtualViewportComponent],
+  imports: [VdndVirtualFor, VirtualScrollContainerComponent, VdndVirtualViewport],
 })
 class GrowingListsHostComponent {
   readonly rows = CLICK_ROWS;

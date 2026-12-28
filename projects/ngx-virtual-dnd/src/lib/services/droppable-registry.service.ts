@@ -18,7 +18,7 @@ interface DroppableRegistration {
 /**
  * Registry of the rendered droppables, keyed by group and by ID.
  *
- * `DroppableDirective` registers its element once rendered and unregisters on destroy, so drag
+ * `VdndDroppable` registers its element once rendered and unregisters on destroy, so drag
  * code reads the droppables of one group instead of querying the whole document for
  * `data-droppable-*` attributes. That keeps lookups proportional to the group, not the page,
  * and finds droppables a document query cannot reach (inside shadow roots). It also delivers

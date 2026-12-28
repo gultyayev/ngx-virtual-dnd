@@ -1,12 +1,12 @@
 import { ChangeDetectionStrategy, Component, signal } from '@angular/core';
 import {
-  DragPreviewComponent,
-  DraggableDirective,
   DropEvent,
   PlaceholderMoveEvent,
   reorderItems,
   VDND_ANIMATION_CONFIG,
-  VirtualSortableListComponent,
+  VdndDraggable,
+  VdndDragPreview,
+  VdndSortableList,
 } from 'ngx-virtual-dnd';
 
 interface Task {
@@ -17,7 +17,7 @@ interface Task {
 @Component({
   selector: 'app-shift-animation-example',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [VirtualSortableListComponent, DraggableDirective, DragPreviewComponent],
+  imports: [VdndSortableList, VdndDraggable, VdndDragPreview],
   // Lists in this component slide displaced rows instead of snapping them into place
   providers: [{ provide: VDND_ANIMATION_CONFIG, useValue: { shiftDuration: 200 } }],
   template: `

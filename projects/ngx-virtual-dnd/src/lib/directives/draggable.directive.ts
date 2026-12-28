@@ -77,7 +77,7 @@ const HANDLED_KEYS = new Set([
     '(mousedown)': 'onPointerDown($event, false)',
   },
 })
-export class DraggableDirective implements OnChanges, OnInit, OnDestroy {
+export class VdndDraggable implements OnChanges, OnInit, OnDestroy {
   readonly #elementRef = inject(ElementRef<HTMLElement>);
   readonly #dragState = inject(DragStateService);
   readonly #ngZone = inject(NgZone);

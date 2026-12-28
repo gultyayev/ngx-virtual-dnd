@@ -56,7 +56,7 @@ export interface PlaceholderContext {
     }
   `,
 })
-export class PlaceholderComponent {
+export class VdndPlaceholder {
   /** Height of the placeholder in pixels */
   height = input<number>(50);
 

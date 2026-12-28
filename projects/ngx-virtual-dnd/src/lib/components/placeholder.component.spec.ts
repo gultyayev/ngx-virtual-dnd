@@ -1,11 +1,11 @@
 import { Component, signal, TemplateRef, viewChild } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
-import { PlaceholderComponent, PlaceholderContext } from './placeholder.component';
+import { VdndPlaceholder, PlaceholderContext } from './placeholder.component';
 
 @Component({
   template: `<vdnd-placeholder [height]="height()" />`,
-  imports: [PlaceholderComponent],
+  imports: [VdndPlaceholder],
 })
 class TestHostComponent {
   height = signal(75);
@@ -13,7 +13,7 @@ class TestHostComponent {
 
 @Component({
   template: `<vdnd-placeholder />`,
-  imports: [PlaceholderComponent],
+  imports: [VdndPlaceholder],
 })
 class TestHostWithoutHeightComponent {}
 
@@ -25,7 +25,7 @@ class TestHostWithoutHeightComponent {}
       </ng-template>
     </vdnd-placeholder>
   `,
-  imports: [PlaceholderComponent],
+  imports: [VdndPlaceholder],
 })
 class TestHostWithTemplateComponent {
   height = signal(50);
@@ -41,7 +41,7 @@ class TestHostWithTemplateComponent {
   }
 }
 
-describe('PlaceholderComponent', () => {
+describe('VdndPlaceholder', () => {
   describe('default behavior (transparent)', () => {
     let fixture: ComponentFixture<TestHostComponent>;
     let component: TestHostComponent;
@@ -56,7 +56,7 @@ describe('PlaceholderComponent', () => {
       component = fixture.componentInstance;
       fixture.detectChanges();
 
-      const placeholderDebug = fixture.debugElement.query(By.directive(PlaceholderComponent));
+      const placeholderDebug = fixture.debugElement.query(By.directive(VdndPlaceholder));
       placeholderEl = placeholderDebug.nativeElement;
     });
 
@@ -92,7 +92,7 @@ describe('PlaceholderComponent', () => {
       const defaultFixture = TestBed.createComponent(TestHostWithoutHeightComponent);
       defaultFixture.detectChanges();
 
-      const defaultEl = defaultFixture.debugElement.query(By.directive(PlaceholderComponent))
+      const defaultEl = defaultFixture.debugElement.query(By.directive(VdndPlaceholder))
         .nativeElement as HTMLElement;
       expect(defaultEl.style.height).toBe('50px');
 
@@ -114,7 +114,7 @@ describe('PlaceholderComponent', () => {
       component = fixture.componentInstance;
       fixture.detectChanges();
 
-      const placeholderDebug = fixture.debugElement.query(By.directive(PlaceholderComponent));
+      const placeholderDebug = fixture.debugElement.query(By.directive(VdndPlaceholder));
       placeholderEl = placeholderDebug.nativeElement;
     });
 

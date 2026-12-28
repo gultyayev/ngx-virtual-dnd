@@ -14,18 +14,18 @@ import {
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { provideVdndPreviewTopLayer } from '../tokens/preview-top-layer.token';
-import { DraggableDirective } from './draggable.directive';
-import { DroppableDirective } from './droppable.directive';
-import { ScrollableDirective } from './scrollable.directive';
-import { VirtualViewportComponent } from '../components/virtual-viewport.component';
-import { PlaceholderComponent } from '../components/placeholder.component';
+import { VdndDraggable } from './draggable.directive';
+import { VdndDroppable } from './droppable.directive';
+import { VdndScrollable } from './scrollable.directive';
+import { VdndVirtualViewport } from '../components/virtual-viewport.component';
+import { VdndPlaceholder } from '../components/placeholder.component';
 import { DragStateService } from '../services/drag-state.service';
 import { PositionCalculatorService } from '../services/position-calculator.service';
 import { AutoScrollService } from '../services/auto-scroll.service';
 import { ElementCloneService } from '../services/element-clone.service';
 import { KeyboardDragService } from '../services/keyboard-drag.service';
 import { DragStartEvent, DragEndEvent, DropEvent } from '../models/drag-drop.models';
-import { DroppableGroupDirective } from './droppable-group.directive';
+import { VdndGroup } from './droppable-group.directive';
 
 // A web component whose input lives in its shadow DOM, like the form controls of many UI libraries
 class ShadowInputElement extends HTMLElement {
@@ -77,7 +77,7 @@ if (!customElements.get('test-shadow-input')) {
       style="height: 400px; overflow: auto;"
     ></div>
   `,
-  imports: [DraggableDirective, DroppableDirective, DroppableGroupDirective],
+  imports: [VdndDraggable, VdndDroppable, VdndGroup],
 })
 class TestHostComponent {
   listId = signal('test-list');
@@ -117,7 +117,7 @@ class TestHostComponent {
 // Draggable whose required ID input is bound, so it has no value before the first render
 @Component({
   template: `<div [vdndDraggable]="id" vdndGroup="test-group"></div>`,
-  imports: [DraggableDirective, DroppableGroupDirective],
+  imports: [VdndDraggable, VdndGroup],
 })
 class BoundIdHostComponent {
   id = 'bound-item';
@@ -137,12 +137,7 @@ class BoundIdHostComponent {
       <div vdndDraggable="viewport-row-3" (dragStart)="dragStartEvents.push($event)"></div>
     </vdnd-virtual-viewport>
   `,
-  imports: [
-    VirtualViewportComponent,
-    DroppableDirective,
-    DraggableDirective,
-    DroppableGroupDirective,
-  ],
+  imports: [VdndVirtualViewport, VdndDroppable, VdndDraggable, VdndGroup],
 })
 class ViewportRowsHostComponent {
   dragStartEvents: DragStartEvent[] = [];
@@ -167,7 +162,7 @@ class ViewportRowsHostComponent {
       </div>
     </div>
   `,
-  imports: [DroppableDirective, DraggableDirective, DroppableGroupDirective],
+  imports: [VdndDroppable, VdndDraggable, VdndGroup],
 })
 class WrappedRowsHostComponent {
   dragStartEvents: DragStartEvent[] = [];
@@ -188,7 +183,7 @@ class WrappedRowsHostComponent {
       }
     </div>
   `,
-  imports: [DroppableDirective, DraggableDirective, DroppableGroupDirective],
+  imports: [VdndDroppable, VdndDraggable, VdndGroup],
 })
 class LiveListsHostComponent {
   readonly ids = signal(['a', 'b', 'c', 'd']);
@@ -213,7 +208,7 @@ class LiveListsHostComponent {
       </div>
     </div>
   `,
-  imports: [DroppableDirective, DraggableDirective, PlaceholderComponent, DroppableGroupDirective],
+  imports: [VdndDroppable, VdndDraggable, VdndPlaceholder, VdndGroup],
 })
 class PlaceholderListHostComponent {
   readonly dragState = inject(DragStateService);
@@ -224,7 +219,7 @@ class PlaceholderListHostComponent {
 
 // A consumer directive that extends the draggable and runs its own setup after the draggable's
 @Directive({ selector: '[vdndTestExtendedDraggable]' })
-class ExtendedDraggableDirective extends DraggableDirective implements OnInit {
+class ExtendedDraggableDirective extends VdndDraggable implements OnInit {
   setUp = false;
 
   override ngOnInit(): void {
@@ -235,7 +230,7 @@ class ExtendedDraggableDirective extends DraggableDirective implements OnInit {
 
 // A consumer directive that overrides a key handler
 @Directive({ selector: '[vdndTestKeyOverridingDraggable]' })
-class KeyOverridingDraggableDirective extends DraggableDirective {
+class KeyOverridingDraggableDirective extends VdndDraggable {
   failure: Error | null = null;
 
   protected override onEnterKey(): boolean {
@@ -256,7 +251,7 @@ class KeyOverridingDraggableDirective extends DraggableDirective {
       <div vdndTestKeyOverridingDraggable vdndDraggable="overriding-item"></div>
     </div>
   `,
-  imports: [KeyOverridingDraggableDirective, DroppableDirective, DroppableGroupDirective],
+  imports: [KeyOverridingDraggableDirective, VdndDroppable, VdndGroup],
 })
 class KeyOverridingHostComponent {}
 
@@ -266,13 +261,13 @@ class KeyOverridingHostComponent {}
       <div vdndTestExtendedDraggable vdndDraggable="extended-item"></div>
     </div>
   `,
-  imports: [ExtendedDraggableDirective, DroppableDirective, DroppableGroupDirective],
+  imports: [ExtendedDraggableDirective, VdndDroppable, VdndGroup],
 })
 class ExtendedDraggableHostComponent {}
 
 // A consumer directive that overrides the pointer press handler
 @Directive({ selector: '[vdndTestPressOverridingDraggable]' })
-class PressOverridingDraggableDirective extends DraggableDirective {
+class PressOverridingDraggableDirective extends VdndDraggable {
   failure: Error | null = null;
 
   protected override onPointerDown(event: MouseEvent | TouchEvent, isTouch: boolean): void {
@@ -291,7 +286,7 @@ class PressOverridingDraggableDirective extends DraggableDirective {
       vdndGroup="test-group"
     ></div>
   `,
-  imports: [PressOverridingDraggableDirective, DroppableGroupDirective],
+  imports: [PressOverridingDraggableDirective, VdndGroup],
 })
 class PressOverridingHostComponent {}
 
@@ -325,7 +320,7 @@ class PressOverridingHostComponent {}
       <input type="checkbox" vdndDraggable="checkbox-item" />
     </div>
   `,
-  imports: [DraggableDirective, DroppableDirective, DroppableGroupDirective],
+  imports: [VdndDraggable, VdndDroppable, VdndGroup],
 })
 class ControlDraggablesHostComponent {
   readonly buttonLikeInputTypes = ['button', 'submit', 'reset', 'image'];
@@ -334,7 +329,7 @@ class ControlDraggablesHostComponent {
 // A draggable rendered with a drag delay from the start, as lists that scroll by touch are
 @Component({
   template: `<div vdndDraggable="delayed-item" vdndGroup="test-group" [dragDelay]="300"></div>`,
-  imports: [DraggableDirective, DroppableGroupDirective],
+  imports: [VdndDraggable, VdndGroup],
 })
 class DelayedHostComponent {}
 
@@ -347,7 +342,7 @@ class DelayedHostComponent {}
       <div vdndDraggable="shadow-item" style="height: 50px; width: 200px;"></div>
     </div>
   `,
-  imports: [DraggableDirective, DroppableDirective, DroppableGroupDirective],
+  imports: [VdndDraggable, VdndDroppable, VdndGroup],
 })
 class ShadowListComponent {}
 
@@ -366,7 +361,7 @@ class ShadowListHostComponent {}
       </div>
     </div>
   `,
-  imports: [ScrollableDirective, DroppableDirective, DraggableDirective, DroppableGroupDirective],
+  imports: [VdndScrollable, VdndDroppable, VdndDraggable, VdndGroup],
 })
 class InsetScrollableHostComponent {
   readonly insetTop = signal(60);
@@ -383,7 +378,7 @@ class InsetScrollableHostComponent {
       </div>
     </div>
   `,
-  imports: [ScrollableDirective, DroppableDirective, DraggableDirective, DroppableGroupDirective],
+  imports: [VdndScrollable, VdndDroppable, VdndDraggable, VdndGroup],
 })
 class NestedInsetScrollableHostComponent {}
 
@@ -400,7 +395,7 @@ class NestedInsetScrollableHostComponent {}
       }
     </div>
   `,
-  imports: [DraggableDirective, DroppableDirective, DroppableGroupDirective],
+  imports: [VdndDraggable, VdndDroppable, VdndGroup],
 })
 class ConditionalDraggableHostComponent {
   show = signal(true);
@@ -490,12 +485,12 @@ describe('errors from overridden draggable handlers', () => {
   });
 });
 
-describe('DraggableDirective', () => {
+describe('VdndDraggable', () => {
   let fixture: ComponentFixture<TestHostComponent>;
   let component: TestHostComponent;
   let draggableEl: DebugElement;
   let draggableNative: HTMLElement;
-  let directive: DraggableDirective;
+  let directive: VdndDraggable;
   let dragStateService: DragStateService;
 
   beforeEach(() => {
@@ -513,9 +508,9 @@ describe('DraggableDirective', () => {
     component = fixture.componentInstance;
     fixture.detectChanges();
 
-    draggableEl = fixture.debugElement.query(By.directive(DraggableDirective));
+    draggableEl = fixture.debugElement.query(By.directive(VdndDraggable));
     draggableNative = draggableEl.nativeElement;
-    directive = draggableEl.injector.get(DraggableDirective);
+    directive = draggableEl.injector.get(VdndDraggable);
     dragStateService = TestBed.inject(DragStateService);
   });
 
@@ -1033,7 +1028,7 @@ describe('DraggableDirective', () => {
         delayed = TestBed.createComponent(DelayedHostComponent);
         delayed.detectChanges();
       });
-      const item = delayed.debugElement.query(By.directive(DraggableDirective)).nativeElement;
+      const item = delayed.debugElement.query(By.directive(VdndDraggable)).nativeElement;
 
       const onItem = added.filter(({ element }) => element === item);
       expect(onItem.map(({ passive }) => passive)).toEqual([true]);
@@ -1046,7 +1041,7 @@ describe('DraggableDirective', () => {
         other = TestBed.createComponent(BoundIdHostComponent);
         other.detectChanges();
       });
-      const item = other.debugElement.query(By.directive(DraggableDirective)).nativeElement;
+      const item = other.debugElement.query(By.directive(VdndDraggable)).nativeElement;
 
       const onItem = added.filter(({ element }) => element === item);
       expect(onItem.map(({ passive }) => passive)).toEqual([false]);
@@ -2427,7 +2422,7 @@ describe('DraggableDirective', () => {
       // An item without keydown listeners of its own
       const other = TestBed.createComponent(BoundIdHostComponent);
       other.detectChanges();
-      const item = other.debugElement.query(By.directive(DraggableDirective)).nativeElement;
+      const item = other.debugElement.query(By.directive(VdndDraggable)).nativeElement;
 
       const keydownListeners = addEventListener.mock.calls.filter(
         ([type], call) => type === 'keydown' && addEventListener.mock.contexts[call] === item,
@@ -3265,7 +3260,7 @@ describe('DraggableDirective', () => {
       <div [vdndDraggable]="id" vdndGroup="test-group">{{ countRow(id) }}</div>
     }
   `,
-  imports: [DraggableDirective, DroppableGroupDirective],
+  imports: [VdndDraggable, VdndGroup],
 })
 class CountingListComponent {
   readonly ids = input.required<string[]>();
@@ -3286,7 +3281,7 @@ class CountingListComponent {
 })
 class TwoListsHostComponent {}
 
-describe('DraggableDirective (lists of other items during a drag)', () => {
+describe('VdndDraggable (lists of other items during a drag)', () => {
   it('renders only the list of the dragged item when a drag starts and ends', () => {
     const fixture = TestBed.createComponent(TwoListsHostComponent);
     fixture.detectChanges();

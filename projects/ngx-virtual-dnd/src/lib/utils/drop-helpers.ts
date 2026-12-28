@@ -108,7 +108,7 @@ export function reorderItems<T>(event: DropEvent, list: WritableSignal<T[]>): vo
     const [removed] = newItems.splice(sourceIndex, 1);
 
     // Note: destination.index from DropEvent is already adjusted for same-list
-    // reordering by DroppableDirective.#handleDrop(), so we use it directly.
+    // reordering by VdndDroppable.#handleDrop(), so we use it directly.
     newItems.splice(destIndex, 0, removed);
     return newItems;
   });
@@ -166,7 +166,7 @@ export function applyMove<T>(event: DropEvent, lists: Record<string, T[]>): Reco
 
   // Same list reorder
   // Note: destination.index from DropEvent is already adjusted for same-list
-  // reordering by DroppableDirective.#handleDrop(), so we use it directly.
+  // reordering by VdndDroppable.#handleDrop(), so we use it directly.
   if (sourceKey === destKey) {
     const [removed] = sourceItems.splice(sourceIndex, 1);
     sourceItems.splice(destIndex, 0, removed);

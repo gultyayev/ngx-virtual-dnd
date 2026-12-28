@@ -1,14 +1,14 @@
 import { ChangeDetectionStrategy, Component, computed, signal } from '@angular/core';
 import {
-  DraggableDirective,
-  DragPreviewComponent,
   DropEvent,
-  DroppableDirective,
-  DroppableGroupDirective,
   reorderItems,
-  VirtualForDirective,
-  VirtualSortableListComponent,
-  VirtualViewportComponent,
+  VdndDraggable,
+  VdndDragPreview,
+  VdndDroppable,
+  VdndGroup,
+  VdndSortableList,
+  VdndVirtualFor,
+  VdndVirtualViewport,
 } from 'ngx-virtual-dnd';
 
 interface Row {
@@ -38,13 +38,13 @@ function createRows(prefix: string, label: string, count: number): Row[] {
   selector: 'app-row-leave-animation-demo',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    VirtualSortableListComponent,
-    VirtualViewportComponent,
-    VirtualForDirective,
-    DroppableDirective,
-    DroppableGroupDirective,
-    DraggableDirective,
-    DragPreviewComponent,
+    VdndSortableList,
+    VdndVirtualViewport,
+    VdndVirtualFor,
+    VdndDroppable,
+    VdndGroup,
+    VdndDraggable,
+    VdndDragPreview,
   ],
   template: `
     <main class="rla">

@@ -1,15 +1,15 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import {
-  DraggableDirective,
-  DragPreviewComponent,
   DropEvent,
-  DroppableDirective,
-  DroppableGroupDirective,
   moveItem,
-  ScrollableDirective,
-  VirtualForDirective,
-  VirtualSortableListComponent,
+  VdndDraggable,
+  VdndDragPreview,
+  VdndDroppable,
+  VdndGroup,
+  VdndScrollable,
+  VdndSortableList,
+  VdndVirtualFor,
 } from 'ngx-virtual-dnd';
 import { DragStateDebugComponent } from '../drag-state-debug/drag-state-debug';
 
@@ -36,13 +36,13 @@ const createRows = (prefix: string, name: string, count: number): Row[] =>
   selector: 'app-nested-scroll-demo',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    DraggableDirective,
-    DroppableDirective,
-    DroppableGroupDirective,
-    ScrollableDirective,
-    VirtualForDirective,
-    VirtualSortableListComponent,
-    DragPreviewComponent,
+    VdndDraggable,
+    VdndDroppable,
+    VdndGroup,
+    VdndScrollable,
+    VdndVirtualFor,
+    VdndSortableList,
+    VdndDragPreview,
     DragStateDebugComponent,
   ],
   template: `

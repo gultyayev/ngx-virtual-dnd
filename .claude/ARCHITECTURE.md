@@ -24,7 +24,7 @@ Example: `[A, B, C, D]`, dragging B (source 1) to the end. Placeholder index 4, 
 
 ## Gestures
 
-`DraggableDirective` is the Angular side of a draggable: inputs, outputs, host bindings, key and touch listeners, eligibility checks and its protected key/pointer hooks. It makes its gestures, and gets the services they use, on its first press or pick-up: a virtual list creates rows on every scroll step, and most of them never get one. Keep what a row does before that to the minimum.
+`VdndDraggable` is the Angular side of a draggable: inputs, outputs, host bindings, key and touch listeners, eligibility checks and its protected key/pointer hooks. It makes its gestures, and gets the services they use, on its first press or pick-up: a virtual list creates rows on every scroll step, and most of them never get one. Keep what a row does before that to the minimum.
 
 | Owner                                         | Responsibility                                                                                                                                                                                                                                                                            |
 | --------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

@@ -26,7 +26,7 @@ import {
   ViewContainerRef,
 } from '@angular/core';
 import { isPlatformBrowser } from '@angular/common';
-import { DroppableDirective } from '../directives/droppable.directive';
+import { VdndDroppable } from '../directives/droppable.directive';
 import { DragStateService } from '../services/drag-state.service';
 import { AutoScrollConfig, AutoScrollService } from '../services/auto-scroll.service';
 import { KeyboardDragService } from '../services/keyboard-drag.service';
@@ -313,7 +313,7 @@ export class VirtualScrollContainerComponent<T>
    * Defaults to the enclosing vdndDroppable.
    */
   droppableId = input<string>();
-  readonly #droppable = inject(DroppableDirective, { optional: true });
+  readonly #droppable = inject(VdndDroppable, { optional: true });
   readonly #effectiveDroppableId = computed(
     () => this.droppableId() || this.#droppable?.resolvedId(),
   );

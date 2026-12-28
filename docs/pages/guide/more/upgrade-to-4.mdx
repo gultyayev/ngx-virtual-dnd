@@ -5,19 +5,39 @@ description: What 4.0 removes and renames, and what to use instead.
 
 # Upgrade to 4.0
 
+## Class names
+
+Directives and components are named after what you write in a template. Change your imports and queries, such as `viewChild(VdndVirtualFor)`:
+
+| Removed                        | Use instead                                                  | In templates              |
+| ------------------------------ | ------------------------------------------------------------ | ------------------------- |
+| `DraggableDirective`           | [`VdndDraggable`](/api/directives#vdnddraggable)             | `vdndDraggable`           |
+| `DroppableDirective`           | [`VdndDroppable`](/api/directives#vdnddroppable)             | `vdndDroppable`           |
+| `DroppableGroupDirective`      | [`VdndGroup`](/api/directives#vdndgroup)                     | `vdndGroup`               |
+| `ScrollableDirective`          | [`VdndScrollable`](/api/directives#vdndscrollable)           | `vdndScrollable`          |
+| `VirtualForDirective`          | [`VdndVirtualFor`](/api/directives#vdndvirtualfor)           | `*vdndVirtualFor`         |
+| `ContentHeaderDirective`       | [`VdndContentHeader`](/api/directives#vdndcontentheader)     | `vdndContentHeader`       |
+| `VirtualSortableListComponent` | [`VdndSortableList`](/api/components#vdndsortablelist)       | `<vdnd-sortable-list>`    |
+| `VirtualViewportComponent`     | [`VdndVirtualViewport`](/api/components#vdndvirtualviewport) | `<vdnd-virtual-viewport>` |
+| `VirtualContentComponent`      | [`VdndVirtualContent`](/api/components#vdndvirtualcontent)   | `<vdnd-virtual-content>`  |
+| `DragPreviewComponent`         | [`VdndDragPreview`](/api/components#vdnddragpreview)         | `<vdnd-drag-preview>`     |
+| `PlaceholderComponent`         | [`VdndPlaceholder`](/api/components#vdndplaceholder)         | `<vdnd-placeholder>`      |
+
+`VdndVirtualViewport` was the type of the `VDND_VIRTUAL_VIEWPORT` token in 3.x. That is now `VdndVirtualViewportContext`.
+
 ## Groups
 
 Only lists that exchange items need a group. A list with no `vdndGroup` on it or around it keeps its items to itself, and an item belongs to the group of the list it is in, wherever its template is declared.
 
-| Removed                                               | Use instead                                                                       |
-| ----------------------------------------------------- | --------------------------------------------------------------------------------- |
-| `vdndDroppableGroup="name"`                           | [`vdndGroup="name"`](/api/directives#droppablegroupdirective) on the same element |
-| `group="name"` on `<vdnd-sortable-list>`              | `vdndGroup="name"` on the same element                                            |
-| `vdndDraggableGroup="name"`                           | nothing. For an item in no list, `vdndGroup="name"` on the same element           |
-| `effectiveGroup` of the droppable directive           | the `data-droppable-group` attribute of its element                               |
-| `getDroppableParent()` of `PositionCalculatorService` | `element.closest('[data-droppable-id]')`                                          |
+| Removed                                               | Use instead                                                             |
+| ----------------------------------------------------- | ----------------------------------------------------------------------- |
+| `vdndDroppableGroup="name"`                           | [`vdndGroup="name"`](/api/directives#vdndgroup) on the same element     |
+| `group="name"` on `<vdnd-sortable-list>`              | `vdndGroup="name"` on the same element                                  |
+| `vdndDraggableGroup="name"`                           | nothing. For an item in no list, `vdndGroup="name"` on the same element |
+| `effectiveGroup` of the droppable directive           | the `data-droppable-group` attribute of its element                     |
+| `getDroppableParent()` of `PositionCalculatorService` | `element.closest('[data-droppable-id]')`                                |
 
-Import `DroppableGroupDirective` where you write `vdndGroup`. Angular ignores attributes it does not know, so in development the console warns about a list with a group attribute that has no effect.
+Import `VdndGroup` where you write `vdndGroup`. Angular ignores attributes it does not know, so in development the console warns about a list with a group attribute that has no effect.
 
 An item can't have another group than the list it is in:
 
@@ -43,10 +63,10 @@ An item can't have another group than the list it is in:
 
 Every list tells its items apart by `itemIdFn`. It takes the item only and returns a string: the `vdndDraggable` of the item's row.
 
-| Removed                                                           | Use instead                                       |
-| ----------------------------------------------------------------- | ------------------------------------------------- |
-| `trackBy` of `*vdndVirtualFor`                                    | [`itemIdFn`](/api/directives#virtualfordirective) |
-| `trackByFn` of `<vdnd-sortable-list>` and `<vdnd-virtual-scroll>` | nothing: they track rows by `itemIdFn`            |
+| Removed                                                           | Use instead                                  |
+| ----------------------------------------------------------------- | -------------------------------------------- |
+| `trackBy` of `*vdndVirtualFor`                                    | [`itemIdFn`](/api/directives#vdndvirtualfor) |
+| `trackByFn` of `<vdnd-sortable-list>` and `<vdnd-virtual-scroll>` | nothing: they track rows by `itemIdFn`       |
 
 ```ts
 // 3.x: trackBy: trackById

@@ -24,10 +24,10 @@ import {
   VDND_IN_FLOW_VIEWPORT,
   VDND_OFFSET_ROWS_VIEWPORT,
   VDND_VIRTUAL_VIEWPORT,
-  type VdndVirtualViewport,
+  type VdndVirtualViewportContext,
 } from '../tokens/virtual-viewport.token';
 import { DragStateService } from '../services/drag-state.service';
-import { DroppableDirective } from './droppable.directive';
+import { VdndDroppable } from './droppable.directive';
 import type { VirtualScrollStrategy } from '../models/virtual-scroll-strategy';
 import { FixedHeightStrategy } from '../strategies/fixed-height.strategy';
 import { DynamicHeightStrategy } from '../strategies/dynamic-height.strategy';
@@ -111,7 +111,7 @@ function isPositioned(element: Element): boolean {
 @Directive({
   selector: '[vdndVirtualFor][vdndVirtualForOf]',
 })
-export class VirtualForDirective<T> implements OnInit, OnDestroy {
+export class VdndVirtualFor<T> implements OnInit, OnDestroy {
   readonly #templateRef = inject(TemplateRef<VirtualForContext<T>>);
   readonly #viewContainer = inject(ViewContainerRef);
   readonly #elementRef = inject(ElementRef<Comment>);
@@ -141,7 +141,7 @@ export class VirtualForDirective<T> implements OnInit, OnDestroy {
    * Optional parent droppable directive.
    * When present, droppableId is inherited automatically.
    */
-  readonly #droppable = inject(DroppableDirective, { optional: true });
+  readonly #droppable = inject(VdndDroppable, { optional: true });
 
   /** Slides items displaced by the placeholder (only when VDND_ANIMATION_CONFIG is provided) */
   readonly #shiftAnimator = injectShiftAnimator({
@@ -226,7 +226,7 @@ export class VirtualForDirective<T> implements OnInit, OnDestroy {
   // ========== Resolved Values ==========
 
   /**
-   * Effective droppable ID — uses explicit input or inherits from parent DroppableDirective.
+   * Effective droppable ID — uses explicit input or inherits from parent VdndDroppable.
    */
   readonly #effectiveDroppableId = computed(() => {
     return this.vdndVirtualForDroppableId() || this.#droppable?.resolvedId();
@@ -285,7 +285,7 @@ export class VirtualForDirective<T> implements OnInit, OnDestroy {
   }
 
   /** `viewport`, or null when it is that of an outer list, around the viewport this list is in. */
-  #own<V extends VdndVirtualViewport>(viewport: V | null): V | null {
+  #own<V extends VdndVirtualViewportContext>(viewport: V | null): V | null {
     return viewport === this.#viewport ? viewport : null;
   }
 
@@ -844,7 +844,7 @@ export class VirtualForDirective<T> implements OnInit, OnDestroy {
   // predicate.
   /* eslint-disable @typescript-eslint/no-unused-vars */
   static ngTemplateContextGuard<T>(
-    _dir: VirtualForDirective<T>,
+    _dir: VdndVirtualFor<T>,
     _ctx: unknown,
   ): _ctx is VirtualForContext<T> {
     return true;

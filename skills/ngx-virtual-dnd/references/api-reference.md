@@ -4,8 +4,8 @@ All exports are from `'ngx-virtual-dnd'`. Setup rules, recipes, CSS classes, and
 
 ## Contents
 
-- [Components](#components): VirtualSortableListComponent, VirtualScrollContainerComponent, VirtualViewportComponent, VirtualContentComponent, DragPreviewComponent, PlaceholderComponent, DragPlaceholderComponent
-- [Directives](#directives): DraggableDirective, DroppableDirective, DroppableGroupDirective, ScrollableDirective, VirtualForDirective, ContentHeaderDirective
+- [Components](#components): VdndSortableList, VirtualScrollContainerComponent, VdndVirtualViewport, VdndVirtualContent, VdndDragPreview, VdndPlaceholder, DragPlaceholderComponent
+- [Directives](#directives): VdndDraggable, VdndDroppable, VdndGroup, VdndScrollable, VdndVirtualFor, VdndContentHeader
 - [Events](#events): DragStartEvent, DropEvent, DragEndEvent, PlaceholderMoveEvent
 - [Utilities](#utilities)
 - [Services](#services): DragStateService, AutoScrollService, PositionCalculatorService, ElementCloneService, KeyboardDragService, OverlayContainerService
@@ -16,7 +16,7 @@ All exports are from `'ngx-virtual-dnd'`. Setup rules, recipes, CSS classes, and
 
 ## Components
 
-### VirtualSortableListComponent
+### VdndSortableList
 
 **Selector:** `vdnd-sortable-list`
 
@@ -39,7 +39,7 @@ High-level component combining droppable, virtual scroll, and placeholder. Defau
 | `recycleRows` | `boolean` | `false` | No | Render rows that scroll in with the views of rows that scroll out. Their components are not re-created (`ngOnInit` runs once) and unbound state carries over, so rows must render only from their item |
 | `autoScrollEnabled` | `boolean` | `true` | No | Enable edge auto-scrolling during drag |
 | `autoScrollConfig` | `Partial<AutoScrollConfig>` | `{}` | No | Auto-scroll configuration |
-| `scrollInsetTop` | `number` | `0` | No | Height (px) of content pinned over the top of the rows (e.g. an overlaid header); the rows start below it. See ScrollableDirective |
+| `scrollInsetTop` | `number` | `0` | No | Height (px) of content pinned over the top of the rows (e.g. an overlaid header); the rows start below it. See VdndScrollable |
 | `scrollInsetBottom` | `number` | `0` | No | Height (px) of content pinned over the bottom of the rows; the last row scrolls clear of it |
 | `constrainToContainer` | `boolean` | `false` | No | Clamp drag preview and drop position to container boundaries |
 
@@ -50,7 +50,7 @@ High-level component combining droppable, virtual scroll, and placeholder. Defau
 | `itemDrop` | `DropEvent` | Item dropped into this list (fires on the destination list only) |
 | `placeholderMove` | `PlaceholderMoveEvent` | Placeholder moved within this list during a drag (every item displacement) |
 
-**Public Methods** (access via `viewChild(VirtualSortableListComponent)`):
+**Public Methods** (access via `viewChild(VdndSortableList)`):
 
 | Method | Signature | Description |
 |--------|-----------|-------------|
@@ -62,7 +62,7 @@ High-level component combining droppable, virtual scroll, and placeholder. Defau
 
 **Selector:** `vdnd-virtual-scroll`
 
-Low-level virtual scroll container. Use with `DroppableDirective` for custom layouts.
+Low-level virtual scroll container. Use with `VdndDroppable` for custom layouts.
 
 **Inputs:**
 
@@ -76,7 +76,7 @@ Low-level virtual scroll container. Use with `DroppableDirective` for custom lay
 | `scrollContainerId` | `string` | `undefined` | No | ID for auto-scroll registration |
 | `autoScrollEnabled` | `boolean` | `true` | No | Enable edge auto-scrolling |
 | `autoScrollConfig` | `Partial<AutoScrollConfig>` | `{}` | No | Auto-scroll configuration |
-| `scrollInsetTop` | `number` | `0` | No | Height (px) of content pinned over the top of the rows (e.g. an overlaid header); the rows start below it. See ScrollableDirective |
+| `scrollInsetTop` | `number` | `0` | No | Height (px) of content pinned over the top of the rows (e.g. an overlaid header); the rows start below it. See VdndScrollable |
 | `scrollInsetBottom` | `number` | `0` | No | Height (px) of content pinned over the bottom of the rows; the last row scrolls clear of it |
 | `dynamicItemHeight` | `boolean` | `false` | No | Enable auto-measured variable heights |
 | `containerHeight` | `number` | `undefined` | No | Container height in pixels. Without it, give the element a CSS height (measured via ResizeObserver) |
@@ -99,7 +99,7 @@ Low-level virtual scroll container. Use with `DroppableDirective` for custom lay
 
 ---
 
-### VirtualViewportComponent
+### VdndVirtualViewport
 
 **Selector:** `vdnd-virtual-viewport`
 
@@ -123,14 +123,14 @@ Self-scrolling viewport for `*vdndVirtualFor` content, positioned with a single 
 | `scrollContainerId` | `string` | `undefined` | No | ID for auto-scroll registration |
 | `autoScrollEnabled` | `boolean` | `true` | No | Enable edge auto-scrolling |
 | `autoScrollConfig` | `Partial<AutoScrollConfig>` | `{}` | No | Auto-scroll configuration |
-| `scrollInsetTop` | `number` | `0` | No | Height (px) of content pinned over the top of the rows (e.g. an overlaid header); the rows start below it, or `contentOffset` down when that is more. See ScrollableDirective |
+| `scrollInsetTop` | `number` | `0` | No | Height (px) of content pinned over the top of the rows (e.g. an overlaid header); the rows start below it, or `contentOffset` down when that is more. See VdndScrollable |
 | `scrollInsetBottom` | `number` | `0` | No | Height (px) of content pinned over the bottom of the rows; the last row scrolls clear of it |
 
 **Outputs:** None
 
 ---
 
-### VirtualContentComponent
+### VdndVirtualContent
 
 **Selector:** `vdnd-virtual-content`
 
@@ -148,7 +148,7 @@ Virtual content for external scroll containers (page-level scroll). Must be plac
 
 ---
 
-### DragPreviewComponent
+### VdndDragPreview
 
 **Selector:** `vdnd-drag-preview`
 
@@ -167,7 +167,7 @@ Renders the dragged item preview, at the pointer or on the target slot of a keyb
 
 ---
 
-### PlaceholderComponent
+### VdndPlaceholder
 
 **Selector:** `vdnd-placeholder`
 
@@ -202,7 +202,7 @@ Empty placeholder rendered at the drop position in the target list during drag, 
 
 ## Directives
 
-### DraggableDirective
+### VdndDraggable
 
 **Selector:** `[vdndDraggable]`
 
@@ -229,7 +229,7 @@ Makes an element draggable via mouse, touch, or keyboard.
 
 ---
 
-### DroppableDirective
+### VdndDroppable
 
 **Selector:** `[vdndDroppable]`
 
@@ -253,7 +253,7 @@ Marks an element as a drop target.
 | `itemDrop` | `DropEvent` | Item dropped into this droppable (destination only; at release, right after the item's `dragEnd`) |
 | `placeholderMove` | `PlaceholderMoveEvent` | Placeholder moved within this droppable during a drag (every item displacement) |
 
-**Public Methods** (for a droppable that is its own scroll container; access via `viewChild(DroppableDirective)`):
+**Public Methods** (for a droppable that is its own scroll container; access via `viewChild(VdndDroppable)`):
 
 | Method | Signature | Description |
 |--------|-----------|-------------|
@@ -264,7 +264,7 @@ Marks an element as a drop target.
 
 ---
 
-### DroppableGroupDirective
+### VdndGroup
 
 **Selector:** `[vdndGroup]`
 
@@ -282,7 +282,7 @@ An item belongs to the group of the list it is in, wherever its template is decl
 
 ---
 
-### ScrollableDirective
+### VdndScrollable
 
 **Selector:** `[vdndScrollable]`
 
@@ -304,7 +304,7 @@ The consumer measures the insets, from the element's border box; they are re-rea
 
 ---
 
-### VirtualForDirective
+### VdndVirtualFor
 
 **Selector:** `[vdndVirtualFor][vdndVirtualForOf]` (used as `*vdndVirtualFor`)
 
@@ -343,7 +343,7 @@ Structural directive that renders only the visible items. Must be inside `vdnd-v
 | `last` | `boolean` | Is last visible item |
 | `count` | `number` | Total item count |
 
-**Public Methods** (access via `viewChild(VirtualForDirective)`):
+**Public Methods** (access via `viewChild(VdndVirtualFor)`):
 
 | Method | Signature | Description |
 |--------|-----------|-------------|
@@ -351,11 +351,11 @@ Structural directive that renders only the visible items. Must be inside `vdnd-v
 
 ---
 
-### ContentHeaderDirective
+### VdndContentHeader
 
 **Selector:** `[vdndContentHeader]`
 
-Marks a projected header inside `VirtualContentComponent`. Where the rows start below it is measured (the header's margins and anything above it in the scroll container, such as padding, count) and used as the content offset; re-measured when the header or the scroll container resizes.
+Marks a projected header inside `VdndVirtualContent`. Where the rows start below it is measured (the header's margins and anything above it in the scroll container, such as padding, count) and used as the content offset; re-measured when the header or the scroll container resizes.
 
 **Inputs:** None
 **Outputs:** None
@@ -551,7 +551,7 @@ Internal service for keyboard drag state management. Exported for advanced custo
 
 **Injectable:** `providedIn: 'root'` (singleton)
 
-Internal service for managing the body-level overlay container used by `DragPreviewComponent`. Exported for advanced customization.
+Internal service for managing the body-level overlay container used by `VdndDragPreview`. Exported for advanced customization.
 
 ---
 
@@ -719,18 +719,18 @@ interface VdndScrollContainer {
 }
 ```
 
-Provided by: `VirtualViewportComponent`, `VirtualContentComponent`, `ScrollableDirective`
+Provided by: `VdndVirtualViewport`, `VdndVirtualContent`, `VdndScrollable`
 
 In a scroll container of your own, `scrollTo()` must update `scrollTop()` before it returns (`el.scrollTo(options); this.scrollTop.set(el.scrollTop)`): then `scrollToIndex()` has the row there for the next `afterNextRender()`. When `scrollTop()` only follows the `scroll` event, the row comes a frame later.
 
-`scrollTop()` is the rendered scroll position (reactive): the built-in containers commit it in the scroll event, after a move of 5px or more, so it can lag the scrolling element. Read that element's `scrollTop` for a position to compute from: `nativeElement` for `VirtualViewportComponent` and `ScrollableDirective`. `VirtualContentComponent`'s host does not scroll and its `scrollTop()` is relative to where its list starts: use the parent scroll container's element `scrollTop` minus the content offset, clamped at 0. The same holds for `VdndVirtualViewport.scrollTop()`.
+`scrollTop()` is the rendered scroll position (reactive): the built-in containers commit it in the scroll event, after a move of 5px or more, so it can lag the scrolling element. Read that element's `scrollTop` for a position to compute from: `nativeElement` for `VdndVirtualViewport` and `VdndScrollable`. `VdndVirtualContent`'s host does not scroll and its `scrollTop()` is relative to where its list starts: use the parent scroll container's element `scrollTop` minus the content offset, clamped at 0. The same holds for `VdndVirtualViewportContext.scrollTop()`.
 
 ### VDND_VIRTUAL_VIEWPORT
 
 ```typescript
-const VDND_VIRTUAL_VIEWPORT: InjectionToken<VdndVirtualViewport>;
+const VDND_VIRTUAL_VIEWPORT: InjectionToken<VdndVirtualViewportContext>;
 
-interface VdndVirtualViewport {
+interface VdndVirtualViewportContext {
   scrollTop(): number;
   containerHeight(): number;
   itemHeight(): number;
@@ -742,7 +742,7 @@ interface VdndVirtualViewport {
 }
 ```
 
-Provided by: `VirtualViewportComponent`, `VirtualContentComponent`
+Provided by: `VdndVirtualViewport`, `VdndVirtualContent`
 
 ### VDND_GROUP_TOKEN
 
@@ -754,7 +754,7 @@ interface VdndGroupContext {
 }
 ```
 
-Provided by: `DroppableGroupDirective`
+Provided by: `VdndGroup`
 
 ### provideVdndPreviewTopLayer
 
@@ -788,7 +788,7 @@ interface VdndAnimationConfig {
 Provided by: the consumer (opt-in), app-wide or per component subtree (it is resolved through the element injector). Values are read each time an animation starts, so getters can toggle it at runtime. Skipped under `prefers-reduced-motion: reduce`. When present:
 
 - items displaced by the placeholder slide via a `translate` animation in `vdnd-virtual-scroll` / `vdnd-sortable-list` and `*vdndVirtualFor` lists, including into the committed order when the drag ends (item `transform`s are preserved; an item's own `translate` makes the effect additive and main-thread);
-- on drop or cancel, `DragPreviewComponent` keeps the preview up (class `vdnd-drag-preview-dropping`) and glides it onto the item's rendered position after the `itemDrop` handler ran (fading out in place if the item is not visible), hiding the real item until it lands. Events are not delayed, and a new drag cancels it.
+- on drop or cancel, `VdndDragPreview` keeps the preview up (class `vdnd-drag-preview-dropping`) and glides it onto the item's rendered position after the `itemDrop` handler ran (fading out in place if the item is not visible), hiding the real item until it lands. Events are not delayed, and a new drag cancels it.
 
 ---
 

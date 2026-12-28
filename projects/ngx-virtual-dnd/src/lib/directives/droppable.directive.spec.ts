@@ -12,8 +12,8 @@ import {
 } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
-import { DroppableDirective } from './droppable.directive';
-import { DroppableGroupDirective } from './droppable-group.directive';
+import { VdndDroppable } from './droppable.directive';
+import { VdndGroup } from './droppable-group.directive';
 import { DragStateService } from '../services/drag-state.service';
 import { AutoScrollConfig, AutoScrollService } from '../services/auto-scroll.service';
 import { PositionCalculatorService } from '../services/position-calculator.service';
@@ -41,7 +41,7 @@ import { DraggedItem, DropEvent, PlaceholderMoveEvent } from '../models/drag-dro
       }
     </div>
   `,
-  imports: [DroppableDirective, DroppableGroupDirective],
+  imports: [VdndDroppable, VdndGroup],
 })
 class TestHostComponent {
   listData = { listId: 'list-1' };
@@ -71,7 +71,7 @@ class TestHostComponent {
 // Droppable that inherits a bound group, which has no value before the first render
 @Component({
   template: `<div [vdndGroup]="group"><div vdndDroppable="grouped-list"></div></div>`,
-  imports: [DroppableDirective, DroppableGroupDirective],
+  imports: [VdndDroppable, VdndGroup],
 })
 class BoundGroupHostComponent {
   group = 'test-group';
@@ -84,7 +84,7 @@ class BoundGroupHostComponent {
       <div [vdndDroppable]="list.id" vdndGroup="test-group"></div>
     }
   `,
-  imports: [DroppableDirective, DroppableGroupDirective],
+  imports: [VdndDroppable, VdndGroup],
 })
 class RecreatedListsHostComponent {
   lists = signal([{ id: 'list-a' }, { id: 'list-b' }]);
@@ -93,13 +93,13 @@ class RecreatedListsHostComponent {
 // A droppable whose view is refreshed only by its own detectChanges(), not by the app
 @Component({
   template: `<div vdndDroppable="standalone-list" vdndGroup="test-group"></div>`,
-  imports: [DroppableDirective, DroppableGroupDirective],
+  imports: [VdndDroppable, VdndGroup],
 })
 class StandaloneDroppableComponent {}
 
 // A consumer directive that extends the droppable with an ngOnInit of its own
 @Directive({ selector: '[vdndTestExtendedDroppable]' })
-class ExtendedDroppableDirective extends DroppableDirective implements OnInit {
+class ExtendedDroppableDirective extends VdndDroppable implements OnInit {
   initCalls = 0;
 
   ngOnInit(): void {
@@ -113,7 +113,7 @@ class ExtendedDroppableDirective extends DroppableDirective implements OnInit {
     vdndDroppable="extended-list"
     vdndGroup="test-group"
   ></div>`,
-  imports: [ExtendedDroppableDirective, DroppableGroupDirective],
+  imports: [ExtendedDroppableDirective, VdndGroup],
 })
 class ExtendedDroppableHostComponent {}
 
@@ -129,7 +129,7 @@ class ExtendedDroppableHostComponent {}
       <div vdndDroppable="late-list" vdndGroup="test-group" (itemDrop)="onDrop($event)"></div>
     }
   `,
-  imports: [DroppableDirective, DroppableGroupDirective],
+  imports: [VdndDroppable, VdndGroup],
 })
 class RecreatingDroppableHostComponent {
   lists = signal([{ id: 'recreated-list', rev: 0 }]);
@@ -153,7 +153,7 @@ class RecreatingDroppableHostComponent {
       <div vdndDroppable="trash" vdndGroup="test-group" (itemDrop)="onDrop($event)"></div>
     }
   `,
-  imports: [DroppableDirective, DroppableGroupDirective],
+  imports: [VdndDroppable, VdndGroup],
 })
 class DragOnlyDropZoneHostComponent {
   readonly dragState = inject(DragStateService);
@@ -180,7 +180,7 @@ class DragOnlyDropZoneHostComponent {
       (itemDrop)="onDrop($event)"
     ></div>
   `,
-  imports: [DroppableDirective, DroppableGroupDirective],
+  imports: [VdndDroppable, VdndGroup],
 })
 class DuplicateIdDroppablesHostComponent {
   dropEvents: DropEvent[] = [];
@@ -190,12 +190,12 @@ class DuplicateIdDroppablesHostComponent {
   }
 }
 
-describe('DroppableDirective', () => {
+describe('VdndDroppable', () => {
   let fixture: ComponentFixture<TestHostComponent>;
   let component: TestHostComponent;
   let droppableEl: DebugElement;
   let droppableNative: HTMLElement;
-  let directive: DroppableDirective;
+  let directive: VdndDroppable;
   let dragStateService: DragStateService;
   let autoScrollService: AutoScrollService;
 
@@ -226,9 +226,9 @@ describe('DroppableDirective', () => {
     component = fixture.componentInstance;
     fixture.detectChanges();
 
-    droppableEl = fixture.debugElement.query(By.directive(DroppableDirective));
+    droppableEl = fixture.debugElement.query(By.directive(VdndDroppable));
     droppableNative = droppableEl.nativeElement;
-    directive = droppableEl.injector.get(DroppableDirective);
+    directive = droppableEl.injector.get(VdndDroppable);
     dragStateService = TestBed.inject(DragStateService);
     autoScrollService = TestBed.inject(AutoScrollService);
   });
@@ -567,7 +567,7 @@ describe('DroppableDirective', () => {
     });
 
     it('does not take a file dropped on the list for an item', () => {
-      const list = fixture.debugElement.query(By.directive(DroppableDirective));
+      const list = fixture.debugElement.query(By.directive(VdndDroppable));
 
       list.nativeElement.dispatchEvent(new DragEvent('drop', { bubbles: true }));
 
@@ -652,10 +652,10 @@ describe('DroppableDirective', () => {
       });
     };
 
-    const droppableInstance = (id: string): DroppableDirective | undefined =>
+    const droppableInstance = (id: string): VdndDroppable | undefined =>
       host.debugElement
-        .queryAll(By.directive(DroppableDirective))
-        .map((el) => el.injector.get(DroppableDirective))
+        .queryAll(By.directive(VdndDroppable))
+        .map((el) => el.injector.get(VdndDroppable))
         .find((instance) => instance.vdndDroppable() === id);
 
     beforeEach(() => {
@@ -1059,7 +1059,7 @@ describe('DroppableDirective', () => {
       expect(registry.getById('grouped-list')).toBeNull();
 
       unrendered.detectChanges();
-      const element = unrendered.debugElement.query(By.directive(DroppableDirective))
+      const element = unrendered.debugElement.query(By.directive(VdndDroppable))
         .nativeElement as HTMLElement;
       expect(registry.getById('grouped-list')).toBe(element);
 
@@ -1145,7 +1145,7 @@ describe('DroppableDirective', () => {
       const newFixture = TestBed.createComponent(TestHostComponent);
       newFixture.detectChanges();
 
-      const newDroppableEl = newFixture.debugElement.query(By.directive(DroppableDirective))
+      const newDroppableEl = newFixture.debugElement.query(By.directive(VdndDroppable))
         .nativeElement as HTMLElement;
 
       // No makeScrollable() call — element reports scrollHeight === clientHeight.
@@ -1163,7 +1163,7 @@ describe('DroppableDirective', () => {
       newFixture.componentInstance.autoScrollEnabled.set(false);
       newFixture.detectChanges();
 
-      const newDroppableEl = newFixture.debugElement.query(By.directive(DroppableDirective))
+      const newDroppableEl = newFixture.debugElement.query(By.directive(VdndDroppable))
         .nativeElement as HTMLElement;
       makeScrollable(newDroppableEl);
       newFixture.componentInstance.autoScrollConfig.set({ threshold: 80 });
@@ -1186,7 +1186,7 @@ describe('DroppableDirective', () => {
       newFixture.componentInstance.autoScrollEnabled.set(false);
       newFixture.detectChanges();
 
-      const newDroppableEl = newFixture.debugElement.query(By.directive(DroppableDirective))
+      const newDroppableEl = newFixture.debugElement.query(By.directive(VdndDroppable))
         .nativeElement as HTMLElement;
       makeScrollable(newDroppableEl);
 

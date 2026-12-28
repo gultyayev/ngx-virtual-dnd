@@ -11,18 +11,18 @@ import { JsonPipe } from '@angular/common';
 import { ActivatedRoute, ParamMap } from '@angular/router';
 import {
   applyMove,
-  DraggableDirective,
-  DragPreviewComponent,
   DragEndEvent,
   DragStateService,
   DropEvent,
-  DroppableDirective,
-  DroppableGroupDirective,
   isNoOpDrop,
   moveItem,
   PlaceholderMoveEvent,
+  VdndDraggable,
+  VdndDragPreview,
+  VdndDroppable,
+  VdndGroup,
+  VdndSortableList,
   VirtualScrollContainerComponent,
-  VirtualSortableListComponent,
 } from 'ngx-virtual-dnd';
 import { TopBarComponent } from '../top-bar/top-bar';
 import {
@@ -72,12 +72,12 @@ interface DemoSettings {
   imports: [
     JsonPipe,
     TopBarComponent,
-    DragPreviewComponent,
-    DraggableDirective,
-    DroppableDirective,
-    DroppableGroupDirective,
+    VdndDragPreview,
+    VdndDraggable,
+    VdndDroppable,
+    VdndGroup,
     VirtualScrollContainerComponent,
-    VirtualSortableListComponent,
+    VdndSortableList,
   ],
   templateUrl: './demo.html',
   styleUrl: './demo.scss',
@@ -116,7 +116,7 @@ export class DemoComponent {
   /** Whether to use drag handle (only handle initiates drag) */
   readonly useDragHandle = signal(this.#initial.useDragHandle);
 
-  /** Whether to use the simplified API (VirtualSortableListComponent + moveItem) */
+  /** Whether to use the simplified API (VdndSortableList + moveItem) */
   readonly useSimplifiedApi = signal(this.#initial.useSimplifiedApi);
 
   /** Constrain drag preview and placeholder to container boundaries */
@@ -193,10 +193,10 @@ export class DemoComponent {
   });
 
   /** The verbose API's lists, whose `placeholderMove` the constructor subscribes to. */
-  private readonly droppables = viewChildren(DroppableDirective);
+  private readonly droppables = viewChildren(VdndDroppable);
 
   /** The simplified API's lists, whose `placeholderMove` the constructor subscribes to. */
-  private readonly sortableLists = viewChildren(VirtualSortableListComponent);
+  private readonly sortableLists = viewChildren(VdndSortableList);
 
   /** Debug state for display */
   readonly debugState = computed(() => ({

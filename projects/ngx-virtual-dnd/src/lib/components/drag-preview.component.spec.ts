@@ -1,7 +1,7 @@
 import { onTestFinished, type Mock } from 'vitest';
 import { ApplicationRef, Component, inject, signal, TemplateRef, viewChild } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { DragPreviewComponent, DragPreviewContext } from './drag-preview.component';
+import { VdndDragPreview, DragPreviewContext } from './drag-preview.component';
 import { DragStateService } from '../services/drag-state.service';
 import { OverlayContainerService } from '../services/overlay-container.service';
 import { DroppableRegistryService } from '../services/droppable-registry.service';
@@ -22,7 +22,7 @@ interface TestItemData {
 // Test host for default/cloned element tests
 @Component({
   template: ` <vdnd-drag-preview [cursorOffset]="cursorOffset()" /> `,
-  imports: [DragPreviewComponent],
+  imports: [VdndDragPreview],
 })
 class DefaultTestHostComponent {
   // A signal, as a plain property set from the test doesn't render an OnPush host (the default
@@ -43,7 +43,7 @@ class DefaultTestHostComponent {
 
     <vdnd-drag-preview [previewTemplate]="customTemplate" [cursorOffset]="cursorOffset" />
   `,
-  imports: [DragPreviewComponent],
+  imports: [VdndDragPreview],
 })
 class CustomTemplateTestHostComponent {
   readonly customTemplate =
@@ -58,7 +58,7 @@ class CustomTemplateTestHostComponent {
       <vdnd-drag-preview />
     }
   `,
-  imports: [DragPreviewComponent],
+  imports: [VdndDragPreview],
 })
 class DragOnlyPreviewHostComponent {
   protected readonly dragState = inject(DragStateService);
@@ -69,12 +69,12 @@ const animationConfig: VdndAnimationConfig = {};
 
 @Component({
   template: ` <vdnd-drag-preview /> `,
-  imports: [DragPreviewComponent],
+  imports: [VdndDragPreview],
   providers: [{ provide: VDND_ANIMATION_CONFIG, useValue: animationConfig }],
 })
 class AnimatedTestHostComponent {}
 
-describe('DragPreviewComponent', () => {
+describe('VdndDragPreview', () => {
   const createMockDraggedItem = (overrides?: Partial<DraggedItem>): DraggedItem => {
     const element = document.createElement('div');
     element.innerHTML = 'Original Element';
@@ -545,7 +545,7 @@ describe('DragPreviewComponent', () => {
       batch.forEach((cb) => cb(performance.now()));
     };
 
-    /** Start a drag the way DraggableDirective does: the scheduler tick writes the cursor. */
+    /** Start a drag the way VdndDraggable does: the scheduler tick writes the cursor. */
     const startPointerDrag = (lockAxis: 'x' | 'y' | null = null): void => {
       dragStateService.startDrag(
         createMockDraggedItem(),
@@ -705,7 +705,7 @@ describe('DragPreviewComponent', () => {
         droppable.getBoundingClientRect = () =>
           ({ left: 0, top: 0, right: 300, bottom: 500, width: 300, height: 500 }) as DOMRect;
         document.body.appendChild(droppable);
-        // As DroppableDirective does once rendered
+        // As VdndDroppable does once rendered
         TestBed.inject(DroppableRegistryService).register(droppable, droppableId, 'group');
       }
       const item = document.createElement('div');
@@ -797,7 +797,7 @@ describe('DragPreviewComponent', () => {
       addListItem('list-1', 'item-1', 120);
       startDrag();
 
-      // DraggableDirective flushes the release position synchronously, then ends the drag
+      // VdndDraggable flushes the release position synchronously, then ends the drag
       dragStateService.updateDragPosition({
         cursorPosition: { x: 300, y: 250 },
         activeDroppableId: 'list-1',

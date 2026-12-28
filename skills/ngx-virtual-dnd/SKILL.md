@@ -42,7 +42,7 @@ These mistakes produce no build error, only a list that does not drag or drops w
 
 6. **Bind `(itemDrop)` on every list that can receive items.** It fires only on the destination droppable, so in a multi-list setup each list needs the handler.
 
-7. **Import `DroppableGroupDirective` where you write `vdndGroup`.** Angular ignores an attribute whose directive is not imported, and the lists then exchange no items (dev mode warns).
+7. **Import `VdndGroup` where you write `vdndGroup`.** Angular ignores an attribute whose directive is not imported, and the lists then exchange no items (dev mode warns).
 
 8. **With fixed heights, every row must be exactly `itemHeight` px tall**, borders and padding included (`box-sizing: border-box`). Fixed-height offsets are `index * itemHeight`, so rows of another height drift from the calculated positions and items drop in the wrong place (dev mode warns when a drag picks one up). Use `[dynamicItemHeight]="true"` when rows differ.
 
@@ -50,17 +50,17 @@ These mistakes produce no build error, only a list that does not drag or drops w
 
 ## Quick start
 
-`VirtualSortableListComponent` (`<vdnd-sortable-list>`) is the default choice: it combines the droppable, the virtual scroller and the placeholder.
+`VdndSortableList` (`<vdnd-sortable-list>`) is the default choice: it combines the droppable, the virtual scroller and the placeholder.
 
 ```typescript
 import { ChangeDetectionStrategy, Component, signal } from '@angular/core';
 import {
-  DragPreviewComponent,
-  DraggableDirective,
   DropEvent,
-  DroppableGroupDirective,
   moveItem,
-  VirtualSortableListComponent,
+  VdndDraggable,
+  VdndDragPreview,
+  VdndGroup,
+  VdndSortableList,
 } from 'ngx-virtual-dnd';
 
 interface Task {
@@ -72,10 +72,10 @@ interface Task {
   selector: 'app-board',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    VirtualSortableListComponent,
-    DroppableGroupDirective,
-    DraggableDirective,
-    DragPreviewComponent,
+    VdndSortableList,
+    VdndGroup,
+    VdndDraggable,
+    VdndDragPreview,
   ],
   template: `
     <div vdndGroup="board">
@@ -187,9 +187,9 @@ All of them support dynamic heights, auto-scroll, keyboard dragging and cross-li
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     VirtualScrollContainerComponent,
-    DroppableDirective,
-    DraggableDirective,
-    DragPreviewComponent,
+    VdndDroppable,
+    VdndDraggable,
+    VdndDragPreview,
   ],
   template: `
     <ng-template #itemTpl let-item>
@@ -219,7 +219,7 @@ export class ListComponent {
 }
 ```
 
-The scroller inherits the enclosing `vdndDroppable` ID. `vdnd-virtual-scroll` also exposes `scrollTo(px)`, `scrollBy(delta)`, `getScrollTop()` and `getScrollHeight()` (get it with `viewChild(VirtualScrollContainerComponent)`). Every virtual list has `scrollToIndex(i)`: on `VirtualSortableListComponent`, `VirtualScrollContainerComponent` or `VirtualForDirective`. Call it right after changing the items: it goes by the ones the list renders next. The row is there after that render, so focus it in `afterNextRender()`.
+The scroller inherits the enclosing `vdndDroppable` ID. `vdnd-virtual-scroll` also exposes `scrollTo(px)`, `scrollBy(delta)`, `getScrollTop()` and `getScrollHeight()` (get it with `viewChild(VirtualScrollContainerComponent)`). Every virtual list has `scrollToIndex(i)`: on `VdndSortableList`, `VirtualScrollContainerComponent` or `VdndVirtualFor`. Call it right after changing the items: it goes by the ones the list renders next. The row is there after that render, so focus it in `afterNextRender()`.
 
 ### Page-level scroll
 
@@ -227,13 +227,13 @@ The scroller inherits the enclosing `vdndDroppable` ID. `vdnd-virtual-scroll` al
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    ScrollableDirective,
-    VirtualContentComponent,
-    VirtualForDirective,
-    ContentHeaderDirective,
-    DraggableDirective,
-    DroppableDirective,
-    DragPreviewComponent,
+    VdndScrollable,
+    VdndVirtualContent,
+    VdndVirtualFor,
+    VdndContentHeader,
+    VdndDraggable,
+    VdndDroppable,
+    VdndDragPreview,
   ],
   template: `
     <!-- Must be scrollable: overflow auto + a height -->
@@ -419,7 +419,7 @@ The drop-position placeholder rendered inside lists is an empty element with the
 }
 ```
 
-`PlaceholderComponent` (`<vdnd-placeholder [template]>`) is a standalone indicator you can render yourself; the built-in lists do not use it.
+`VdndPlaceholder` (`<vdnd-placeholder [template]>`) is a standalone indicator you can render yourself; the built-in lists do not use it.
 
 ## Animations and haptics
 

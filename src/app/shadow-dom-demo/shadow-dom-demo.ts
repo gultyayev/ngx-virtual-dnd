@@ -9,13 +9,13 @@ import {
 import { NgTemplateOutlet } from '@angular/common';
 import { ActivatedRoute } from '@angular/router';
 import {
-  DraggableDirective,
-  DragPreviewComponent,
   DropEvent,
-  DroppableDirective,
-  DroppableGroupDirective,
   moveItem,
-  VirtualSortableListComponent,
+  VdndDraggable,
+  VdndDragPreview,
+  VdndDroppable,
+  VdndGroup,
+  VdndSortableList,
 } from 'ngx-virtual-dnd';
 import { DragStateDebugComponent } from '../drag-state-debug/drag-state-debug';
 
@@ -71,11 +71,11 @@ if (typeof customElements !== 'undefined' && !customElements.get('demo-scroll-ar
   schemas: [CUSTOM_ELEMENTS_SCHEMA],
   imports: [
     NgTemplateOutlet,
-    VirtualSortableListComponent,
-    DroppableDirective,
-    DroppableGroupDirective,
-    DraggableDirective,
-    DragPreviewComponent,
+    VdndSortableList,
+    VdndDroppable,
+    VdndGroup,
+    VdndDraggable,
+    VdndDragPreview,
   ],
   template: `
     <div class="board" vdndGroup="shadow">

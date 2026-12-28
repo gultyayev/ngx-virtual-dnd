@@ -1,11 +1,11 @@
 import { ChangeDetectionStrategy, Component, signal } from '@angular/core';
 import {
-  DraggableDirective,
-  DragPreviewComponent,
   DropEvent,
-  DroppableDirective,
-  DroppableGroupDirective,
   reorderItems,
+  VdndDraggable,
+  VdndDragPreview,
+  VdndDroppable,
+  VdndGroup,
 } from 'ngx-virtual-dnd';
 import { DragStateDebugComponent } from '../drag-state-debug/drag-state-debug';
 
@@ -26,13 +26,7 @@ interface Row {
 @Component({
   selector: 'app-interactive-children-demo',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [
-    DraggableDirective,
-    DroppableDirective,
-    DroppableGroupDirective,
-    DragPreviewComponent,
-    DragStateDebugComponent,
-  ],
+  imports: [VdndDraggable, VdndDroppable, VdndGroup, VdndDragPreview, DragStateDebugComponent],
   template: `
     <main class="icd">
       <h1 class="icd-title">Interactive children</h1>

@@ -10,7 +10,7 @@ export { DynamicHeightStrategy } from './strategies/dynamic-height.strategy';
 export { VDND_SCROLL_CONTAINER } from './tokens/scroll-container.token';
 export type { VdndScrollContainer } from './tokens/scroll-container.token';
 export { VDND_VIRTUAL_VIEWPORT } from './tokens/virtual-viewport.token';
-export type { VdndVirtualViewport } from './tokens/virtual-viewport.token';
+export type { VdndVirtualViewportContext } from './tokens/virtual-viewport.token';
 export { provideVdndPreviewTopLayer } from './tokens/preview-top-layer.token';
 export { provideVdndRecycleRows } from './tokens/recycle-rows.token';
 export { VDND_ANIMATION_CONFIG } from './tokens/animation-config.token';
@@ -28,24 +28,24 @@ export { OverlayContainerService } from './services/overlay-container.service';
 // Components
 export { VirtualScrollContainerComponent } from './components/virtual-scroll-container.component';
 export type { VirtualScrollItemContext } from './components/virtual-scroll-container.component';
-export { DragPreviewComponent } from './components/drag-preview.component';
+export { VdndDragPreview } from './components/drag-preview.component';
 export type { DragPreviewContext } from './components/drag-preview.component';
-export { PlaceholderComponent } from './components/placeholder.component';
+export { VdndPlaceholder } from './components/placeholder.component';
 export type { PlaceholderContext } from './components/placeholder.component';
 export { DragPlaceholderComponent } from './components/drag-placeholder.component';
-export { VirtualSortableListComponent } from './components/virtual-sortable-list.component';
-export { VirtualViewportComponent } from './components/virtual-viewport.component';
-export { VirtualContentComponent } from './components/virtual-content.component';
+export { VdndSortableList } from './components/virtual-sortable-list.component';
+export { VdndVirtualViewport } from './components/virtual-viewport.component';
+export { VdndVirtualContent } from './components/virtual-content.component';
 
 // Directives
-export { DraggableDirective } from './directives/draggable.directive';
-export { DroppableDirective } from './directives/droppable.directive';
-export { DroppableGroupDirective, VDND_GROUP_TOKEN } from './directives/droppable-group.directive';
+export { VdndDraggable } from './directives/draggable.directive';
+export { VdndDroppable } from './directives/droppable.directive';
+export { VdndGroup, VDND_GROUP_TOKEN } from './directives/droppable-group.directive';
 export type { VdndGroupContext } from './directives/droppable-group.directive';
-export { ScrollableDirective } from './directives/scrollable.directive';
-export { VirtualForDirective } from './directives/virtual-for.directive';
+export { VdndScrollable } from './directives/scrollable.directive';
+export { VdndVirtualFor } from './directives/virtual-for.directive';
 export type { VirtualForContext } from './directives/virtual-for.directive';
-export { ContentHeaderDirective } from './directives/content-header.directive';
+export { VdndContentHeader } from './directives/content-header.directive';
 
 // Utilities
 export {

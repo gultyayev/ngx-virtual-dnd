@@ -5,7 +5,7 @@ description: Inputs and outputs of every ngx-virtual-dnd directive.
 
 # Directives
 
-## DraggableDirective
+## VdndDraggable
 
 **Selector:** `[vdndDraggable]`
 
@@ -26,7 +26,7 @@ Makes an element draggable with mouse, touch and keyboard. See [Drag behavior](/
 | `dragStart` | `DragStartEvent` | A drag started                                        |
 | `dragEnd`   | `DragEndEvent`   | A drag ended, dropped or not (see `destinationIndex`) |
 
-## DroppableDirective
+## VdndDroppable
 
 **Selector:** `[vdndDroppable]`
 
@@ -46,7 +46,7 @@ Marks an element as a drop target.
 | `itemDrop`        | `DropEvent`            | An item was dropped here (destination only; at release, right after `dragEnd`) |
 | `placeholderMove` | `PlaceholderMoveEvent` | The placeholder moved within this droppable (every row displacement)           |
 
-For a droppable that is its own scroll container, these methods scroll and measure its element. Get the instance with `viewChild(DroppableDirective)`.
+For a droppable that is its own scroll container, these methods scroll and measure its element. Get the instance with `viewChild(VdndDroppable)`.
 
 | Method            | Signature                 | Description                      |
 | ----------------- | ------------------------- | -------------------------------- |
@@ -55,7 +55,7 @@ For a droppable that is its own scroll container, these methods scroll and measu
 | `getScrollHeight` | `() => number`            | The element's `scrollHeight`     |
 | `getElement`      | `() => HTMLElement`       | The droppable's element          |
 
-## DroppableGroupDirective
+## VdndGroup
 
 **Selector:** `[vdndGroup]`
 
@@ -67,11 +67,11 @@ An item belongs to the group of the list it is in, wherever its template is decl
 | ----------- | -------- | ------------ | ----------- |
 | `vdndGroup` | `string` | **required** | Group name  |
 
-## ScrollableDirective
+## VdndScrollable
 
 **Selector:** `[vdndScrollable]`
 
-Marks the element that scrolls for `<vdnd-virtual-content>` or `*vdndVirtualFor`. The element needs `overflow: auto` (or `scroll`) and a height. Adds the `vdnd-scrollable` class and `overflow-anchor: none`, and `data-scroll-inset-top` / `data-scroll-inset-bottom` while `scrollInsetTop` / `scrollInsetBottom` are not 0. A `*vdndVirtualFor` used directly inside it sets `position: relative` on it when it is not positioned (see [VirtualForDirective](#virtualfordirective)).
+Marks the element that scrolls for `<vdnd-virtual-content>` or `*vdndVirtualFor`. The element needs `overflow: auto` (or `scroll`) and a height. Adds the `vdnd-scrollable` class and `overflow-anchor: none`, and `data-scroll-inset-top` / `data-scroll-inset-bottom` while `scrollInsetTop` / `scrollInsetBottom` are not 0. A `*vdndVirtualFor` used directly inside it sets `position: relative` on it when it is not positioned (see [VdndVirtualFor](#vdndvirtualfor)).
 
 | Input               | Type                        | Default | Description                                                              |
 | ------------------- | --------------------------- | ------- | ------------------------------------------------------------------------ |
@@ -83,7 +83,7 @@ Marks the element that scrolls for `<vdnd-virtual-content>` or `*vdndVirtualFor`
 
 `scrollInsetTop` and `scrollInsetBottom` tell a drag which part of the element sticky content inside it covers. You measure the heights; the drag treats the element as the part between them: `constrainToContainer` keeps the preview there, the auto-scroll zones start at its edges (a pointer over the sticky content scrolls at full speed), a pointer over the sticky content is not over the lists in the element (nor in scroll containers nested in it), and a keyboard drag keeps the placeholder clear of it. See [Sticky headers and footers](/guide/features/page-scroll#sticky-headers-and-footers).
 
-## VirtualForDirective
+## VdndVirtualFor
 
 **Selector:** `*vdndVirtualFor`
 
@@ -112,7 +112,7 @@ Template context (`VirtualForContext<T>`): `$implicit`, `index`, `first`, `last`
 | --------------- | ------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
 | `scrollToIndex` | `(index: number) => void` | Scroll an item to the top of the scroll container (below its `scrollInsetTop`), at once even where the CSS scrolls smoothly |
 
-Get the instance with `viewChild(VirtualForDirective)`. You can call it right after changing the items: the list goes by the ones it renders next. The item's row is there after that render, so focus it in `afterNextRender()`.
+Get the instance with `viewChild(VdndVirtualFor)`. You can call it right after changing the items: the list goes by the ones it renders next. The item's row is there after that render, so focus it in `afterNextRender()`.
 
 Used directly in a `vdndScrollable` element (no viewport component), it positions each row absolutely at its offset and opens a gap for the drag placeholder by moving the rows after it down. The rows scroll with the element only if it is their containing block, so when neither the element nor an element between it and the rows is positioned, the directive sets `position: relative` on it.
 
@@ -129,7 +129,7 @@ Used directly in a `vdndScrollable` element (no viewport component), it position
 </div>
 ```
 
-## ContentHeaderDirective
+## VdndContentHeader
 
 **Selector:** `[vdndContentHeader]`
 

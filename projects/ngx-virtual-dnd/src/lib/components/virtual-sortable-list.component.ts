@@ -12,7 +12,7 @@ import {
   VirtualScrollContainerComponent,
   VirtualScrollItemContext,
 } from './virtual-scroll-container.component';
-import { DroppableDirective } from '../directives/droppable.directive';
+import { VdndDroppable } from '../directives/droppable.directive';
 import { AutoScrollConfig } from '../services/auto-scroll.service';
 import { VDND_RECYCLE_ROWS } from '../tokens/recycle-rows.token';
 import { DropEvent, PlaceholderMoveEvent } from '../models/drag-drop.models';
@@ -30,8 +30,8 @@ import { DropEvent, PlaceholderMoveEvent } from '../models/drag-drop.models';
 @Directive({ selector: '[vdndSortableListOutputs]' })
 class SortableListOutputsDirective {
   constructor() {
-    const droppable = inject(DroppableDirective);
-    const list = inject(VirtualSortableListComponent);
+    const droppable = inject(VdndDroppable);
+    const list = inject(VdndSortableList);
     droppable.itemDrop.subscribe((event) => list.itemDrop.emit(event));
     droppable.placeholderMove.subscribe((event) => list.placeholderMove.emit(event));
   }
@@ -74,7 +74,7 @@ class SortableListOutputsDirective {
 @Component({
   selector: 'vdnd-sortable-list',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [VirtualScrollContainerComponent, DroppableDirective, SortableListOutputsDirective],
+  imports: [VirtualScrollContainerComponent, VdndDroppable, SortableListOutputsDirective],
   host: {
     class: 'vdnd-sortable-list',
   },
@@ -111,7 +111,7 @@ class SortableListOutputsDirective {
     }
   `,
 })
-export class VirtualSortableListComponent<T> {
+export class VdndSortableList<T> {
   // TypeScript private: a signal query can't be an ES private field
   private readonly scroller = viewChild.required<VirtualScrollContainerComponent<T>>(
     VirtualScrollContainerComponent,

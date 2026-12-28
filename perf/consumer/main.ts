@@ -14,13 +14,13 @@ import {
 } from '@angular/core';
 import { bootstrapApplication } from '@angular/platform-browser';
 import {
-  DraggableDirective,
-  DragPreviewComponent,
-  DroppableDirective,
-  DroppableGroupDirective,
-  VirtualForDirective,
-  VirtualSortableListComponent,
-  VirtualViewportComponent,
+  VdndDraggable,
+  VdndDragPreview,
+  VdndDroppable,
+  VdndGroup,
+  VdndSortableList,
+  VdndVirtualFor,
+  VdndVirtualViewport,
 } from 'ngx-virtual-dnd';
 import type { ContractConsumer, Control, WorkCounters } from './protocol';
 
@@ -92,14 +92,7 @@ class Consumer {
 @Component({
   selector: 'app-component-consumer',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [
-    WorkProbe,
-    RowRead,
-    DraggableDirective,
-    DragPreviewComponent,
-    DroppableGroupDirective,
-    VirtualSortableListComponent,
-  ],
+  imports: [WorkProbe, RowRead, VdndDraggable, VdndDragPreview, VdndGroup, VdndSortableList],
   template: `
     <div vdndGroup="perf-contract" [attr.data-host-check]="hostCheck()">
       <vdnd-sortable-list
@@ -136,12 +129,12 @@ class ComponentConsumer extends Consumer {}
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     WorkProbe,
-    DraggableDirective,
-    DragPreviewComponent,
-    DroppableDirective,
-    DroppableGroupDirective,
-    VirtualForDirective,
-    VirtualViewportComponent,
+    VdndDraggable,
+    VdndDragPreview,
+    VdndDroppable,
+    VdndGroup,
+    VdndVirtualFor,
+    VdndVirtualViewport,
   ],
   template: `
     <div vdndGroup="perf-contract" [attr.data-host-check]="hostCheck()">

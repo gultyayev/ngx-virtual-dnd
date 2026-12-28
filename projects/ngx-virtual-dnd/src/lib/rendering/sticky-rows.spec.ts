@@ -1,10 +1,10 @@
 import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { VirtualContentComponent } from '../components/virtual-content.component';
+import { VdndVirtualContent } from '../components/virtual-content.component';
 import { VirtualScrollContainerComponent } from '../components/virtual-scroll-container.component';
-import { VirtualViewportComponent } from '../components/virtual-viewport.component';
-import { ScrollableDirective } from '../directives/scrollable.directive';
-import { VirtualForDirective } from '../directives/virtual-for.directive';
+import { VdndVirtualViewport } from '../components/virtual-viewport.component';
+import { VdndScrollable } from '../directives/scrollable.directive';
+import { VdndVirtualFor } from '../directives/virtual-for.directive';
 import { DragStateService } from '../services/drag-state.service';
 
 const LISTS = [
@@ -114,11 +114,11 @@ const LISTS = [
     }
   `,
   imports: [
-    ScrollableDirective,
-    VirtualContentComponent,
-    VirtualForDirective,
+    VdndScrollable,
+    VdndVirtualContent,
+    VdndVirtualFor,
     VirtualScrollContainerComponent,
-    VirtualViewportComponent,
+    VdndVirtualViewport,
   ],
 })
 class StickyRowsHostComponent {
@@ -316,7 +316,7 @@ describe.each(LISTS)('sticky rows (%s)', (list) => {
       }
     }
   `,
-  imports: [VirtualForDirective, VirtualScrollContainerComponent, VirtualViewportComponent],
+  imports: [VdndVirtualFor, VirtualScrollContainerComponent, VdndVirtualViewport],
 })
 class FadingRowsHostComponent {
   readonly list = signal('');

@@ -10,17 +10,17 @@ import {
 import { bootstrapApplication, provideClientHydration } from '@angular/platform-browser';
 import { provideServerRendering, renderApplication } from '@angular/platform-server';
 import {
-  ContentHeaderDirective,
-  DragPreviewComponent,
-  DraggableDirective,
-  DroppableDirective,
-  DroppableGroupDirective,
-  ScrollableDirective,
-  VirtualContentComponent,
-  VirtualForDirective,
+  VdndContentHeader,
+  VdndDraggable,
+  VdndDragPreview,
+  VdndDroppable,
+  VdndGroup,
+  VdndScrollable,
+  VdndSortableList,
+  VdndVirtualContent,
+  VdndVirtualFor,
+  VdndVirtualViewport,
   VirtualScrollContainerComponent,
-  VirtualSortableListComponent,
-  VirtualViewportComponent,
 } from 'ngx-virtual-dnd';
 
 /**
@@ -41,9 +41,9 @@ const ROW_COUNT = 20;
 let scrollsTo: number | null = null;
 
 abstract class RowsHost implements AfterViewInit {
-  @ViewChild(VirtualSortableListComponent) sortable?: VirtualSortableListComponent<Row>;
+  @ViewChild(VdndSortableList) sortable?: VdndSortableList<Row>;
   @ViewChild(VirtualScrollContainerComponent) scroll?: VirtualScrollContainerComponent<Row>;
-  @ViewChild(VirtualForDirective) virtualFor?: VirtualForDirective<Row>;
+  @ViewChild(VdndVirtualFor) virtualFor?: VdndVirtualFor<Row>;
   readonly rows: Row[] = Array.from({ length: ROW_COUNT }, (_, i) => ({ id: `row-${i}` }));
   readonly rowId = (row: Row): string => row.id;
 
@@ -73,12 +73,12 @@ function viewportHost(dynamic: boolean): Type<unknown> {
       <vdnd-drag-preview />
     `,
     imports: [
-      DroppableGroupDirective,
-      VirtualViewportComponent,
-      DroppableDirective,
-      VirtualForDirective,
-      DraggableDirective,
-      DragPreviewComponent,
+      VdndGroup,
+      VdndVirtualViewport,
+      VdndDroppable,
+      VdndVirtualFor,
+      VdndDraggable,
+      VdndDragPreview,
     ],
   })
   class ViewportHostComponent extends RowsHost {
@@ -100,12 +100,7 @@ function contentHost(dynamic: boolean): Type<unknown> {
         </vdnd-virtual-content>
       </div>
     `,
-    imports: [
-      ScrollableDirective,
-      VirtualContentComponent,
-      ContentHeaderDirective,
-      VirtualForDirective,
-    ],
+    imports: [VdndScrollable, VdndVirtualContent, VdndContentHeader, VdndVirtualFor],
   })
   class ContentHostComponent extends RowsHost {
     readonly dynamic = dynamic;
@@ -130,7 +125,7 @@ function standaloneHost(dynamic: boolean): Type<unknown> {
         </ng-container>
       </div>
     `,
-    imports: [ScrollableDirective, VirtualForDirective],
+    imports: [VdndScrollable, VdndVirtualFor],
   })
   class StandaloneHostComponent extends RowsHost {
     readonly dynamic = dynamic;
@@ -182,7 +177,7 @@ function sortableListHost(dynamic: boolean): Type<unknown> {
         <div [vdndDraggable]="row.id" data-row>{{ row.id }}</div>
       </ng-template>
     `,
-    imports: [DroppableGroupDirective, VirtualSortableListComponent, DraggableDirective],
+    imports: [VdndGroup, VdndSortableList, VdndDraggable],
   })
   class SortableListHostComponent extends RowsHost {
     readonly dynamic = dynamic;

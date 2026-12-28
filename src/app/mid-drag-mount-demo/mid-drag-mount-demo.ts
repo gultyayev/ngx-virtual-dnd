@@ -9,13 +9,13 @@ import {
 import { ActivatedRoute } from '@angular/router';
 import {
   applyMove,
-  DraggableDirective,
-  DragPreviewComponent,
   DragStateService,
   DropEvent,
-  DroppableDirective,
-  DroppableGroupDirective,
   isNoOpDrop,
+  VdndDraggable,
+  VdndDragPreview,
+  VdndDroppable,
+  VdndGroup,
 } from 'ngx-virtual-dnd';
 import { DragStateDebugComponent } from '../drag-state-debug/drag-state-debug';
 
@@ -34,13 +34,7 @@ interface Item {
 @Component({
   selector: 'app-mid-drag-mount-demo',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [
-    DraggableDirective,
-    DroppableDirective,
-    DroppableGroupDirective,
-    DragPreviewComponent,
-    DragStateDebugComponent,
-  ],
+  imports: [VdndDraggable, VdndDroppable, VdndGroup, VdndDragPreview, DragStateDebugComponent],
   template: `
     <main class="mdm">
       <h1>Mid-drag mount</h1>

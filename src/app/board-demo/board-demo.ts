@@ -2,11 +2,11 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { ActivatedRoute } from '@angular/router';
 import {
   applyMove,
-  DraggableDirective,
-  DragPreviewComponent,
   DropEvent,
-  DroppableDirective,
-  DroppableGroupDirective,
+  VdndDraggable,
+  VdndDragPreview,
+  VdndDroppable,
+  VdndGroup,
 } from 'ngx-virtual-dnd';
 import { DragStateDebugComponent } from '../drag-state-debug/drag-state-debug';
 
@@ -38,13 +38,7 @@ const createColumn = (number: number): Column => ({
 @Component({
   selector: 'app-board-demo',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [
-    DraggableDirective,
-    DroppableDirective,
-    DroppableGroupDirective,
-    DragPreviewComponent,
-    DragStateDebugComponent,
-  ],
+  imports: [VdndDraggable, VdndDroppable, VdndGroup, VdndDragPreview, DragStateDebugComponent],
   template: `
     <main class="bd">
       <h1 class="bd-title">Board</h1>

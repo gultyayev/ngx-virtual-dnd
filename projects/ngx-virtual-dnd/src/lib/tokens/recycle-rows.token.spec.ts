@@ -2,9 +2,9 @@ import { Component, provideZonelessChangeDetection, signal } from '@angular/core
 import { TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { VirtualScrollContainerComponent } from '../components/virtual-scroll-container.component';
-import { VirtualSortableListComponent } from '../components/virtual-sortable-list.component';
-import { VirtualViewportComponent } from '../components/virtual-viewport.component';
-import { VirtualForDirective } from '../directives/virtual-for.directive';
+import { VdndSortableList } from '../components/virtual-sortable-list.component';
+import { VdndVirtualViewport } from '../components/virtual-viewport.component';
+import { VdndVirtualFor } from '../directives/virtual-for.directive';
 import { provideVdndRecycleRows } from './recycle-rows.token';
 
 /** Lists of 100 rows of 50px, 200px high. Without `own()`, they don't bind `recycleRows` at all. */
@@ -32,7 +32,7 @@ abstract class Rows {
       }
     </vdnd-virtual-viewport>
   `,
-  imports: [VirtualViewportComponent, VirtualForDirective],
+  imports: [VdndVirtualViewport, VdndVirtualFor],
 })
 class VirtualForRows extends Rows {}
 
@@ -60,7 +60,7 @@ class VirtualForRows extends Rows {}
       />
     }
   `,
-  imports: [VirtualSortableListComponent],
+  imports: [VdndSortableList],
 })
 class SortableListRows extends Rows {}
 

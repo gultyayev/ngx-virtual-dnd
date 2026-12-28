@@ -9,14 +9,14 @@ Everything is exported from `ngx-virtual-dnd`. Most apps only use the exports in
 
 ## Start here
 
-| Export                                                                                                  | Use it to                                                                  |
-| ------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
-| [`VirtualSortableListComponent`](/api/components#virtualsortablelistcomponent) (`<vdnd-sortable-list>`) | Render a sortable virtual list: droppable, scroller and placeholder in one |
-| [`DraggableDirective`](/api/directives#draggabledirective) (`[vdndDraggable]`)                          | Make an item draggable                                                     |
-| [`DroppableGroupDirective`](/api/directives#droppablegroupdirective) (`[vdndGroup]`)                    | Name the group that lets lists exchange items                              |
-| [`DragPreviewComponent`](/api/components#dragpreviewcomponent) (`<vdnd-drag-preview>`)                  | Render the element that follows the pointer (place it once)                |
-| [`DropEvent`](/api/events#dropevent)                                                                    | Read where an item came from and where it was dropped                      |
-| [`moveItem`, `reorderItems`, `applyMove`](/api/utilities)                                               | Apply a drop to your signals or immutable state                            |
+| Export                                                                          | Use it to                                                                  |
+| ------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| [`VdndSortableList`](/api/components#vdndsortablelist) (`<vdnd-sortable-list>`) | Render a sortable virtual list: droppable, scroller and placeholder in one |
+| [`VdndDraggable`](/api/directives#vdnddraggable) (`[vdndDraggable]`)            | Make an item draggable                                                     |
+| [`VdndGroup`](/api/directives#vdndgroup) (`[vdndGroup]`)                        | Name the group that lets lists exchange items                              |
+| [`VdndDragPreview`](/api/components#vdnddragpreview) (`<vdnd-drag-preview>`)    | Render the element that follows the pointer (place it once)                |
+| [`DropEvent`](/api/events#dropevent)                                            | Read where an item came from and where it was dropped                      |
+| [`moveItem`, `reorderItems`, `applyMove`](/api/utilities)                       | Apply a drop to your signals or immutable state                            |
 
 ## Events and helpers
 
@@ -38,13 +38,13 @@ Use these instead of `<vdnd-sortable-list>` when you need your own markup or pag
 
 | Export                                                                                                         | Use it to                                                         |
 | -------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
-| [`DroppableDirective`](/api/directives#droppabledirective) (`[vdndDroppable]`)                                 | Make your own element a drop target                               |
+| [`VdndDroppable`](/api/directives#vdnddroppable) (`[vdndDroppable]`)                                           | Make your own element a drop target                               |
 | [`VirtualScrollContainerComponent`](/api/components#virtualscrollcontainercomponent) (`<vdnd-virtual-scroll>`) | Virtual scroller inside a `vdndDroppable`, with scrolling methods |
-| [`ScrollableDirective`](/api/directives#scrollabledirective) (`[vdndScrollable]`)                              | Mark the element that scrolls, for page-level scrolling           |
-| [`VirtualContentComponent`](/api/components#virtualcontentcomponent) (`<vdnd-virtual-content>`)                | Virtual rows inside a `vdndScrollable`                            |
-| [`ContentHeaderDirective`](/api/directives#contentheaderdirective) (`[vdndContentHeader]`)                     | Measure a header above the rows of `<vdnd-virtual-content>`       |
-| [`VirtualForDirective`](/api/directives#virtualfordirective) (`*vdndVirtualFor`)                               | Render only the visible items, as a structural directive          |
-| [`VirtualViewportComponent`](/api/components#virtualviewportcomponent) (`<vdnd-virtual-viewport>`)             | Self-scrolling container for `*vdndVirtualFor`                    |
+| [`VdndScrollable`](/api/directives#vdndscrollable) (`[vdndScrollable]`)                                        | Mark the element that scrolls, for page-level scrolling           |
+| [`VdndVirtualContent`](/api/components#vdndvirtualcontent) (`<vdnd-virtual-content>`)                          | Virtual rows inside a `vdndScrollable`                            |
+| [`VdndContentHeader`](/api/directives#vdndcontentheader) (`[vdndContentHeader]`)                               | Measure a header above the rows of `<vdnd-virtual-content>`       |
+| [`VdndVirtualFor`](/api/directives#vdndvirtualfor) (`*vdndVirtualFor`)                                         | Render only the visible items, as a structural directive          |
+| [`VdndVirtualViewport`](/api/components#vdndvirtualviewport) (`<vdnd-virtual-viewport>`)                       | Self-scrolling container for `*vdndVirtualFor`                    |
 
 ## Advanced
 
@@ -54,7 +54,7 @@ Most apps never need these. They exist for custom containers and low-level integ
 | --------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
 | [`AutoScrollService`](/api/services#autoscrollservice)                                                                                  | Edge scrolling during drags                                            |
 | [`PositionCalculatorService`, `ElementCloneService`, `KeyboardDragService`, `OverlayContainerService`](/api/services#advanced-services) | Internals exported for customization                                   |
-| [`PlaceholderComponent`](/api/components#placeholdercomponent) (`<vdnd-placeholder>`)                                                   | A drop indicator you render yourself; the built-in lists do not use it |
+| [`VdndPlaceholder`](/api/components#vdndplaceholder) (`<vdnd-placeholder>`)                                                             | A drop indicator you render yourself; the built-in lists do not use it |
 | [`DragPlaceholderComponent`](/api/components#dragplaceholdercomponent) (`<vdnd-drag-placeholder>`)                                      | The placeholder the built-in lists render                              |
 | [`VirtualScrollStrategy`, `FixedHeightStrategy`, `DynamicHeightStrategy`](/api/types#strategies)                                        | Virtual scroll math, for building your own container                   |
 | [`VDND_SCROLL_CONTAINER`, `VDND_VIRTUAL_VIEWPORT`, `VDND_GROUP_TOKEN`](/api/types#injection-tokens)                                     | Tokens the library's containers provide                                |

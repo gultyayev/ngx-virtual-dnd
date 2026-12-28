@@ -62,7 +62,7 @@ function groupNamedOn(element: Element): string | null {
     '[class.vdnd-droppable-disabled]': 'disabled()',
   },
 })
-export class DroppableDirective implements OnDestroy {
+export class VdndDroppable implements OnDestroy {
   readonly #elementRef = inject(ElementRef<HTMLElement>);
   readonly #dragState = inject(DragStateService);
   readonly #autoScroll = inject(AutoScrollService);
@@ -223,7 +223,7 @@ export class DroppableDirective implements OnDestroy {
       console.warn(
         `[ngx-virtual-dnd] The list "${this.resolvedId()}" doesn't get the group "${name}" named on ` +
           `or around it, so it exchanges no items with that group's lists. Name the group with ` +
-          `vdndGroup, import DroppableGroupDirective in the component that does, and declare the list's template ` +
+          `vdndGroup, import VdndGroup in the component that does, and declare the list's template ` +
           `in that element.`,
       );
     }

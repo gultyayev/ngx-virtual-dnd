@@ -2,16 +2,16 @@ import type { Mock } from 'vitest';
 import { Component, PLATFORM_ID, Type } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
-import { ContentHeaderDirective } from './directives/content-header.directive';
-import { DraggableDirective } from './directives/draggable.directive';
-import { DroppableDirective } from './directives/droppable.directive';
-import { DroppableGroupDirective } from './directives/droppable-group.directive';
-import { ScrollableDirective } from './directives/scrollable.directive';
-import { VirtualForDirective } from './directives/virtual-for.directive';
-import { VirtualContentComponent } from './components/virtual-content.component';
+import { VdndContentHeader } from './directives/content-header.directive';
+import { VdndDraggable } from './directives/draggable.directive';
+import { VdndDroppable } from './directives/droppable.directive';
+import { VdndGroup } from './directives/droppable-group.directive';
+import { VdndScrollable } from './directives/scrollable.directive';
+import { VdndVirtualFor } from './directives/virtual-for.directive';
+import { VdndVirtualContent } from './components/virtual-content.component';
 import { VirtualScrollContainerComponent } from './components/virtual-scroll-container.component';
-import { VirtualViewportComponent } from './components/virtual-viewport.component';
-import { DragPreviewComponent } from './components/drag-preview.component';
+import { VdndVirtualViewport } from './components/virtual-viewport.component';
+import { VdndDragPreview } from './components/drag-preview.component';
 
 interface Row {
   id: string;
@@ -36,12 +36,12 @@ const rows: Row[] = Array.from({ length: 20 }, (_, i) => ({ id: `row-${i}` }));
     <vdnd-drag-preview />
   `,
   imports: [
-    DroppableGroupDirective,
-    VirtualViewportComponent,
-    DroppableDirective,
-    VirtualForDirective,
-    DraggableDirective,
-    DragPreviewComponent,
+    VdndGroup,
+    VdndVirtualViewport,
+    VdndDroppable,
+    VdndVirtualFor,
+    VdndDraggable,
+    VdndDragPreview,
   ],
 })
 class ViewportHostComponent {
@@ -60,12 +60,7 @@ class ViewportHostComponent {
       </vdnd-virtual-content>
     </div>
   `,
-  imports: [
-    ScrollableDirective,
-    VirtualContentComponent,
-    ContentHeaderDirective,
-    VirtualForDirective,
-  ],
+  imports: [VdndScrollable, VdndVirtualContent, VdndContentHeader, VdndVirtualFor],
 })
 class PageScrollHostComponent {
   readonly rows = rows;
@@ -82,7 +77,7 @@ class PageScrollHostComponent {
       </ng-container>
     </div>
   `,
-  imports: [ScrollableDirective, VirtualForDirective],
+  imports: [VdndScrollable, VdndVirtualFor],
 })
 class StandaloneVirtualForHostComponent {
   readonly rows = rows;

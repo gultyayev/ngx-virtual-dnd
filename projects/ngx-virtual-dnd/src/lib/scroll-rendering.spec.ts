@@ -1,12 +1,12 @@
 import { Component, signal, WritableSignal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { VirtualScrollContainerComponent } from './components/virtual-scroll-container.component';
-import { VirtualViewportComponent } from './components/virtual-viewport.component';
-import { VirtualContentComponent } from './components/virtual-content.component';
-import { ScrollableDirective } from './directives/scrollable.directive';
-import { VirtualForDirective } from './directives/virtual-for.directive';
-import { ContentHeaderDirective } from './directives/content-header.directive';
-import { DraggableDirective } from './directives/draggable.directive';
+import { VdndVirtualViewport } from './components/virtual-viewport.component';
+import { VdndVirtualContent } from './components/virtual-content.component';
+import { VdndScrollable } from './directives/scrollable.directive';
+import { VdndVirtualFor } from './directives/virtual-for.directive';
+import { VdndContentHeader } from './directives/content-header.directive';
+import { VdndDraggable } from './directives/draggable.directive';
 import { DynamicHeightStrategy } from './strategies/dynamic-height.strategy';
 
 /**
@@ -132,7 +132,7 @@ class MeasuredVirtualScrollHostComponent {
       [itemTemplate]="row"
     />
   `,
-  imports: [VirtualScrollContainerComponent, DraggableDirective],
+  imports: [VirtualScrollContainerComponent, VdndDraggable],
 })
 class DynamicVirtualScrollHostComponent {
   readonly rows = ROWS;
@@ -157,7 +157,7 @@ class DynamicVirtualScrollHostComponent {
       [itemTemplate]="row"
     />
   `,
-  imports: [VirtualScrollContainerComponent, DraggableDirective],
+  imports: [VirtualScrollContainerComponent, VdndDraggable],
 })
 class RecyclingVirtualScrollHostComponent {
   readonly rows = ROWS;
@@ -172,7 +172,7 @@ class RecyclingVirtualScrollHostComponent {
       </ng-container>
     </vdnd-virtual-viewport>
   `,
-  imports: [VirtualViewportComponent, VirtualForDirective],
+  imports: [VdndVirtualViewport, VdndVirtualFor],
 })
 class ViewportHostComponent {
   readonly rows = signal(ROWS);
@@ -187,7 +187,7 @@ class ViewportHostComponent {
       </ng-container>
     </div>
   `,
-  imports: [ScrollableDirective, VirtualForDirective],
+  imports: [VdndScrollable, VdndVirtualFor],
 })
 class ScrollableHostComponent {
   readonly rows = signal(ROWS);
@@ -202,7 +202,7 @@ class ScrollableHostComponent {
       </ng-container>
     </vdnd-virtual-viewport>
   `,
-  imports: [VirtualViewportComponent, VirtualForDirective],
+  imports: [VdndVirtualViewport, VdndVirtualFor],
 })
 class CountingViewportHostComponent {
   readonly rows = signal(ROWS);
@@ -224,7 +224,7 @@ class CountingViewportHostComponent {
       }
     </div>
   `,
-  imports: [ScrollableDirective, VirtualForDirective],
+  imports: [VdndScrollable, VdndVirtualFor],
 })
 class RemovableListHostComponent {
   readonly rows = signal(ROWS);
@@ -242,7 +242,7 @@ class RemovableListHostComponent {
       </vdnd-virtual-content>
     </div>
   `,
-  imports: [ScrollableDirective, VirtualContentComponent, VirtualForDirective],
+  imports: [VdndScrollable, VdndVirtualContent, VdndVirtualFor],
 })
 class VirtualContentHostComponent {
   readonly rows = signal(ROWS);
@@ -260,12 +260,7 @@ class VirtualContentHostComponent {
       </vdnd-virtual-content>
     </div>
   `,
-  imports: [
-    ScrollableDirective,
-    VirtualContentComponent,
-    ContentHeaderDirective,
-    VirtualForDirective,
-  ],
+  imports: [VdndScrollable, VdndVirtualContent, VdndContentHeader, VdndVirtualFor],
 })
 class VirtualContentHeaderHostComponent {
   readonly rows = signal(ROWS);

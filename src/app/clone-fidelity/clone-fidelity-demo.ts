@@ -5,12 +5,7 @@ import {
   ElementRef,
   viewChild,
 } from '@angular/core';
-import {
-  DraggableDirective,
-  DragPreviewComponent,
-  DroppableDirective,
-  DroppableGroupDirective,
-} from 'ngx-virtual-dnd';
+import { VdndDraggable, VdndDragPreview, VdndDroppable, VdndGroup } from 'ngx-virtual-dnd';
 
 /**
  * E2E fixture: rows the drag preview must show as they are, each sized by the page's styles. Each
@@ -21,7 +16,7 @@ import {
 @Component({
   selector: 'app-clone-fidelity-demo',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DraggableDirective, DroppableDirective, DroppableGroupDirective, DragPreviewComponent],
+  imports: [VdndDraggable, VdndDroppable, VdndGroup, VdndDragPreview],
   template: `
     <main class="cf" vdndGroup="fidelity">
       <div vdndDroppable="rows">

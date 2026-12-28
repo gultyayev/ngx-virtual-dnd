@@ -1,13 +1,13 @@
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { VirtualContentComponent } from '../components/virtual-content.component';
+import { VdndVirtualContent } from '../components/virtual-content.component';
 import { VirtualScrollContainerComponent } from '../components/virtual-scroll-container.component';
-import { VirtualViewportComponent } from '../components/virtual-viewport.component';
-import { DraggableDirective } from '../directives/draggable.directive';
-import { DroppableDirective } from '../directives/droppable.directive';
-import { DroppableGroupDirective } from '../directives/droppable-group.directive';
-import { ScrollableDirective } from '../directives/scrollable.directive';
-import { VirtualForDirective } from '../directives/virtual-for.directive';
+import { VdndVirtualViewport } from '../components/virtual-viewport.component';
+import { VdndDraggable } from '../directives/draggable.directive';
+import { VdndDroppable } from '../directives/droppable.directive';
+import { VdndGroup } from '../directives/droppable-group.directive';
+import { VdndScrollable } from '../directives/scrollable.directive';
+import { VdndVirtualFor } from '../directives/virtual-for.directive';
 import { DragStateService } from '../services/drag-state.service';
 
 const LISTS = [
@@ -77,14 +77,14 @@ const LISTS = [
     }
   `,
   imports: [
-    DraggableDirective,
-    DroppableDirective,
-    DroppableGroupDirective,
-    ScrollableDirective,
-    VirtualContentComponent,
-    VirtualForDirective,
+    VdndDraggable,
+    VdndDroppable,
+    VdndGroup,
+    VdndScrollable,
+    VdndVirtualContent,
+    VdndVirtualFor,
     VirtualScrollContainerComponent,
-    VirtualViewportComponent,
+    VdndVirtualViewport,
   ],
 })
 class ListHostComponent {

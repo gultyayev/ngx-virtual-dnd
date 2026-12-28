@@ -1,10 +1,10 @@
 import type { Mock } from 'vitest';
 import { Component, computed, inject, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { PlaceholderComponent } from '../components/placeholder.component';
-import { VirtualSortableListComponent } from '../components/virtual-sortable-list.component';
-import { DraggableDirective } from '../directives/draggable.directive';
-import { DroppableDirective } from '../directives/droppable.directive';
+import { VdndPlaceholder } from '../components/placeholder.component';
+import { VdndSortableList } from '../components/virtual-sortable-list.component';
+import { VdndDraggable } from '../directives/draggable.directive';
+import { VdndDroppable } from '../directives/droppable.directive';
 import { moveItem, reorderItems } from '../utils/drop-helpers';
 import { KeyboardDragService } from './keyboard-drag.service';
 import { DragStateService } from './drag-state.service';
@@ -14,7 +14,7 @@ import { DroppableRegistryService } from './droppable-registry.service';
 import { DragIndexCalculatorService } from './drag-index-calculator.service';
 import { DragSchedulerService } from './drag-scheduler.service';
 import { FixedHeightStrategy } from '../strategies/fixed-height.strategy';
-import { DroppableGroupDirective } from '../directives/droppable-group.directive';
+import { VdndGroup } from '../directives/droppable-group.directive';
 
 /** Two lists of one-letter items, which a test changes during a drag */
 class LiveLists {
@@ -50,7 +50,7 @@ class LiveLists {
       }
     </div>
   `,
-  imports: [DraggableDirective, DroppableDirective, DroppableGroupDirective],
+  imports: [VdndDraggable, VdndDroppable, VdndGroup],
 })
 class PlainLiveLists extends LiveLists {}
 
@@ -81,7 +81,7 @@ class PlainLiveLists extends LiveLists {}
       <div [vdndDraggable]="id"></div>
     </ng-template>
   `,
-  imports: [DraggableDirective, VirtualSortableListComponent, DroppableGroupDirective],
+  imports: [VdndDraggable, VdndSortableList, VdndGroup],
 })
 class VirtualLiveLists extends LiveLists {
   readonly idOf = (id: string): string => id;
@@ -104,7 +104,7 @@ class VirtualLiveLists extends LiveLists {
       </div>
     }
   `,
-  imports: [DraggableDirective, DroppableDirective, PlaceholderComponent, DroppableGroupDirective],
+  imports: [VdndDraggable, VdndDroppable, VdndPlaceholder, VdndGroup],
 })
 class SlotLists {
   readonly #dragState = inject(DragStateService);

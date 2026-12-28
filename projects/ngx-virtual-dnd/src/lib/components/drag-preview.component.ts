@@ -141,7 +141,7 @@ interface SettlingPreview {
     }
   `,
 })
-export class DragPreviewComponent<T = unknown> implements OnDestroy {
+export class VdndDragPreview<T = unknown> implements OnDestroy {
   protected readonly dragState = inject(DragStateService);
   readonly #overlayContainer = inject(OverlayContainerService);
   readonly #elementRef = inject(ElementRef<HTMLElement>);

@@ -1,10 +1,10 @@
 import { ChangeDetectionStrategy, Component, signal } from '@angular/core';
 import {
-  DragPreviewComponent,
-  DraggableDirective,
   DropEvent,
   reorderItems,
-  VirtualSortableListComponent,
+  VdndDraggable,
+  VdndDragPreview,
+  VdndSortableList,
 } from 'ngx-virtual-dnd';
 
 interface Task {
@@ -15,7 +15,7 @@ interface Task {
 @Component({
   selector: 'app-quick-start-example',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [VirtualSortableListComponent, DraggableDirective, DragPreviewComponent],
+  imports: [VdndSortableList, VdndDraggable, VdndDragPreview],
   template: `
     <ng-template #taskTpl let-task>
       <div class="row" [vdndDraggable]="task.id">{{ task.title }}</div>

@@ -1,11 +1,11 @@
 import { ChangeDetectionStrategy, Component, signal } from '@angular/core';
 import {
-  DragPreviewComponent,
-  DraggableDirective,
   DropEvent,
-  DroppableGroupDirective,
   moveItem,
-  VirtualSortableListComponent,
+  VdndDraggable,
+  VdndDragPreview,
+  VdndGroup,
+  VdndSortableList,
 } from 'ngx-virtual-dnd';
 
 interface Task {
@@ -22,12 +22,7 @@ const createTasks = (prefix: string, count: number): Task[] =>
 @Component({
   selector: 'app-multiple-lists-example',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [
-    VirtualSortableListComponent,
-    DroppableGroupDirective,
-    DraggableDirective,
-    DragPreviewComponent,
-  ],
+  imports: [VdndSortableList, VdndGroup, VdndDraggable, VdndDragPreview],
   template: `
     <!-- Both lists share the "board" group, so items can move between them -->
     <div class="board" vdndGroup="board">

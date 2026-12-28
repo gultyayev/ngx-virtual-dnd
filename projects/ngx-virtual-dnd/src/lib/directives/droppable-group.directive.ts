@@ -31,11 +31,11 @@ export interface VdndGroupContext {
   providers: [
     {
       provide: VDND_GROUP_TOKEN,
-      useExisting: DroppableGroupDirective,
+      useExisting: VdndGroup,
     },
   ],
 })
-export class DroppableGroupDirective implements VdndGroupContext {
+export class VdndGroup implements VdndGroupContext {
   /** The name of the group */
   readonly group = input.required<string>({ alias: 'vdndGroup' });
 }

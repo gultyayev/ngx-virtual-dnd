@@ -15,7 +15,7 @@ import {
 import {
   VDND_OFFSET_ROWS_VIEWPORT,
   VDND_VIRTUAL_VIEWPORT,
-  VdndVirtualViewport,
+  VdndVirtualViewportContext,
 } from '../tokens/virtual-viewport.token';
 import { VDND_SCROLL_CONTAINER, VdndScrollContainer } from '../tokens/scroll-container.token';
 import type { AutoScrollConfig } from '../services/auto-scroll.service';
@@ -61,9 +61,9 @@ import { createHeightStrategy } from '../strategies/strategy-binding';
   selector: 'vdnd-virtual-viewport',
   changeDetection: ChangeDetectionStrategy.OnPush,
   providers: [
-    { provide: VDND_VIRTUAL_VIEWPORT, useExisting: VirtualViewportComponent },
-    { provide: VDND_OFFSET_ROWS_VIEWPORT, useExisting: VirtualViewportComponent },
-    { provide: VDND_SCROLL_CONTAINER, useExisting: VirtualViewportComponent },
+    { provide: VDND_VIRTUAL_VIEWPORT, useExisting: VdndVirtualViewport },
+    { provide: VDND_OFFSET_ROWS_VIEWPORT, useExisting: VdndVirtualViewport },
+    { provide: VDND_SCROLL_CONTAINER, useExisting: VdndVirtualViewport },
   ],
   host: {
     class: 'vdnd-virtual-viewport',
@@ -123,7 +123,9 @@ import { createHeightStrategy } from '../strategies/strategy-binding';
     </div>
   `,
 })
-export class VirtualViewportComponent implements VdndVirtualViewport, VdndScrollContainer, OnInit {
+export class VdndVirtualViewport
+  implements VdndVirtualViewportContext, VdndScrollContainer, OnInit
+{
   readonly #elementRef = inject(ElementRef<HTMLElement>);
   readonly #changeDetector = inject(ChangeDetectorRef);
 
@@ -134,7 +136,7 @@ export class VirtualViewportComponent implements VdndVirtualViewport, VdndScroll
   #contentTransformSet: string | null = null;
 
   /**
-   * The actual first rendered item index, set by VirtualForDirective.
+   * The actual first rendered item index, set by VdndVirtualFor.
    * This accounts for overscan and is used for wrapper positioning.
    */
   readonly #renderStartIndex = signal(0);
@@ -192,7 +194,7 @@ export class VirtualViewportComponent implements VdndVirtualViewport, VdndScroll
   protected readonly rowsBottomSpace = computed(() => validScrollInset(this.scrollInsetBottom()));
 
   /** The scroll position and height, autoscroll and insets of this element */
-  readonly #scrollArea = createScrollArea('vdnd-viewport', this, VirtualViewportComponent);
+  readonly #scrollArea = createScrollArea('vdnd-viewport', this, VdndVirtualViewport);
 
   // ========== Strategy ==========
 
@@ -229,7 +231,7 @@ export class VirtualViewportComponent implements VdndVirtualViewport, VdndScroll
    */
   protected readonly placeholderGap = signal(0);
 
-  // ========== VdndVirtualViewport Implementation ==========
+  // ========== VdndVirtualViewportContext Implementation ==========
 
   scrollTop(): number {
     return this.#scrollArea.scrollTop();
@@ -244,7 +246,7 @@ export class VirtualViewportComponent implements VdndVirtualViewport, VdndScroll
   }
 
   /**
-   * Called by VirtualForDirective to inform this viewport of the actual
+   * Called by VdndVirtualFor to inform this viewport of the actual
    * first rendered item index. Used for wrapper positioning.
    *
    * The wrapper moves right away: the directive renders the rows of a scroll in its scroll event,
@@ -256,12 +258,12 @@ export class VirtualViewportComponent implements VdndVirtualViewport, VdndScroll
     untracked(() => this.#writeContentTransform());
   }
 
-  /** Called by VirtualForDirective with the gap its placeholder opens (see placeholderGap). */
+  /** Called by VdndVirtualFor with the gap its placeholder opens (see placeholderGap). */
   setPlaceholderGap(height: number): void {
     this.placeholderGap.set(height);
   }
 
-  /** Called by VirtualForDirective before it scrolls to a row it may have measured just now. */
+  /** Called by VdndVirtualFor before it scrolls to a row it may have measured just now. */
   updateScrollRange(): void {
     // Its own template only: the rows are in the consumer's
     this.#changeDetector.detectChanges();

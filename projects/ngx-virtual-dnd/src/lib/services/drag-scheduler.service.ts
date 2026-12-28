@@ -22,7 +22,7 @@ export type SchedulerTickFn = (cursor: CursorPosition | null, cursorDirty: boole
  *      (`PositionCalculatorService.hasStaleRects()`: a scroll, a resize, a list
  *      added or removed), so frames that change neither incur zero hit-test work.
  *   3. Frame writer phase (WRITE): registered writers apply the state computed this
- *      frame to the DOM. DragPreviewComponent writes the preview transform here, so
+ *      frame to the DOM. VdndDragPreview writes the preview transform here, so
  *      the preview moves in the frame that processed the pointer instead of waiting
  *      for a change detection tick, which Angular schedules after this frame.
  *
@@ -126,7 +126,7 @@ export class DragSchedulerService {
 
   /**
    * Register a function to be called at the end of each frame, after the main tick.
-   * DragPreviewComponent registers here to move the preview within the same frame.
+   * VdndDragPreview registers here to move the preview within the same frame.
    * No-op if the same function reference is already registered.
    */
   addFrameWriter(fn: () => void): void {

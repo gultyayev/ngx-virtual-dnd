@@ -7,7 +7,7 @@ description: Inputs, outputs and methods of every ngx-virtual-dnd component.
 
 All components are standalone and exported from `ngx-virtual-dnd`.
 
-## VirtualSortableListComponent
+## VdndSortableList
 
 **Selector:** `vdnd-sortable-list`
 
@@ -41,7 +41,7 @@ Droppable, virtual scroller and placeholder in one element. The default choice. 
 | --------------- | ------------------------- | ---------------------------------------------------------------------------------- |
 | `scrollToIndex` | `(index: number) => void` | Scroll an item to the top of the list, at once even where the CSS scrolls smoothly |
 
-Get the instance with `viewChild(VirtualSortableListComponent)`. You can call it right after changing the items: the list goes by the ones it renders next. The item's row is there after that render, so focus it in `afterNextRender()`.
+Get the instance with `viewChild(VdndSortableList)`. You can call it right after changing the items: the list goes by the ones it renders next. The item's row is there after that render, so focus it in `afterNextRender()`.
 
 The item template context (`VirtualScrollItemContext<T>`) exposes `$implicit` (the item), `index` (position in the full list) and `isSticky`.
 
@@ -80,7 +80,7 @@ Low-level virtual scroller. Place it inside an element with `vdndDroppable`. See
 
 Get the instance with `viewChild(VirtualScrollContainerComponent)`. You can call `scrollToIndex()` right after changing the items: the list goes by the ones it renders next. The item's row is there after that render, so focus it in `afterNextRender()`.
 
-## VirtualViewportComponent
+## VdndVirtualViewport
 
 **Selector:** `vdnd-virtual-viewport`
 
@@ -97,7 +97,7 @@ Self-scrolling container for `*vdndVirtualFor`. Positions all rows with one GPU-
 | `scrollInsetTop`    | `number`                    | `0`          | Height (px) of content pinned over the top edge; the rows start below it, or `contentOffset` down when that is more |
 | `scrollInsetBottom` | `number`                    | `0`          | Height (px) of content pinned over the bottom edge; the last row scrolls clear of it                                |
 
-## VirtualContentComponent
+## VdndVirtualContent
 
 **Selector:** `vdnd-virtual-content`
 
@@ -109,7 +109,7 @@ Virtual rows inside an external scroll container, for [page-level scrolling](/gu
 | `dynamicItemHeight` | `boolean` | `false`      | Measure rows                                                                                |
 | `contentOffset`     | `number`  | `0`          | Offset above the rows; with a `vdndContentHeader`, where the rows start is measured instead |
 
-## DragPreviewComponent
+## VdndDragPreview
 
 **Selector:** `vdnd-drag-preview`
 
@@ -120,7 +120,7 @@ Renders the element that follows the pointer, or the target position of a keyboa
 | `previewTemplate` | `TemplateRef<DragPreviewContext<T>>` | —                | Custom preview; replaces the default clone                |
 | `cursorOffset`    | `{ x: number; y: number }`           | `{ x: 8, y: 8 }` | Fallback offset, used only when the grab point is unknown |
 
-## PlaceholderComponent
+## VdndPlaceholder
 
 **Selector:** `vdnd-placeholder`
 

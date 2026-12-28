@@ -1,10 +1,10 @@
 import { ChangeDetectionStrategy, Component, signal } from '@angular/core';
 import {
-  DragPreviewComponent,
-  DraggableDirective,
   DropEvent,
   reorderItems,
-  VirtualSortableListComponent,
+  VdndDraggable,
+  VdndDragPreview,
+  VdndSortableList,
 } from 'ngx-virtual-dnd';
 
 interface Task {
@@ -15,7 +15,7 @@ interface Task {
 @Component({
   selector: 'app-custom-preview-example',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [VirtualSortableListComponent, DraggableDirective, DragPreviewComponent],
+  imports: [VdndSortableList, VdndDraggable, VdndDragPreview],
   template: `
     <ng-template #taskTpl let-task>
       <!-- vdndDraggableData is what the preview template receives -->

@@ -9,15 +9,15 @@ import {
 } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import {
-  DraggableDirective,
-  DragPreviewComponent,
   DragStateService,
   DropEvent,
-  DroppableDirective,
-  DroppableGroupDirective,
   moveItem,
-  VirtualForDirective,
-  VirtualViewportComponent,
+  VdndDraggable,
+  VdndDragPreview,
+  VdndDroppable,
+  VdndGroup,
+  VdndVirtualFor,
+  VdndVirtualViewport,
 } from 'ngx-virtual-dnd';
 import { DragStateDebugComponent } from '../drag-state-debug/drag-state-debug';
 
@@ -44,12 +44,12 @@ function createRows(prefix: string, label: string, count: number): Row[] {
   selector: 'app-virtual-viewport-demo',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    DraggableDirective,
-    DroppableDirective,
-    DroppableGroupDirective,
-    VirtualViewportComponent,
-    VirtualForDirective,
-    DragPreviewComponent,
+    VdndDraggable,
+    VdndDroppable,
+    VdndGroup,
+    VdndVirtualViewport,
+    VdndVirtualFor,
+    VdndDragPreview,
     DragStateDebugComponent,
   ],
   template: `

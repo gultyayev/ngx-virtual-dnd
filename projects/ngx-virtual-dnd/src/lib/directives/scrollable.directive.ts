@@ -64,7 +64,7 @@ import type { ViewportListener } from '../utils/viewport-changes';
 @Directive({
   selector: '[vdndScrollable]',
   providers: [
-    { provide: VDND_SCROLL_CONTAINER, useExisting: ScrollableDirective },
+    { provide: VDND_SCROLL_CONTAINER, useExisting: VdndScrollable },
     // A list in it is its own, not the rows of a viewport around it (a page list it is a row of)
     { provide: VDND_VIRTUAL_VIEWPORT, useValue: null },
   ],
@@ -75,7 +75,7 @@ import type { ViewportListener } from '../utils/viewport-changes';
     '[attr.data-scroll-inset-bottom]': 'coveredBottom() || null',
   },
 })
-export class ScrollableDirective implements VdndScrollContainer, OnInit {
+export class VdndScrollable implements VdndScrollContainer, OnInit {
   readonly #elementRef = inject(ElementRef<HTMLElement>);
 
   // ========== Inputs ==========
@@ -111,7 +111,7 @@ export class ScrollableDirective implements VdndScrollContainer, OnInit {
   protected readonly coveredBottom = computed(() => validScrollInset(this.scrollInsetBottom()));
 
   /** The scroll position and height, autoscroll and insets of this element */
-  readonly #scrollArea = createScrollArea('vdnd-scroll', this, ScrollableDirective);
+  readonly #scrollArea = createScrollArea('vdnd-scroll', this, VdndScrollable);
 
   // ========== VdndScrollContainer Implementation ==========
 

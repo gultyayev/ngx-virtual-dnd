@@ -9,14 +9,14 @@ import {
 } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
-import { ScrollableDirective } from './scrollable.directive';
+import { VdndScrollable } from './scrollable.directive';
 import { AutoScrollConfig, AutoScrollService } from '../services/auto-scroll.service';
 import { DragIndexCalculatorService } from '../services/drag-index-calculator.service';
 import { DroppableRegistryService } from '../services/droppable-registry.service';
 import { KeyboardDragService } from '../services/keyboard-drag.service';
 import { FixedHeightStrategy } from '../strategies/fixed-height.strategy';
-import { VirtualForDirective } from './virtual-for.directive';
-import { VirtualContentComponent } from '../components/virtual-content.component';
+import { VdndVirtualFor } from './virtual-for.directive';
+import { VdndVirtualContent } from '../components/virtual-content.component';
 import { DragStateService } from '../services/drag-state.service';
 import { VDND_SCROLL_CONTAINER, VdndScrollContainer } from '../tokens/scroll-container.token';
 
@@ -45,7 +45,7 @@ const nextAnimationFrame = (): Promise<void> =>
       [scrollInsetBottom]="scrollInsetBottom()"
     ></div>
   `,
-  imports: [ScrollableDirective],
+  imports: [VdndScrollable],
 })
 class TestHostComponent {
   scrollContainerId = signal<string | undefined>('scrollable-container');
@@ -55,11 +55,11 @@ class TestHostComponent {
   scrollInsetBottom = signal(0);
 }
 
-describe('ScrollableDirective', () => {
+describe('VdndScrollable', () => {
   let fixture: ComponentFixture<TestHostComponent>;
   let hostComponent: TestHostComponent;
   let scrollableEl: HTMLElement;
-  let scrollable: ScrollableDirective;
+  let scrollable: VdndScrollable;
   let autoScrollService: AutoScrollService;
   let originalResizeObserver: typeof ResizeObserver;
 
@@ -82,9 +82,9 @@ describe('ScrollableDirective', () => {
     hostComponent = fixture.componentInstance;
     fixture.detectChanges();
 
-    const scrollableDebug = fixture.debugElement.query(By.directive(ScrollableDirective));
+    const scrollableDebug = fixture.debugElement.query(By.directive(VdndScrollable));
     scrollableEl = scrollableDebug.nativeElement as HTMLElement;
-    scrollable = scrollableDebug.injector.get(ScrollableDirective);
+    scrollable = scrollableDebug.injector.get(VdndScrollable);
     autoScrollService = TestBed.inject(AutoScrollService);
   });
 
@@ -293,7 +293,7 @@ describe('ScrollableDirective', () => {
       </ng-container>
     </vdnd-virtual-content>
   `,
-  imports: [VirtualContentComponent, VirtualForDirective, ScrollableDirective],
+  imports: [VdndVirtualContent, VdndVirtualFor, VdndScrollable],
   providers: [{ provide: VDND_SCROLL_CONTAINER, useExisting: NestedListHostComponent }],
 })
 class NestedListHostComponent implements VdndScrollContainer {
@@ -306,7 +306,7 @@ class NestedListHostComponent implements VdndScrollContainer {
   readonly scrollTo = vi.fn();
 }
 
-describe('ScrollableDirective around a list in a row of a page list', () => {
+describe('VdndScrollable around a list in a row of a page list', () => {
   const originalResizeObserver = globalThis.ResizeObserver;
 
   beforeEach(() => {
@@ -365,7 +365,7 @@ describe('ScrollableDirective around a list in a row of a page list', () => {
   selector: '[vdndTestPanel]',
   providers: [{ provide: VDND_SCROLL_CONTAINER, useExisting: PanelDirective }],
 })
-class PanelDirective extends ScrollableDirective {
+class PanelDirective extends VdndScrollable {
   override autoScrollEnabled = input(false);
 
   override get nativeElement(): HTMLElement {
@@ -383,14 +383,14 @@ class PanelDirective extends ScrollableDirective {
       </div>
     </div>
   `,
-  imports: [PanelDirective, VirtualForDirective],
+  imports: [PanelDirective, VdndVirtualFor],
 })
 class PanelHostComponent {
   readonly ids = Array.from({ length: 100 }, (_, i) => `${i}`);
   readonly itemId = (id: string): string => id;
 }
 
-describe('ScrollableDirective (subclass)', () => {
+describe('VdndScrollable (subclass)', () => {
   it('goes by the inputs and the element of the subclass', async () => {
     const registerContainer = vi.spyOn(TestBed.inject(AutoScrollService), 'registerContainer');
     const fixture = TestBed.createComponent(PanelHostComponent);

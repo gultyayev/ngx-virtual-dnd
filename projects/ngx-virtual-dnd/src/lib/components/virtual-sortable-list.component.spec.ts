@@ -1,12 +1,12 @@
 import { ChangeDetectionStrategy, Component } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { VirtualSortableListComponent } from './virtual-sortable-list.component';
-import { DroppableDirective } from '../directives/droppable.directive';
+import { VdndSortableList } from './virtual-sortable-list.component';
+import { VdndDroppable } from '../directives/droppable.directive';
 import { DragIndexCalculatorService } from '../services/drag-index-calculator.service';
-import { DraggableDirective } from '../directives/draggable.directive';
+import { VdndDraggable } from '../directives/draggable.directive';
 import { DragStateService } from '../services/drag-state.service';
 import { DraggedItem, DropEvent, PlaceholderMoveEvent } from '../models/drag-drop.models';
-import { DroppableGroupDirective } from '../directives/droppable-group.directive';
+import { VdndGroup } from '../directives/droppable-group.directive';
 
 interface Item {
   id: string;
@@ -15,12 +15,7 @@ interface Item {
 const ITEMS: Item[] = [{ id: 'a' }, { id: 'b' }, { id: 'c' }, { id: 'd' }];
 
 @Component({
-  imports: [
-    VirtualSortableListComponent,
-    DraggableDirective,
-    DroppableDirective,
-    DroppableGroupDirective,
-  ],
+  imports: [VdndSortableList, VdndDraggable, VdndDroppable, VdndGroup],
   template: `
     <vdnd-sortable-list
       vdndGroup="g"
@@ -61,7 +56,7 @@ class AnonymousLists {
       <div [attr.data-draggable-id]="item.id">{{ item.id }}</div>
     </ng-template>
   `,
-  imports: [VirtualSortableListComponent, DroppableGroupDirective],
+  imports: [VdndSortableList, VdndGroup],
 })
 class SilentHostComponent {
   items = ITEMS;
@@ -91,7 +86,7 @@ class SilentHostComponent {
       <div [attr.data-draggable-id]="item.id">{{ item.id }}</div>
     </ng-template>
   `,
-  imports: [VirtualSortableListComponent, DroppableGroupDirective],
+  imports: [VdndSortableList, VdndGroup],
 })
 class ListeningHostComponent {
   items = ITEMS;
@@ -116,7 +111,7 @@ class ListeningHostComponent {
       <div [attr.data-draggable-id]="item.id">{{ item.id }}</div>
     </ng-template>
   `,
-  imports: [VirtualSortableListComponent, DroppableGroupDirective],
+  imports: [VdndSortableList, VdndGroup],
 })
 class RecyclingHostComponent {
   items: Item[] = Array.from({ length: 30 }, (_, i) => ({ id: `item-${i}` }));
@@ -144,7 +139,7 @@ class RecyclingHostComponent {
       </div>
     </ng-template>
   `,
-  imports: [VirtualSortableListComponent, DraggableDirective, DroppableGroupDirective],
+  imports: [VdndSortableList, VdndDraggable, VdndGroup],
 })
 class DraggableRowsHostComponent {
   items: Item[] = Array.from({ length: 1000 }, (_, i) => ({ id: `item-${i}` }));
@@ -180,14 +175,14 @@ class DraggableRowsHostComponent {
       <div [attr.data-draggable-id]="item.id">{{ item.id }}</div>
     </ng-template>
   `,
-  imports: [VirtualSortableListComponent, DroppableGroupDirective],
+  imports: [VdndSortableList, VdndGroup],
 })
 class InsetHostComponent {
   items = ITEMS;
   getId = (item: Item): string => item.id;
 }
 
-describe('VirtualSortableListComponent', () => {
+describe('VdndSortableList', () => {
   let dragState: DragStateService;
 
   const draggedItem = (): DraggedItem => ({

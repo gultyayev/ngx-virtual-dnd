@@ -7,7 +7,7 @@ describe('PositionCalculatorService', () => {
   let registry: DroppableRegistryService;
   const unregisters: (() => void)[] = [];
 
-  /** Register a test droppable the way `DroppableDirective` does, from its data attributes. */
+  /** Register a test droppable the way `VdndDroppable` does, from its data attributes. */
   function registerDroppable(el: HTMLElement): void {
     unregisters.push(
       registry.register(

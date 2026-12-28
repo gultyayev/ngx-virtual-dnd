@@ -1,8 +1,8 @@
 import { Component, provideZonelessChangeDetection, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
-import { VirtualContentComponent } from './virtual-content.component';
-import { ContentHeaderDirective } from '../directives/content-header.directive';
+import { VdndVirtualContent } from './virtual-content.component';
+import { VdndContentHeader } from '../directives/content-header.directive';
 import { VDND_SCROLL_CONTAINER, VdndScrollContainer } from '../tokens/scroll-container.token';
 
 // Controlled ResizeObserver — captures callback so tests can simulate resize events
@@ -27,7 +27,7 @@ class MockResizeObserver {
       <ng-content />
     </vdnd-virtual-content>
   `,
-  imports: [VirtualContentComponent],
+  imports: [VdndVirtualContent],
   providers: [{ provide: VDND_SCROLL_CONTAINER, useExisting: TestHostComponent }],
 })
 class TestHostComponent implements VdndScrollContainer {
@@ -45,7 +45,7 @@ class TestHostComponent implements VdndScrollContainer {
       <div vdndContentHeader style="height: 100px;">Header</div>
     </vdnd-virtual-content>
   `,
-  imports: [VirtualContentComponent, ContentHeaderDirective],
+  imports: [VdndVirtualContent, VdndContentHeader],
   providers: [{ provide: VDND_SCROLL_CONTAINER, useExisting: TestHostWithHeaderComponent }],
 })
 class TestHostWithHeaderComponent implements VdndScrollContainer {
@@ -65,7 +65,7 @@ class TestHostWithHeaderComponent implements VdndScrollContainer {
       }
     </vdnd-virtual-content>
   `,
-  imports: [VirtualContentComponent, ContentHeaderDirective],
+  imports: [VdndVirtualContent, VdndContentHeader],
   providers: [
     { provide: VDND_SCROLL_CONTAINER, useExisting: TestHostWithRemovableHeaderComponent },
   ],
@@ -82,7 +82,7 @@ class TestHostWithRemovableHeaderComponent implements VdndScrollContainer {
 
 @Component({
   template: ` <vdnd-virtual-content [itemHeight]="50" [contentOffset]="42" /> `,
-  imports: [VirtualContentComponent],
+  imports: [VdndVirtualContent],
   providers: [{ provide: VDND_SCROLL_CONTAINER, useExisting: TestHostWithManualOffsetComponent }],
 })
 class TestHostWithManualOffsetComponent implements VdndScrollContainer {
@@ -92,7 +92,7 @@ class TestHostWithManualOffsetComponent implements VdndScrollContainer {
   scrollTo = vi.fn();
 }
 
-describe('VirtualContentComponent', () => {
+describe('VdndVirtualContent', () => {
   let originalResizeObserver: typeof ResizeObserver;
 
   beforeAll(() => {
@@ -123,13 +123,13 @@ describe('VirtualContentComponent', () => {
     });
 
     it('should have effectiveContentOffset of 0', () => {
-      const virtualContent = fixture.debugElement.query(By.directive(VirtualContentComponent));
+      const virtualContent = fixture.debugElement.query(By.directive(VdndVirtualContent));
       expect(virtualContent.nativeElement.getAttribute('data-content-offset')).toBe('0');
     });
 
     it('should update fixed-height content transform when excluded index changes', () => {
-      const virtualContent = fixture.debugElement.query(By.directive(VirtualContentComponent))
-        .componentInstance as VirtualContentComponent;
+      const virtualContent = fixture.debugElement.query(By.directive(VdndVirtualContent))
+        .componentInstance as VdndVirtualContent;
 
       virtualContent.setRenderStartIndex(10);
       fixture.detectChanges();
@@ -162,13 +162,13 @@ describe('VirtualContentComponent', () => {
     });
 
     it('should use contentOffset input when no header is projected', () => {
-      const virtualContent = fixture.debugElement.query(By.directive(VirtualContentComponent));
+      const virtualContent = fixture.debugElement.query(By.directive(VdndVirtualContent));
       expect(virtualContent.nativeElement.getAttribute('data-content-offset')).toBe('42');
     });
 
     it('should report scrollTop relative to the start of the list', () => {
-      const virtualContent = fixture.debugElement.query(By.directive(VirtualContentComponent))
-        .componentInstance as VirtualContentComponent;
+      const virtualContent = fixture.debugElement.query(By.directive(VdndVirtualContent))
+        .componentInstance as VdndVirtualContent;
 
       fixture.componentInstance.scrollTop.set(100);
       expect(virtualContent.scrollTop()).toBe(58);
@@ -179,8 +179,8 @@ describe('VirtualContentComponent', () => {
     });
 
     it('should add the offset back when scrolling the parent container', () => {
-      const virtualContent = fixture.debugElement.query(By.directive(VirtualContentComponent))
-        .componentInstance as VirtualContentComponent;
+      const virtualContent = fixture.debugElement.query(By.directive(VdndVirtualContent))
+        .componentInstance as VdndVirtualContent;
 
       virtualContent.scrollTo({ top: 100, behavior: 'smooth' });
 
@@ -192,8 +192,8 @@ describe('VirtualContentComponent', () => {
 
     // One of the app's own may take a position left out as 0
     it('should tell the parent container where it is when given no top', () => {
-      const virtualContent = fixture.debugElement.query(By.directive(VirtualContentComponent))
-        .componentInstance as VirtualContentComponent;
+      const virtualContent = fixture.debugElement.query(By.directive(VdndVirtualContent))
+        .componentInstance as VdndVirtualContent;
       Object.defineProperty(fixture.componentInstance.nativeElement, 'scrollTop', { value: 300 });
 
       virtualContent.scrollTo({ behavior: 'instant' });
@@ -224,7 +224,7 @@ describe('VirtualContentComponent', () => {
     });
 
     it('should project header before virtual area', () => {
-      const virtualContent = fixture.debugElement.query(By.directive(VirtualContentComponent))
+      const virtualContent = fixture.debugElement.query(By.directive(VdndVirtualContent))
         .nativeElement as HTMLElement;
 
       const virtualArea = virtualContent.querySelector('.vdnd-virtual-area')!;
@@ -284,7 +284,7 @@ describe('VirtualContentComponent', () => {
       container = fixture.componentInstance.nativeElement;
       fixture.detectChanges();
       fixture.detectChanges();
-      virtualContent = fixture.debugElement.query(By.directive(VirtualContentComponent))
+      virtualContent = fixture.debugElement.query(By.directive(VdndVirtualContent))
         .nativeElement as HTMLElement;
       virtualArea = virtualContent.querySelector('.vdnd-virtual-area') as HTMLElement;
     });
@@ -348,8 +348,8 @@ describe('VirtualContentComponent', () => {
     it('should report scrollTop relative to where the rows start', () => {
       layout(100, 205, 0);
       notifyResize();
-      const component = fixture.debugElement.query(By.directive(VirtualContentComponent))
-        .componentInstance as VirtualContentComponent;
+      const component = fixture.debugElement.query(By.directive(VdndVirtualContent))
+        .componentInstance as VdndVirtualContent;
 
       fixture.componentInstance.scrollTop.set(305);
 
@@ -365,7 +365,7 @@ describe('VirtualContentComponent', () => {
       });
       const fixture = TestBed.createComponent(TestHostWithRemovableHeaderComponent);
       fixture.detectChanges();
-      const virtualContent = fixture.debugElement.query(By.directive(VirtualContentComponent))
+      const virtualContent = fixture.debugElement.query(By.directive(VdndVirtualContent))
         .nativeElement as HTMLElement;
 
       fixture.componentInstance.showHeader.set(false);

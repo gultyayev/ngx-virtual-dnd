@@ -1,14 +1,14 @@
 import { ChangeDetectionStrategy, Component, signal } from '@angular/core';
 import {
-  ContentHeaderDirective,
-  DraggableDirective,
-  DragPreviewComponent,
   DropEvent,
-  DroppableDirective,
   reorderItems,
-  ScrollableDirective,
-  VirtualContentComponent,
-  VirtualForDirective,
+  VdndContentHeader,
+  VdndDraggable,
+  VdndDragPreview,
+  VdndDroppable,
+  VdndScrollable,
+  VdndVirtualContent,
+  VdndVirtualFor,
 } from 'ngx-virtual-dnd';
 
 interface Task {
@@ -20,13 +20,13 @@ interface Task {
   selector: 'app-page-scroll-example',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    ScrollableDirective,
-    VirtualContentComponent,
-    VirtualForDirective,
-    ContentHeaderDirective,
-    DraggableDirective,
-    DroppableDirective,
-    DragPreviewComponent,
+    VdndScrollable,
+    VdndVirtualContent,
+    VdndVirtualFor,
+    VdndContentHeader,
+    VdndDraggable,
+    VdndDroppable,
+    VdndDragPreview,
   ],
   template: `
     <!-- The element that scrolls: it needs a height and overflow: auto -->

@@ -6,7 +6,7 @@ import type { VirtualScrollStrategy } from '../models/virtual-scroll-strategy';
  * Components implementing this interface provide a content wrapper with
  * GPU-accelerated transform positioning for efficient virtual scrolling.
  */
-export interface VdndVirtualViewport {
+export interface VdndVirtualViewportContext {
   /**
    * The rendered scroll position (reactive). Committed in the scroll event, after a move of 5px or
    * more, so it can lag the scrolling element: read that element's scrollTop to compute from.
@@ -28,7 +28,7 @@ export interface VdndVirtualViewport {
   readonly nativeElement: HTMLElement;
 
   /**
-   * Called by VirtualForDirective to inform the viewport of the actual
+   * Called by VdndVirtualFor to inform the viewport of the actual
    * first rendered item index (accounting for overscan). The viewport
    * uses this to position the content wrapper correctly.
    */
@@ -49,15 +49,15 @@ export interface VdndVirtualViewport {
 
 /**
  * Injection token for virtual viewport.
- * VirtualForDirective optionally injects this to detect if it's inside
+ * VdndVirtualFor optionally injects this to detect if it's inside
  * a viewport component that handles wrapper-based positioning.
  */
-export const VDND_VIRTUAL_VIEWPORT = new InjectionToken<VdndVirtualViewport>(
+export const VDND_VIRTUAL_VIEWPORT = new InjectionToken<VdndVirtualViewportContext>(
   'VDND_VIRTUAL_VIEWPORT',
 );
 
 /** A viewport that makes room for the placeholder of an item from another list (internal) */
-interface VdndRoomyViewport extends VdndVirtualViewport {
+interface VdndRoomyViewport extends VdndVirtualViewportContext {
   /** The height of the gap that placeholder opens among its rows, 0 without one */
   setPlaceholderGap(height: number): void;
   /** Give the browser the scroll range of all the rows now, not with the next change detection */
@@ -73,7 +73,7 @@ export interface VdndOffsetRowsViewport extends VdndRoomyViewport {
 /**
  * Internal, not exported from the package. Provided by vdnd-virtual-viewport next to
  * VDND_VIRTUAL_VIEWPORT: its rows start rowsOffset() px down its scroll area while its
- * scrollTop() is the raw position, so VirtualForDirective subtracts the offset when the viewport
+ * scrollTop() is the raw position, so VdndVirtualFor subtracts the offset when the viewport
  * it injects is this one. A token instead of an instanceof check keeps the viewport component out
  * of apps that don't use it.
  */
@@ -93,7 +93,7 @@ export interface VdndInFlowViewport extends VdndRoomyViewport {
  * Internal, not exported from the package. Provided by vdnd-virtual-content next to
  * VDND_VIRTUAL_VIEWPORT: its rows' box is in the page's flow, as tall as its rows, and the
  * placeholder of an item dragged in from another list moves the rows after it down past that box.
- * VirtualForDirective tells it the placeholder's gap, and the box grows by it: so does the
+ * VdndVirtualFor tells it the placeholder's gap, and the box grows by it: so does the
  * droppable around the rows, and the content below the list moves down with them instead of being
  * covered by them.
  */

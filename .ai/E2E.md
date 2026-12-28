@@ -200,7 +200,7 @@ Preferred assertions:
 - Before delay: touchmove events should not be `defaultPrevented`, and drag preview should not appear
 - After delay: pending class appears; moving starts drag and touchmove becomes `defaultPrevented`
 
-This directly targets `DraggableDirective` touch-delay logic. Dispatch touches with `dispatchTouch`
+This directly targets `VdndDraggable` touch-delay logic. Dispatch touches with `dispatchTouch`
 (`e2e/fixtures/touch.ts`), which returns whether a listener called `preventDefault()`.
 
 ---
@@ -425,7 +425,7 @@ The library has **two different** placeholder-related components:
 | Component                  | Selector                | Key Class                        |
 | -------------------------- | ----------------------- | -------------------------------- |
 | `DragPlaceholderComponent` | `vdnd-drag-placeholder` | `.vdnd-drag-placeholder-visible` |
-| `PlaceholderComponent`     | `vdnd-placeholder`      | _(none relevant for tests)_      |
+| `VdndPlaceholder`          | `vdnd-placeholder`      | _(none relevant for tests)_      |
 
 Tests should use `.vdnd-drag-placeholder-visible` (documented public API) to
 locate the visible placeholder. Never mix selectors between these components.

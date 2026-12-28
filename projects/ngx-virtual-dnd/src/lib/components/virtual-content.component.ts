@@ -23,7 +23,7 @@ import {
 import { VDND_SCROLL_CONTAINER, VdndScrollContainer } from '../tokens/scroll-container.token';
 import type { VirtualScrollStrategy } from '../models/virtual-scroll-strategy';
 import { createHeightStrategy } from '../strategies/strategy-binding';
-import { ContentHeaderDirective } from '../directives/content-header.directive';
+import { VdndContentHeader } from '../directives/content-header.directive';
 import {
   hasViewportChanges,
   scrollTopForRows,
@@ -77,9 +77,9 @@ import {
   selector: 'vdnd-virtual-content',
   changeDetection: ChangeDetectionStrategy.OnPush,
   providers: [
-    { provide: VDND_VIRTUAL_VIEWPORT, useExisting: VirtualContentComponent },
-    { provide: VDND_IN_FLOW_VIEWPORT, useExisting: VirtualContentComponent },
-    { provide: VDND_SCROLL_CONTAINER, useExisting: VirtualContentComponent },
+    { provide: VDND_VIRTUAL_VIEWPORT, useExisting: VdndVirtualContent },
+    { provide: VDND_IN_FLOW_VIEWPORT, useExisting: VdndVirtualContent },
+    { provide: VDND_SCROLL_CONTAINER, useExisting: VdndVirtualContent },
   ],
   host: {
     class: 'vdnd-virtual-content',
@@ -132,7 +132,7 @@ import {
     </div>
   `,
 })
-export class VirtualContentComponent implements VdndInFlowViewport, VdndScrollContainer {
+export class VdndVirtualContent implements VdndInFlowViewport, VdndScrollContainer {
   readonly #elementRef = inject(ElementRef<HTMLElement>);
   readonly #changeDetector = inject(ChangeDetectorRef);
   readonly #ngZone = inject(NgZone);
@@ -147,7 +147,7 @@ export class VirtualContentComponent implements VdndInFlowViewport, VdndScrollCo
   // ========== Content Queries ==========
 
   /** Projected header directive (if any) */
-  private readonly headerDirective = contentChild(ContentHeaderDirective);
+  private readonly headerDirective = contentChild(VdndContentHeader);
 
   /** The rows' box, right below the header: where the list starts */
   private readonly virtualArea = viewChild<ElementRef<HTMLElement>>('virtualArea');
@@ -179,7 +179,7 @@ export class VirtualContentComponent implements VdndInFlowViewport, VdndScrollCo
   // ========== Internal State ==========
 
   /**
-   * The actual first rendered item index, set by VirtualForDirective.
+   * The actual first rendered item index, set by VdndVirtualFor.
    * This accounts for overscan and is used for wrapper positioning.
    */
   readonly #renderStartIndex = signal(0);
@@ -210,7 +210,7 @@ export class VirtualContentComponent implements VdndInFlowViewport, VdndScrollCo
 
   // ========== Computed Values ==========
 
-  /** Total item count, derived from strategy (populated by VirtualForDirective) */
+  /** Total item count, derived from strategy (populated by VdndVirtualFor) */
   readonly totalItems = computed(() => {
     const s = this.#strategy();
     s.version();
@@ -267,7 +267,7 @@ export class VirtualContentComponent implements VdndInFlowViewport, VdndScrollCo
     effect(() => this.#writeContentTransform());
   }
 
-  // ========== VdndVirtualViewport Implementation ==========
+  // ========== VdndVirtualViewportContext Implementation ==========
 
   /** Adjusted scroll position relative to the virtual list start */
   scrollTop(): number {
@@ -287,19 +287,19 @@ export class VirtualContentComponent implements VdndInFlowViewport, VdndScrollCo
     return this.#parentScrollContainer.nativeElement;
   }
 
-  /** Called by VirtualForDirective with the gap its placeholder opens (see rowsHeight). */
+  /** Called by VdndVirtualFor with the gap its placeholder opens (see rowsHeight). */
   setPlaceholderGap(height: number): void {
     this.#placeholderGap.set(height);
   }
 
-  /** Called by VirtualForDirective before it scrolls to a row it may have measured just now. */
+  /** Called by VdndVirtualFor before it scrolls to a row it may have measured just now. */
   updateScrollRange(): void {
     // Its own template only: the rows are in the consumer's
     this.#changeDetector.detectChanges();
   }
 
   /**
-   * Called by VirtualForDirective to inform this viewport of the actual
+   * Called by VdndVirtualFor to inform this viewport of the actual
    * first rendered item index. Used for wrapper positioning.
    *
    * The wrapper moves right away: the directive renders the rows of a scroll in its scroll event,
@@ -371,7 +371,7 @@ export class VirtualContentComponent implements VdndInFlowViewport, VdndScrollCo
    */
   scrollTopForRows(): number {
     // A subclass can give the rows another position, as one of the parent can (createScrollArea)
-    if (this.scrollTop !== VirtualContentComponent.prototype.scrollTop) return this.scrollTop();
+    if (this.scrollTop !== VdndVirtualContent.prototype.scrollTop) return this.scrollTop();
     const scrollTop = scrollTopForRows(this.#parentScrollContainer);
     return Math.max(0, scrollTop - this.effectiveContentOffset());
   }

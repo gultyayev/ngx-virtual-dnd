@@ -1,14 +1,14 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import {
-  DraggableDirective,
-  DragPreviewComponent,
   DropEvent,
-  DroppableDirective,
-  DroppableGroupDirective,
   moveItem,
-  ScrollableDirective,
-  VirtualForDirective,
+  VdndDraggable,
+  VdndDragPreview,
+  VdndDroppable,
+  VdndGroup,
+  VdndScrollable,
+  VdndVirtualFor,
 } from 'ngx-virtual-dnd';
 import { DragStateDebugComponent } from '../drag-state-debug/drag-state-debug';
 
@@ -32,12 +32,12 @@ function parseOverscan(value: string | null): number {
   selector: 'app-scrollable-virtual-for-demo',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    DraggableDirective,
-    DroppableDirective,
-    DroppableGroupDirective,
-    ScrollableDirective,
-    VirtualForDirective,
-    DragPreviewComponent,
+    VdndDraggable,
+    VdndDroppable,
+    VdndGroup,
+    VdndScrollable,
+    VdndVirtualFor,
+    VdndDragPreview,
     DragStateDebugComponent,
   ],
   template: `

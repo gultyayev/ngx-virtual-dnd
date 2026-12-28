@@ -9,16 +9,16 @@ import {
 } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, expect } from 'vitest';
-import { DragPreviewComponent } from '../components/drag-preview.component';
-import { PlaceholderComponent } from '../components/placeholder.component';
-import { VirtualContentComponent } from '../components/virtual-content.component';
-import { VirtualSortableListComponent } from '../components/virtual-sortable-list.component';
-import { VirtualViewportComponent } from '../components/virtual-viewport.component';
-import { DraggableDirective } from '../directives/draggable.directive';
-import { DroppableDirective } from '../directives/droppable.directive';
-import { DroppableGroupDirective } from '../directives/droppable-group.directive';
-import { ScrollableDirective } from '../directives/scrollable.directive';
-import { VirtualForDirective } from '../directives/virtual-for.directive';
+import { VdndDragPreview } from '../components/drag-preview.component';
+import { VdndPlaceholder } from '../components/placeholder.component';
+import { VdndVirtualContent } from '../components/virtual-content.component';
+import { VdndSortableList } from '../components/virtual-sortable-list.component';
+import { VdndVirtualViewport } from '../components/virtual-viewport.component';
+import { VdndDraggable } from '../directives/draggable.directive';
+import { VdndDroppable } from '../directives/droppable.directive';
+import { VdndGroup } from '../directives/droppable-group.directive';
+import { VdndScrollable } from '../directives/scrollable.directive';
+import { VdndVirtualFor } from '../directives/virtual-for.directive';
 import type { DropEvent } from '../models/drag-drop.models';
 import { VDND_SCROLL_CONTAINER, type VdndScrollContainer } from '../tokens/scroll-container.token';
 import { reorderItems } from '../utils/drop-helpers';
@@ -205,18 +205,18 @@ class OwnScrollDirective implements VdndScrollContainer {
     <vdnd-drag-preview />
   `,
   imports: [
-    DragPreviewComponent,
-    DraggableDirective,
-    DroppableDirective,
-    DroppableGroupDirective,
+    VdndDragPreview,
+    VdndDraggable,
+    VdndDroppable,
+    VdndGroup,
     OwnScrollDirective,
-    PlaceholderComponent,
+    VdndPlaceholder,
     RowHookDirective,
-    ScrollableDirective,
-    VirtualContentComponent,
-    VirtualForDirective,
-    VirtualSortableListComponent,
-    VirtualViewportComponent,
+    VdndScrollable,
+    VdndVirtualContent,
+    VdndVirtualFor,
+    VdndSortableList,
+    VdndVirtualViewport,
   ],
 })
 class ListOfRows {

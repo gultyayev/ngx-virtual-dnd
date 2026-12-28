@@ -23,17 +23,17 @@ import {
 import { NgTemplateOutlet } from '@angular/common';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { bootstrapApplication } from '@angular/platform-browser';
-import { VirtualContentComponent } from '../components/virtual-content.component';
+import { VdndVirtualContent } from '../components/virtual-content.component';
 import { VirtualScrollContainerComponent } from '../components/virtual-scroll-container.component';
-import { VirtualSortableListComponent } from '../components/virtual-sortable-list.component';
-import { VirtualViewportComponent } from '../components/virtual-viewport.component';
-import { ContentHeaderDirective } from '../directives/content-header.directive';
-import { DroppableDirective } from '../directives/droppable.directive';
-import { ScrollableDirective } from '../directives/scrollable.directive';
-import { VirtualForDirective } from '../directives/virtual-for.directive';
+import { VdndSortableList } from '../components/virtual-sortable-list.component';
+import { VdndVirtualViewport } from '../components/virtual-viewport.component';
+import { VdndContentHeader } from '../directives/content-header.directive';
+import { VdndDroppable } from '../directives/droppable.directive';
+import { VdndScrollable } from '../directives/scrollable.directive';
+import { VdndVirtualFor } from '../directives/virtual-for.directive';
 import { DragStateService } from '../services/drag-state.service';
 import { VDND_SCROLL_CONTAINER, type VdndScrollContainer } from '../tokens/scroll-container.token';
-import { DroppableGroupDirective } from '../directives/droppable-group.directive';
+import { VdndGroup } from '../directives/droppable-group.directive';
 
 const LISTS = [
   'vdnd-sortable-list',
@@ -105,9 +105,9 @@ class EarlyDirective implements OnInit, AfterViewInit {
   /** The estimated height of the rows, and the rows */
   readonly vdndEarly = input.required<readonly unknown[]>();
   readonly #list =
-    inject(VirtualSortableListComponent, { optional: true, self: true }) ??
+    inject(VdndSortableList, { optional: true, self: true }) ??
     inject(VirtualScrollContainerComponent, { optional: true, self: true });
-  protected readonly virtualFor = contentChild(VirtualForDirective);
+  protected readonly virtualFor = contentChild(VdndVirtualFor);
 
   constructor() {
     effect(() => {
@@ -245,18 +245,18 @@ class EarlyDirective implements OnInit, AfterViewInit {
     }
   `,
   imports: [
-    ContentHeaderDirective,
-    DroppableDirective,
+    VdndContentHeader,
+    VdndDroppable,
     EarlyDirective,
     EditorComponent,
     RowDirective,
-    ScrollableDirective,
-    VirtualContentComponent,
-    VirtualForDirective,
+    VdndScrollable,
+    VdndVirtualContent,
+    VdndVirtualFor,
     VirtualScrollContainerComponent,
-    VirtualSortableListComponent,
-    VirtualViewportComponent,
-    DroppableGroupDirective,
+    VdndSortableList,
+    VdndVirtualViewport,
+    VdndGroup,
   ],
 })
 class Lists {
@@ -275,13 +275,13 @@ class Lists {
   readonly idOf = (id: string): string => id;
   readonly changeDetector = inject(ChangeDetectorRef);
 
-  private readonly sortable = viewChild(VirtualSortableListComponent);
+  private readonly sortable = viewChild(VdndSortableList);
   readonly scroll = viewChild(VirtualScrollContainerComponent);
-  private readonly virtualFor = viewChild(VirtualForDirective);
-  private readonly viewport = viewChild(VirtualViewportComponent);
-  private readonly content = viewChild(VirtualContentComponent);
-  readonly containers = viewChildren(ScrollableDirective);
-  readonly droppable = viewChild(DroppableDirective);
+  private readonly virtualFor = viewChild(VdndVirtualFor);
+  private readonly viewport = viewChild(VdndVirtualViewport);
+  private readonly content = viewChild(VdndVirtualContent);
+  readonly containers = viewChildren(VdndScrollable);
+  readonly droppable = viewChild(VdndDroppable);
   readonly list = computed(() => this.sortable() ?? this.scroll() ?? this.virtualFor()!);
 
   /** Scroll with the method of the list's own, which vdnd-sortable-list doesn't have. */
@@ -310,13 +310,13 @@ class Lists {
     </vdnd-virtual-content>
   `,
   styles: ':host { display: block }',
-  imports: [VirtualContentComponent, VirtualForDirective],
+  imports: [VdndVirtualContent, VdndVirtualFor],
 })
 class SectionComponent {
   readonly rows = input.required<string[]>();
   readonly offset = input(0);
   readonly itemId = (id: string): string => id;
-  readonly list = viewChild.required(VirtualForDirective);
+  readonly list = viewChild.required(VdndVirtualFor);
   readonly changeDetector = inject(ChangeDetectorRef);
 }
 
@@ -328,7 +328,7 @@ class SectionComponent {
       <vdnd-test-section [rows]="second()" [offset]="first().length * 50" />
     </div>
   `,
-  imports: [ScrollableDirective, SectionComponent],
+  imports: [VdndScrollable, SectionComponent],
 })
 class ListsOfOnePage {
   readonly first = signal(Array.from({ length: 60 }, (_, i) => `first-${i}`));
@@ -378,12 +378,12 @@ class OwnScrollComponent implements VdndScrollContainer, AfterViewInit {
       </ng-container>
     </vdnd-test-own-scroll>
   `,
-  imports: [OwnScrollComponent, VirtualForDirective],
+  imports: [OwnScrollComponent, VdndVirtualFor],
 })
 class ListInOwnScroll {
   readonly rows = signal(Array.from({ length: 60 }, (_, i) => `row-${i}`));
   readonly itemId = (id: string): string => id;
-  readonly list = viewChild.required(VirtualForDirective);
+  readonly list = viewChild.required(VdndVirtualFor);
   readonly scroll = viewChild.required(OwnScrollComponent);
   first: (() => void) | null = null;
 

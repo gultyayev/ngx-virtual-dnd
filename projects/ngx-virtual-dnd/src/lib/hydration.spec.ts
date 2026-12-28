@@ -5,16 +5,16 @@ import { bootstrapApplication, provideClientHydration } from '@angular/platform-
 import { provideServerRendering, renderApplication } from '@angular/platform-server';
 import { JSDOM } from 'jsdom';
 import {
-  ContentHeaderDirective,
-  DraggableDirective,
-  DroppableDirective,
-  DroppableGroupDirective,
-  ScrollableDirective,
-  VirtualContentComponent,
-  VirtualForDirective,
+  VdndContentHeader,
+  VdndDraggable,
+  VdndDroppable,
+  VdndGroup,
+  VdndScrollable,
+  VdndSortableList,
+  VdndVirtualContent,
+  VdndVirtualFor,
+  VdndVirtualViewport,
   VirtualScrollContainerComponent,
-  VirtualSortableListComponent,
-  VirtualViewportComponent,
 } from 'ngx-virtual-dnd';
 
 /**
@@ -88,7 +88,7 @@ class StickyRowHostComponent extends RowsHost {}
       </div>
     </vdnd-virtual-viewport>
   `,
-  imports: [VirtualViewportComponent, VirtualForDirective],
+  imports: [VdndVirtualViewport, VdndVirtualFor],
 })
 class ViewportStickyRowHostComponent extends RowsHost {}
 
@@ -111,7 +111,7 @@ class ViewportStickyRowHostComponent extends RowsHost {}
       <div [vdndDraggable]="row.id" data-row>{{ row.id }}</div>
     </ng-template>
   `,
-  imports: [DroppableGroupDirective, VirtualSortableListComponent, DraggableDirective],
+  imports: [VdndGroup, VdndSortableList, VdndDraggable],
 })
 class SortableListHostComponent extends RowsHost {}
 
@@ -127,13 +127,7 @@ class SortableListHostComponent extends RowsHost {}
       </vdnd-virtual-viewport>
     </div>
   `,
-  imports: [
-    DroppableGroupDirective,
-    VirtualViewportComponent,
-    DroppableDirective,
-    VirtualForDirective,
-    DraggableDirective,
-  ],
+  imports: [VdndGroup, VdndVirtualViewport, VdndDroppable, VdndVirtualFor, VdndDraggable],
 })
 class ViewportHostComponent extends RowsHost {}
 
@@ -150,12 +144,7 @@ class ViewportHostComponent extends RowsHost {}
       </vdnd-virtual-content>
     </div>
   `,
-  imports: [
-    ScrollableDirective,
-    VirtualContentComponent,
-    ContentHeaderDirective,
-    VirtualForDirective,
-  ],
+  imports: [VdndScrollable, VdndVirtualContent, VdndContentHeader, VdndVirtualFor],
 })
 class ContentHostComponent extends RowsHost {}
 
@@ -169,7 +158,7 @@ class ContentHostComponent extends RowsHost {}
       </ng-container>
     </div>
   `,
-  imports: [ScrollableDirective, VirtualForDirective],
+  imports: [VdndScrollable, VdndVirtualFor],
 })
 class StandaloneHostComponent extends RowsHost {}
 

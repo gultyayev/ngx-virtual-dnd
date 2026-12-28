@@ -1,7 +1,7 @@
 import { InjectionToken } from '@angular/core';
 
 /**
- * Interface for a scroll container that can be used with VirtualForDirective.
+ * Interface for a scroll container that can be used with VdndVirtualFor.
  * Implement this interface to create custom scroll containers.
  *
  * The scrollTop() and containerHeight() methods should return reactive values
@@ -36,7 +36,7 @@ export interface VdndScrollContainer {
 }
 
 /**
- * Injection token for providing a scroll container to VirtualForDirective.
+ * Injection token for providing a scroll container to VdndVirtualFor.
  *
  * Use the `vdndScrollable` directive to provide this token, or implement
  * `VdndScrollContainer` and provide it manually.

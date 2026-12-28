@@ -1,10 +1,10 @@
 import { ChangeDetectionStrategy, Component, signal } from '@angular/core';
 import {
-  DragPreviewComponent,
-  DraggableDirective,
   DropEvent,
   reorderItems,
-  VirtualSortableListComponent,
+  VdndDraggable,
+  VdndDragPreview,
+  VdndSortableList,
 } from 'ngx-virtual-dnd';
 
 interface Note {
@@ -18,7 +18,7 @@ const SENTENCE = 'Rows are measured with a ResizeObserver as they render. ';
 @Component({
   selector: 'app-dynamic-height-example',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [VirtualSortableListComponent, DraggableDirective, DragPreviewComponent],
+  imports: [VdndSortableList, VdndDraggable, VdndDragPreview],
   template: `
     <ng-template #noteTpl let-note>
       <div class="row note" [vdndDraggable]="note.id">

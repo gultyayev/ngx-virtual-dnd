@@ -2,13 +2,13 @@ import { NgTemplateOutlet } from '@angular/common';
 import { Component, signal, type Type } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import type { MockInstance } from 'vitest';
-import { VirtualSortableListComponent } from '../components/virtual-sortable-list.component';
+import { VdndSortableList } from '../components/virtual-sortable-list.component';
 import { AutoScrollService } from '../services/auto-scroll.service';
 import { DragStateService } from '../services/drag-state.service';
 import { DroppableRegistryService } from '../services/droppable-registry.service';
-import { DraggableDirective } from './draggable.directive';
-import { DroppableGroupDirective } from './droppable-group.directive';
-import { DroppableDirective } from './droppable.directive';
+import { VdndDraggable } from './draggable.directive';
+import { VdndGroup } from './droppable-group.directive';
+import { VdndDroppable } from './droppable.directive';
 
 /** Lists around which, or on which, a group is named, and lists without one. */
 @Component({
@@ -34,13 +34,7 @@ import { DroppableDirective } from './droppable.directive';
     <div vdndDroppable="board"><div vdndDraggable="lone-card"></div></div>
     <div vdndDroppable="lone-list"><div vdndDraggable="other-card"></div></div>
   `,
-  imports: [
-    DraggableDirective,
-    DroppableDirective,
-    DroppableGroupDirective,
-    NgTemplateOutlet,
-    VirtualSortableListComponent,
-  ],
+  imports: [VdndDraggable, VdndDroppable, VdndGroup, NgTemplateOutlet, VdndSortableList],
 })
 class BoardHostComponent {
   readonly board = signal('board');
@@ -61,7 +55,7 @@ class BoardHostComponent {
     </div>
     <div vdndDroppable="more-folders" vdndGroup="folders"></div>
   `,
-  imports: [DraggableDirective, DroppableDirective, DroppableGroupDirective],
+  imports: [VdndDraggable, VdndDroppable, VdndGroup],
 })
 class FoldersHostComponent {
   readonly group = signal('folders');
@@ -79,7 +73,7 @@ class FoldersHostComponent {
     <div vdndDraggable="sticker" vdndGroup="board"></div>
     <div vdndDraggable="stray"></div>
   `,
-  imports: [DraggableDirective, DroppableDirective, DroppableGroupDirective],
+  imports: [VdndDraggable, VdndDroppable, VdndGroup],
 })
 class PaletteHostComponent {}
 
@@ -114,12 +108,7 @@ class PaletteHostComponent {}
     </ng-template>
     <ng-template #step let-id><div [vdndDraggable]="id"></div></ng-template>
   `,
-  imports: [
-    DraggableDirective,
-    DroppableDirective,
-    DroppableGroupDirective,
-    VirtualSortableListComponent,
-  ],
+  imports: [VdndDraggable, VdndDroppable, VdndGroup, VdndSortableList],
 })
 class ChecklistsHostComponent {
   readonly people = signal('people');
@@ -132,20 +121,20 @@ class ChecklistsHostComponent {
     <div vdndGroup="board"><div vdndDroppable="todo"></div></div>
     <div vdndDroppable="done" vdndGroup="board"></div>
   `,
-  imports: [DroppableDirective],
+  imports: [VdndDroppable],
 })
 class NoImportHostComponent {}
 
 @Component({
   selector: 'vdnd-no-import-list',
   template: `<div vdndDroppable="todo" vdndGroup="board"></div>`,
-  imports: [DroppableDirective],
+  imports: [VdndDroppable],
 })
 class NoImportListComponent {}
 
 @Component({
   template: `<div vdndGroup="page"><vdnd-no-import-list /></div>`,
-  imports: [NoImportListComponent, DroppableGroupDirective],
+  imports: [NoImportListComponent, VdndGroup],
 })
 class NoImportInGroupHostComponent {}
 
@@ -155,7 +144,7 @@ class NoImportInGroupHostComponent {}
     <ng-template #list><div vdndDroppable="todo"></div></ng-template>
     <div vdndGroup="board"><ng-container *ngTemplateOutlet="list" /></div>
   `,
-  imports: [DroppableDirective, DroppableGroupDirective, NgTemplateOutlet],
+  imports: [VdndDroppable, VdndGroup, NgTemplateOutlet],
 })
 class ListOutsideHostComponent {}
 
@@ -174,7 +163,7 @@ class ListOutsideHostComponent {}
     />
     <ng-template #card></ng-template>
   `,
-  imports: [DroppableDirective, VirtualSortableListComponent],
+  imports: [VdndDroppable, VdndSortableList],
 })
 class OldNamesHostComponent {
   readonly idOf = (id: string): string => id;
@@ -199,7 +188,7 @@ class OldNamesHostComponent {
     </div>
     <ng-template #card></ng-template>
   `,
-  imports: [DroppableDirective, DroppableGroupDirective, VirtualSortableListComponent],
+  imports: [VdndDroppable, VdndGroup, VdndSortableList],
 })
 class OldNamesInGroupHostComponent {
   readonly idOf = (id: string): string => id;

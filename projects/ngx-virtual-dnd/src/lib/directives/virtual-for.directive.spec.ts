@@ -19,21 +19,24 @@ import {
 } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
-import { DroppableDirective } from './droppable.directive';
+import { VdndDroppable } from './droppable.directive';
 import { DragIndexCalculatorService } from '../services/drag-index-calculator.service';
-import { VirtualForDirective } from './virtual-for.directive';
-import { DraggableDirective } from './draggable.directive';
-import { ScrollableDirective } from './scrollable.directive';
-import { VirtualViewportComponent } from '../components/virtual-viewport.component';
-import { VirtualContentComponent } from '../components/virtual-content.component';
+import { VdndVirtualFor } from './virtual-for.directive';
+import { VdndDraggable } from './draggable.directive';
+import { VdndScrollable } from './scrollable.directive';
+import { VdndVirtualViewport } from '../components/virtual-viewport.component';
+import { VdndVirtualContent } from '../components/virtual-content.component';
 import { DragStateService } from '../services/drag-state.service';
 import { VDND_ANIMATION_CONFIG } from '../tokens/animation-config.token';
 import { VDND_SCROLL_CONTAINER, VdndScrollContainer } from '../tokens/scroll-container.token';
-import { VDND_VIRTUAL_VIEWPORT, VdndVirtualViewport } from '../tokens/virtual-viewport.token';
+import {
+  VDND_VIRTUAL_VIEWPORT,
+  VdndVirtualViewportContext,
+} from '../tokens/virtual-viewport.token';
 import { FixedHeightStrategy } from '../strategies/fixed-height.strategy';
 import type { VirtualScrollStrategy } from '../models/virtual-scroll-strategy';
 import { DropAnimator } from '../utils/drop-animator';
-import { DroppableGroupDirective } from './droppable-group.directive';
+import { VdndGroup } from './droppable-group.directive';
 
 const nextAnimationFrame = (): Promise<void> =>
   new Promise((resolve) => requestAnimationFrame(() => resolve()));
@@ -52,12 +55,7 @@ class MockResizeObserver {
 }
 
 @Component({
-  imports: [
-    VirtualViewportComponent,
-    VirtualForDirective,
-    DroppableDirective,
-    DroppableGroupDirective,
-  ],
+  imports: [VdndVirtualViewport, VdndVirtualFor, VdndDroppable, VdndGroup],
   template: `
     <vdnd-virtual-viewport vdndDroppable vdndGroup="g" [itemHeight]="60">
       <div *vdndVirtualFor="let item of items; itemIdFn: itemId">{{ item }}</div>
@@ -96,7 +94,7 @@ it('registers a virtual-for strategy under its viewport’s generated ID', () =>
       </ng-container>
     </vdnd-virtual-viewport>
   `,
-  imports: [VirtualViewportComponent, VirtualForDirective],
+  imports: [VdndVirtualViewport, VdndVirtualFor],
 })
 class TestHostComponent {
   readonly items = signal<TestItem[]>([]);
@@ -115,7 +113,7 @@ class TestHostComponent {
       </ng-container>
     </vdnd-virtual-viewport>
   `,
-  imports: [VirtualViewportComponent, VirtualForDirective],
+  imports: [VdndVirtualViewport, VdndVirtualFor],
 })
 class DynamicHeightTestHostComponent {
   readonly items = signal<{ id: string; key: string; label: string; height: number }[]>([]);
@@ -131,7 +129,7 @@ class DynamicHeightTestHostComponent {
       </ng-container>
     </vdnd-virtual-viewport>
   `,
-  imports: [VirtualViewportComponent, VirtualForDirective],
+  imports: [VdndVirtualViewport, VdndVirtualFor],
 })
 class IdCountingHostComponent {
   readonly items = signal<TestItem[]>([]);
@@ -207,13 +205,13 @@ class ReorderingStrategy implements VirtualScrollStrategy {
       <div class="item" [attr.data-id]="item.id">{{ item.label }}</div>
     </ng-container>
   `,
-  imports: [VirtualForDirective],
+  imports: [VdndVirtualFor],
   providers: [
     { provide: VDND_SCROLL_CONTAINER, useExisting: CustomViewportHostComponent },
     { provide: VDND_VIRTUAL_VIEWPORT, useExisting: CustomViewportHostComponent },
   ],
 })
-class CustomViewportHostComponent implements VdndScrollContainer, VdndVirtualViewport {
+class CustomViewportHostComponent implements VdndScrollContainer, VdndVirtualViewportContext {
   readonly items: TestItem[] = Array.from({ length: 20 }, (_, i) => ({
     id: `item-${i}`,
     key: `key-${i}`,
@@ -262,7 +260,7 @@ const offsetListItems = (): TestItem[] =>
       </ng-container>
     </vdnd-virtual-viewport>
   `,
-  imports: [VirtualViewportComponent, VirtualForDirective],
+  imports: [VdndVirtualViewport, VdndVirtualFor],
 })
 class ContentOffsetViewportHostComponent {
   readonly items = offsetListItems();
@@ -278,7 +276,7 @@ class ContentOffsetViewportHostComponent {
       </ng-container>
     </vdnd-virtual-content>
   `,
-  imports: [VirtualContentComponent, VirtualForDirective],
+  imports: [VdndVirtualContent, VdndVirtualFor],
   providers: [{ provide: VDND_SCROLL_CONTAINER, useExisting: ContentOffsetPageHostComponent }],
 })
 class ContentOffsetPageHostComponent implements VdndScrollContainer {
@@ -303,7 +301,7 @@ class ContentOffsetPageHostComponent implements VdndScrollContainer {
       }
     </vdnd-virtual-content>
   `,
-  imports: [VirtualContentComponent, VirtualForDirective],
+  imports: [VdndVirtualContent, VdndVirtualFor],
   providers: [{ provide: VDND_SCROLL_CONTAINER, useExisting: PageListHostComponent }],
 })
 class PageListHostComponent implements VdndScrollContainer {
@@ -318,7 +316,7 @@ class PageListHostComponent implements VdndScrollContainer {
   scrollTo = vi.fn();
 }
 
-describe('VirtualForDirective', () => {
+describe('VdndVirtualFor', () => {
   let fixture: ComponentFixture<TestHostComponent>;
   let component: TestHostComponent;
   let originalResizeObserver: typeof ResizeObserver;
@@ -568,7 +566,7 @@ describe('VirtualForDirective', () => {
   });
 });
 
-describe('VirtualForDirective (item IDs)', () => {
+describe('VdndVirtualFor (item IDs)', () => {
   let fixture: ComponentFixture<IdCountingHostComponent>;
   let host: IdCountingHostComponent;
   let dragState: DragStateService;
@@ -589,8 +587,8 @@ describe('VirtualForDirective (item IDs)', () => {
 
   /** The viewport's strategy, which the directive keeps in sync with its items */
   const strategy = () =>
-    fixture.debugElement.query(By.directive(VirtualViewportComponent)).componentInstance
-      .strategy as VirtualViewportComponent['strategy'];
+    fixture.debugElement.query(By.directive(VdndVirtualViewport)).componentInstance
+      .strategy as VdndVirtualViewport['strategy'];
 
   const startDragOf = (id: string): void => {
     dragState.startDrag({
@@ -721,7 +719,7 @@ describe('VirtualForDirective (item IDs)', () => {
   });
 });
 
-describe('VirtualForDirective (strategy of a custom viewport)', () => {
+describe('VdndVirtualFor (strategy of a custom viewport)', () => {
   let fixture: ComponentFixture<CustomViewportHostComponent>;
   let host: CustomViewportHostComponent;
   let dragState: DragStateService;
@@ -785,7 +783,7 @@ describe('VirtualForDirective (strategy of a custom viewport)', () => {
   });
 });
 
-describe('VirtualForDirective (dynamic height)', () => {
+describe('VdndVirtualFor (dynamic height)', () => {
   let fixture: ComponentFixture<DynamicHeightTestHostComponent>;
   let component: DynamicHeightTestHostComponent;
   let originalResizeObserver: typeof ResizeObserver;
@@ -900,7 +898,7 @@ class RecordingResizeObserver {
       </ng-container>
     </vdnd-virtual-viewport>
   `,
-  imports: [VirtualViewportComponent, VirtualForDirective],
+  imports: [VdndVirtualViewport, VdndVirtualFor],
 })
 class ToggleDynamicHeightHostComponent {
   readonly dynamic = signal(false);
@@ -920,7 +918,7 @@ class ToggleDynamicHeightHostComponent {
       </ng-container>
     </vdnd-virtual-viewport>
   `,
-  imports: [VirtualViewportComponent, VirtualForDirective],
+  imports: [VdndVirtualViewport, VdndVirtualFor],
 })
 class ChangingEstimateHostComponent {
   readonly itemHeight = signal(50);
@@ -928,7 +926,7 @@ class ChangingEstimateHostComponent {
   readonly itemId = (item: { key: string }): string => item.key;
 }
 
-describe('VirtualForDirective (dynamicItemHeight toggled at runtime)', () => {
+describe('VdndVirtualFor (dynamicItemHeight toggled at runtime)', () => {
   let fixture: ComponentFixture<ToggleDynamicHeightHostComponent>;
   let originalResizeObserver: typeof ResizeObserver;
 
@@ -974,8 +972,8 @@ describe('VirtualForDirective (dynamicItemHeight toggled at runtime)', () => {
 
     // Measurements reach the new dynamic strategy
     observer.report(renderedItems()[1], 120);
-    const viewport = fixture.debugElement.query(By.directive(VirtualViewportComponent))
-      .componentInstance as VirtualViewportComponent;
+    const viewport = fixture.debugElement.query(By.directive(VdndVirtualViewport))
+      .componentInstance as VdndVirtualViewport;
     expect(viewport.strategy.getItemHeight(1)).toBe(120);
   });
 
@@ -1040,8 +1038,8 @@ describe('VirtualForDirective (dynamicItemHeight toggled at runtime)', () => {
     expect([...active[0].observed]).toEqual(rows);
 
     active[0].report(rows[0], 120);
-    const viewport = estimateFixture.debugElement.query(By.directive(VirtualViewportComponent))
-      .componentInstance as VirtualViewportComponent;
+    const viewport = estimateFixture.debugElement.query(By.directive(VdndVirtualViewport))
+      .componentInstance as VdndVirtualViewport;
     expect(viewport.strategy.getItemHeight(0)).toBe(120);
     estimateFixture.destroy();
   });
@@ -1086,7 +1084,7 @@ describe('VirtualForDirective (dynamicItemHeight toggled at runtime)', () => {
       </ng-container>
     </vdnd-virtual-viewport>
   `,
-  imports: [VirtualViewportComponent, VirtualForDirective],
+  imports: [VdndVirtualViewport, VdndVirtualFor],
   providers: [{ provide: VDND_ANIMATION_CONFIG, useValue: { shiftDuration: 200 } }],
 })
 class AnimatedTestHostComponent {
@@ -1094,7 +1092,7 @@ class AnimatedTestHostComponent {
   readonly itemId = (item: { key: string }): string => item.key;
 }
 
-describe('VirtualForDirective (shift animation)', () => {
+describe('VdndVirtualFor (shift animation)', () => {
   let fixture: ComponentFixture<AnimatedTestHostComponent>;
   let component: AnimatedTestHostComponent;
   let dragState: DragStateService;
@@ -1238,7 +1236,7 @@ describe('VirtualForDirective (shift animation)', () => {
   });
 });
 
-describe('VirtualForDirective (content offset)', () => {
+describe('VdndVirtualFor (content offset)', () => {
   let originalResizeObserver: typeof ResizeObserver;
 
   const renderedIds = (fixture: ComponentFixture<unknown>): string[] =>
@@ -1288,7 +1286,7 @@ describe('VirtualForDirective (content offset)', () => {
 
       fixture = TestBed.createComponent(ContentOffsetViewportHostComponent);
       fixture.detectChanges();
-      viewportEl = fixture.debugElement.query(By.directive(VirtualViewportComponent))
+      viewportEl = fixture.debugElement.query(By.directive(VdndVirtualViewport))
         .nativeElement as HTMLElement;
     });
 
@@ -1387,7 +1385,7 @@ describe('VirtualForDirective (content offset)', () => {
       </ng-container>
     </div>
   `,
-  imports: [VirtualForDirective],
+  imports: [VdndVirtualFor],
   changeDetection: ChangeDetectionStrategy.OnPush,
   providers: [{ provide: VDND_SCROLL_CONTAINER, useExisting: RenderCountingHostComponent }],
 })
@@ -1417,7 +1415,7 @@ class RenderCountingHostComponent implements VdndScrollContainer {
   }
 }
 
-describe('VirtualForDirective (change detection scope)', () => {
+describe('VdndVirtualFor (change detection scope)', () => {
   let fixture: ComponentFixture<RenderCountingHostComponent>;
   let host: RenderCountingHostComponent;
   let dragState: DragStateService;
@@ -1622,7 +1620,7 @@ class LiveRowDirective {
       </ng-container>
     </div>
   `,
-  imports: [VirtualForDirective, DraggableDirective, LiveRowDirective, DroppableGroupDirective],
+  imports: [VdndVirtualFor, VdndDraggable, LiveRowDirective, VdndGroup],
   changeDetection: ChangeDetectionStrategy.OnPush,
   providers: [{ provide: VDND_SCROLL_CONTAINER, useExisting: DraggableRowsHostComponent }],
 })
@@ -1650,7 +1648,7 @@ class DraggableRowsHostComponent implements VdndScrollContainer {
   }
 }
 
-describe('VirtualForDirective (recycled draggable rows)', () => {
+describe('VdndVirtualFor (recycled draggable rows)', () => {
   let fixture: ComponentFixture<DraggableRowsHostComponent>;
   let host: DraggableRowsHostComponent;
   let appRef: ApplicationRef;
@@ -1747,7 +1745,7 @@ describe('VirtualForDirective (recycled draggable rows)', () => {
       }
     </div>
   `,
-  imports: [ScrollableDirective, VirtualForDirective],
+  imports: [VdndScrollable, VdndVirtualFor],
 })
 class StandaloneScrollableHostComponent {
   readonly items = signal(Array.from({ length: 30 }, (_, i) => ({ key: `k${i}` })));
@@ -1757,7 +1755,7 @@ class StandaloneScrollableHostComponent {
   readonly showList = signal(true);
 }
 
-describe('VirtualForDirective (in vdnd-virtual-content during a drag)', () => {
+describe('VdndVirtualFor (in vdnd-virtual-content during a drag)', () => {
   let fixture: ComponentFixture<PageListHostComponent>;
   let dragState: DragStateService;
   let appRef: ApplicationRef;
@@ -1841,7 +1839,7 @@ describe('VirtualForDirective (in vdnd-virtual-content during a drag)', () => {
   });
 });
 
-describe('VirtualForDirective (standalone in vdndScrollable)', () => {
+describe('VdndVirtualFor (standalone in vdndScrollable)', () => {
   let fixture: ComponentFixture<StandaloneScrollableHostComponent>;
   let host: StandaloneScrollableHostComponent;
   let dragState: DragStateService;
@@ -2166,7 +2164,7 @@ describe('VirtualForDirective (standalone in vdndScrollable)', () => {
       }
     </div>
   `,
-  imports: [ScrollableDirective, VirtualForDirective],
+  imports: [VdndScrollable, VdndVirtualFor],
 })
 class SharedScrollableHostComponent {
   readonly items = Array.from({ length: 5 }, (_, i) => ({ key: `k${i}` }));
@@ -2175,7 +2173,7 @@ class SharedScrollableHostComponent {
   readonly showB = signal(true);
 }
 
-describe('VirtualForDirective (lists sharing a vdndScrollable)', () => {
+describe('VdndVirtualFor (lists sharing a vdndScrollable)', () => {
   let fixture: ComponentFixture<SharedScrollableHostComponent>;
   let appRef: ApplicationRef;
   const originalResizeObserver = globalThis.ResizeObserver;
@@ -2243,14 +2241,14 @@ describe('VirtualForDirective (lists sharing a vdndScrollable)', () => {
       </ng-container>
     </div>
   `,
-  imports: [ScrollableDirective, VirtualForDirective],
+  imports: [VdndScrollable, VdndVirtualFor],
 })
 class ConditionalRootHostComponent {
   readonly items = signal(Array.from({ length: 10 }, (_, i) => ({ key: `k${i}`, wide: false })));
   readonly itemId = (item: { key: string }): string => item.key;
 }
 
-describe('VirtualForDirective (row root in a control flow block)', () => {
+describe('VdndVirtualFor (row root in a control flow block)', () => {
   let fixture: ComponentFixture<ConditionalRootHostComponent>;
   let appRef: ApplicationRef;
   const originalResizeObserver = globalThis.ResizeObserver;
@@ -2325,7 +2323,7 @@ describe('VirtualForDirective (row root in a control flow block)', () => {
       </ng-container>
     </vdnd-virtual-viewport>
   `,
-  imports: [VirtualViewportComponent, VirtualForDirective],
+  imports: [VdndVirtualViewport, VdndVirtualFor],
 })
 class SlotOutsideRowsHostComponent {
   readonly items = Array.from({ length: 60 }, (_, i) => `k${i}`);
@@ -2335,7 +2333,7 @@ class SlotOutsideRowsHostComponent {
 
 // In a vdnd-virtual-viewport the placeholder is laid out in flow among the rows: with its slot
 // above them, it pushes every rendered row down by its height, and with its slot below them, none
-describe('VirtualForDirective (placeholder slot outside the rows of a vdnd-virtual-viewport)', () => {
+describe('VdndVirtualFor (placeholder slot outside the rows of a vdnd-virtual-viewport)', () => {
   let fixture: ComponentFixture<SlotOutsideRowsHostComponent>;
   let dragState: DragStateService;
   let viewport: HTMLElement;
@@ -2390,7 +2388,7 @@ describe('VirtualForDirective (placeholder slot outside the rows of a vdnd-virtu
     dragState = TestBed.inject(DragStateService);
     fixture = TestBed.createComponent(SlotOutsideRowsHostComponent);
     render();
-    viewport = fixture.debugElement.query(By.directive(VirtualViewportComponent)).nativeElement;
+    viewport = fixture.debugElement.query(By.directive(VdndVirtualViewport)).nativeElement;
   });
 
   afterEach(() => {
@@ -2476,7 +2474,7 @@ describe('VirtualForDirective (placeholder slot outside the rows of a vdnd-virtu
       }
     </section>
   `,
-  imports: [VirtualForDirective],
+  imports: [VdndVirtualFor],
 })
 class ShadowListComponent {
   readonly items = Array.from({ length: 40 }, (_, i) => `item ${i}`);
@@ -2541,12 +2539,7 @@ class ShadowListComponent {
       margin-bottom: 10px;
     }
   `,
-  imports: [
-    ScrollableDirective,
-    ShadowListComponent,
-    VirtualForDirective,
-    VirtualViewportComponent,
-  ],
+  imports: [VdndScrollable, ShadowListComponent, VdndVirtualFor, VdndVirtualViewport],
 })
 class LeavingListsHostComponent {
   readonly items = Array.from({ length: 40 }, (_, i) => `item ${i}`);
@@ -2556,7 +2549,7 @@ class LeavingListsHostComponent {
   readonly leaving: AnimationCallbackEvent[] = [];
 }
 
-describe('VirtualForDirective (removed with a leave animation)', () => {
+describe('VdndVirtualFor (removed with a leave animation)', () => {
   let fixture: ComponentFixture<LeavingListsHostComponent>;
   let host: LeavingListsHostComponent;
 
@@ -2779,10 +2772,10 @@ class LeavingDirective implements OnDestroy {
   imports: [
     HeadingDirective,
     LeavingDirective,
-    ScrollableDirective,
-    VirtualContentComponent,
-    VirtualForDirective,
-    VirtualViewportComponent,
+    VdndScrollable,
+    VdndVirtualContent,
+    VdndVirtualFor,
+    VdndVirtualViewport,
   ],
 })
 class RowHeightHostComponent {
@@ -2790,12 +2783,12 @@ class RowHeightHostComponent {
   readonly rowHeight = signal(50);
   readonly isLoading = signal(false);
   readonly onLeave = signal<() => void>(() => undefined);
-  readonly list = viewChild(VirtualForDirective);
+  readonly list = viewChild(VdndVirtualFor);
   readonly rows = Array.from({ length: 200 }, (_, i) => i);
   readonly rowId = (row: number): string => String(row);
 }
 
-describe('VirtualForDirective (row height changed at runtime)', () => {
+describe('VdndVirtualFor (row height changed at runtime)', () => {
   // A shorter scroll range in between, and the browser moves the view for good
   it.each(['vdnd-virtual-viewport', 'vdnd-virtual-content'])(
     'keeps the scroll position of %s when something reads the layout meanwhile',
@@ -2864,7 +2857,7 @@ describe('VirtualForDirective (row height changed at runtime)', () => {
   template: `
     <div *vdndVirtualFor="let item of items; itemIdFn: itemId; itemHeight: 50">{{ item }}</div>
   `,
-  imports: [VirtualForDirective],
+  imports: [VdndVirtualFor],
 })
 class ReloadedRowsComponent {
   readonly items = Array.from({ length: 40 }, (_, i) => `item ${i}`);
@@ -2873,11 +2866,11 @@ class ReloadedRowsComponent {
 
 @Component({
   template: `<div class="scroller" vdndScrollable><vdnd-test-reloaded-rows /></div>`,
-  imports: [ReloadedRowsComponent, ScrollableDirective],
+  imports: [ReloadedRowsComponent, VdndScrollable],
 })
 class ReloadedRowsHostComponent {}
 
-describe('VirtualForDirective (hot reload)', () => {
+describe('VdndVirtualFor (hot reload)', () => {
   // Angular destroys the old view with its nodes still in the page, then takes out those it made
   it("removes the old view's spacer", async () => {
     const fixture = TestBed.createComponent(ReloadedRowsHostComponent);

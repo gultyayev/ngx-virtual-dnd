@@ -1,12 +1,12 @@
 import { ChangeDetectionStrategy, Component, input, linkedSignal } from '@angular/core';
 import {
-  DraggableDirective,
-  DragPreviewComponent,
   DropEvent,
-  DroppableDirective,
-  DroppableGroupDirective,
-  reorderItems,
   provideVdndPreviewTopLayer,
+  reorderItems,
+  VdndDraggable,
+  VdndDragPreview,
+  VdndDroppable,
+  VdndGroup,
 } from 'ngx-virtual-dnd';
 import { DragStateDebugComponent } from '../drag-state-debug/drag-state-debug';
 
@@ -18,7 +18,7 @@ const COLORS = ['rgb(255, 0, 0)', 'rgb(0, 160, 0)', 'rgb(0, 0, 255)', 'rgb(255, 
   selector: 'app-top-layer-list',
   providers: [provideVdndPreviewTopLayer(true)],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DraggableDirective, DroppableDirective, DroppableGroupDirective],
+  imports: [VdndDraggable, VdndDroppable, VdndGroup],
   template: `
     <div class="listcard" [vdndGroup]="name()">
       <div class="list" [vdndDroppable]="name()" (itemDrop)="onDrop($event)">
@@ -62,7 +62,7 @@ export class TopLayerListComponent {
 @Component({
   selector: 'app-top-layer-demo',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DragPreviewComponent, DragStateDebugComponent, TopLayerListComponent],
+  imports: [VdndDragPreview, DragStateDebugComponent, TopLayerListComponent],
   template: `
     <main class="tld">
       <h1 class="tld-title">Lists in the top layer</h1>

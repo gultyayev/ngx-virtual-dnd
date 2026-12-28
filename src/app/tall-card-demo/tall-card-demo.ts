@@ -1,17 +1,17 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import {
-  DraggableDirective,
-  DragPreviewComponent,
   DropEvent,
-  DroppableDirective,
-  DroppableGroupDirective,
   moveItem,
-  ScrollableDirective,
-  VirtualContentComponent,
-  VirtualForDirective,
+  VdndDraggable,
+  VdndDragPreview,
+  VdndDroppable,
+  VdndGroup,
+  VdndScrollable,
+  VdndVirtualContent,
+  VdndVirtualFor,
+  VdndVirtualViewport,
   VirtualScrollContainerComponent,
-  VirtualViewportComponent,
 } from 'ngx-virtual-dnd';
 import { DragStateDebugComponent } from '../drag-state-debug/drag-state-debug';
 
@@ -34,16 +34,16 @@ const createRows = (list: string, count: number, height: (index: number) => numb
   selector: 'app-tall-card-demo',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    DraggableDirective,
-    DroppableDirective,
-    DroppableGroupDirective,
-    DragPreviewComponent,
+    VdndDraggable,
+    VdndDroppable,
+    VdndGroup,
+    VdndDragPreview,
     DragStateDebugComponent,
-    ScrollableDirective,
-    VirtualContentComponent,
-    VirtualForDirective,
+    VdndScrollable,
+    VdndVirtualContent,
+    VdndVirtualFor,
     VirtualScrollContainerComponent,
-    VirtualViewportComponent,
+    VdndVirtualViewport,
   ],
   template: `
     <main class="tc" vdndGroup="tall-card">

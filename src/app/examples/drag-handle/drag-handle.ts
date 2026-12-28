@@ -1,10 +1,10 @@
 import { ChangeDetectionStrategy, Component, signal } from '@angular/core';
 import {
-  DragPreviewComponent,
-  DraggableDirective,
   DropEvent,
   reorderItems,
-  VirtualSortableListComponent,
+  VdndDraggable,
+  VdndDragPreview,
+  VdndSortableList,
 } from 'ngx-virtual-dnd';
 
 interface Track {
@@ -15,7 +15,7 @@ interface Track {
 @Component({
   selector: 'app-drag-handle-example',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [VirtualSortableListComponent, DraggableDirective, DragPreviewComponent],
+  imports: [VdndSortableList, VdndDraggable, VdndDragPreview],
   template: `
     <ng-template #trackTpl let-track>
       <!-- Only presses inside [data-drag-handle] start a drag; the rest of the row stays selectable -->

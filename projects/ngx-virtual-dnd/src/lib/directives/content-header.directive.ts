@@ -27,6 +27,6 @@ import { Directive, ElementRef, inject } from '@angular/core';
 @Directive({
   selector: '[vdndContentHeader]',
 })
-export class ContentHeaderDirective {
+export class VdndContentHeader {
   readonly elementRef = inject(ElementRef<HTMLElement>);
 }

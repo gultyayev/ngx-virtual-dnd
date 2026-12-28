@@ -403,7 +403,7 @@ export class PositionCalculatorService {
 
   /**
    * Whether a droppable element is currently disabled (reflected via the
-   * `data-droppable-disabled` attribute by `DroppableDirective`). Read live on each
+   * `data-droppable-disabled` attribute by `VdndDroppable`). Read live on each
    * hit-test / navigation step so disabled↔enabled transitions during an active drag
    * take effect immediately. Disabled droppables are excluded from all drag-time
    * candidate sets — pointer hit-testing and keyboard cross-list navigation.

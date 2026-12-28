@@ -1,7 +1,7 @@
 import { Component, provideZonelessChangeDetection, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
-import { VirtualViewportComponent } from './virtual-viewport.component';
+import { VdndVirtualViewport } from './virtual-viewport.component';
 import { AutoScrollConfig, AutoScrollService } from '../services/auto-scroll.service';
 
 class MockResizeObserver {
@@ -25,7 +25,7 @@ const nextAnimationFrame = (): Promise<void> =>
       [scrollInsetBottom]="scrollInsetBottom()"
     />
   `,
-  imports: [VirtualViewportComponent],
+  imports: [VdndVirtualViewport],
 })
 class TestHostComponent {
   scrollContainerId = signal<string | undefined>('viewport-scroll');
@@ -36,10 +36,10 @@ class TestHostComponent {
   scrollInsetBottom = signal(0);
 }
 
-describe('VirtualViewportComponent', () => {
+describe('VdndVirtualViewport', () => {
   let fixture: ComponentFixture<TestHostComponent>;
   let hostComponent: TestHostComponent;
-  let component: VirtualViewportComponent;
+  let component: VdndVirtualViewport;
   let autoScrollService: AutoScrollService;
   let originalResizeObserver: typeof ResizeObserver;
 
@@ -61,8 +61,8 @@ describe('VirtualViewportComponent', () => {
     fixture = TestBed.createComponent(TestHostComponent);
     hostComponent = fixture.componentInstance;
     fixture.detectChanges();
-    component = fixture.debugElement.query(By.directive(VirtualViewportComponent))
-      .componentInstance as VirtualViewportComponent;
+    component = fixture.debugElement.query(By.directive(VdndVirtualViewport))
+      .componentInstance as VdndVirtualViewport;
     autoScrollService = TestBed.inject(AutoScrollService);
   });
 
@@ -125,7 +125,7 @@ describe('VirtualViewportComponent', () => {
   });
   describe('scroll insets', () => {
     it('should mark its element with the space covered at its edges, while there is any', () => {
-      const element = fixture.debugElement.query(By.directive(VirtualViewportComponent))
+      const element = fixture.debugElement.query(By.directive(VdndVirtualViewport))
         .nativeElement as HTMLElement;
       expect(element.hasAttribute('data-scroll-inset-top')).toBe(false);
 

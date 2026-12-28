@@ -1,12 +1,12 @@
 import { ChangeDetectionStrategy, Component, computed, signal, viewChild } from '@angular/core';
 import {
-  DragPreviewComponent,
-  DraggableDirective,
   DropEvent,
   insertAt,
   removeAt,
   reorderItems,
-  VirtualSortableListComponent,
+  VdndDraggable,
+  VdndDragPreview,
+  VdndSortableList,
 } from 'ngx-virtual-dnd';
 
 interface Task {
@@ -17,7 +17,7 @@ interface Task {
 @Component({
   selector: 'app-move-buttons-example',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [VirtualSortableListComponent, DraggableDirective, DragPreviewComponent],
+  imports: [VdndSortableList, VdndDraggable, VdndDragPreview],
   template: `
     <!-- Outside the list, so the buttons stay in place and can be pressed again -->
     @if (selected(); as task) {
@@ -83,9 +83,7 @@ interface Task {
   `,
 })
 export class MoveButtonsExampleComponent {
-  readonly list = viewChild.required<VirtualSortableListComponent<Task>>(
-    VirtualSortableListComponent,
-  );
+  readonly list = viewChild.required<VdndSortableList<Task>>(VdndSortableList);
 
   readonly tasks = signal<Task[]>(
     Array.from({ length: 300 }, (_, i) => ({ id: `task-${i + 1}`, title: `Task ${i + 1}` })),

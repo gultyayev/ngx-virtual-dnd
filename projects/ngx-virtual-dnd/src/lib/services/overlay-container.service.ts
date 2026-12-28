@@ -33,7 +33,7 @@ export class OverlayContainerService implements OnDestroy {
    *
    * When true, a drag starts without the expensive clone of its element (see
    * `createDraggedItem`): the clone would never be shown because the template
-   * takes precedence (see DragPreviewComponent).
+   * takes precedence (see VdndDragPreview).
    */
   readonly hasTemplatePreview = computed(() => this.#templatePreviewCount() > 0);
 

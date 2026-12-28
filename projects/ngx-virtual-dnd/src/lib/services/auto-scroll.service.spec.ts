@@ -148,7 +148,7 @@ describe('AutoScrollService', () => {
   /**
    * Helper: start the scheduler RAF loop (which drives autoscroll ticks) and
    * register AutoScrollService as a participant.
-   * In production, DraggableDirective calls scheduler.start() then autoScroll.startMonitoring().
+   * In production, VdndDraggable calls scheduler.start() then autoScroll.startMonitoring().
    * Tests must mirror this order so that flushRAF() fires the scheduler and participants.
    */
   function startMonitoringWithScheduler(onScroll?: () => void): void {
@@ -394,7 +394,7 @@ describe('AutoScrollService', () => {
     it('should not report scrolling after the scroll callback stopped monitoring', () => {
       setupDrag({ x: 150, y: 480 }); // near bottom edge
       service.registerContainer('test-container', mockElement);
-      // The callback ends the drag, as DraggableDirective does when the drag's group disappears
+      // The callback ends the drag, as VdndDraggable does when the drag's group disappears
       startMonitoringWithScheduler(() => service.stopMonitoring());
 
       flushRAF();
@@ -1648,7 +1648,7 @@ describe('AutoScrollService', () => {
     }
 
     /**
-     * Put `el` in the page as the droppable `id`, as `DroppableDirective` does, so the hit-test's
+     * Put `el` in the page as the droppable `id`, as `VdndDroppable` does, so the hit-test's
      * target (`activeDroppableId`) resolves to it. Returns the cleanup.
      */
     function renderDroppable(el: HTMLElement, id: string, parent: HTMLElement = document.body) {

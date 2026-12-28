@@ -278,7 +278,7 @@ export class TasksComponent {
   readonly tasks = signal<Task[]>([]);
   readonly taskId = (task: Task): string => task.id;
 
-  readonly list = viewChild.required(VirtualSortableListComponent);
+  readonly list = viewChild.required(VdndSortableList);
   readonly selectedId = signal<string | null>(null);
   readonly index = computed(() => this.tasks().findIndex(({ id }) => id === this.selectedId()));
   readonly selected = computed(() => this.tasks().find(({ id }) => id === this.selectedId()));
