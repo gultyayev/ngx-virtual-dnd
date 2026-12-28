@@ -59,7 +59,7 @@ test.describe('Interactive children', () => {
     await page.keyboard.type('a b');
 
     await expect(note).toHaveValue('a b');
-    await expect(row).toHaveAttribute('aria-grabbed', 'false');
+    await expect(row).not.toContainClass('vdnd-draggable-dragging');
     await expect(page.getByTestId('vdnd-drag-preview')).toBeHidden();
   });
 
@@ -70,7 +70,7 @@ test.describe('Interactive children', () => {
     await page.keyboard.press('Space');
 
     await expect(row.getByTestId('row-clicks')).toHaveText('1');
-    await expect(row).toHaveAttribute('aria-grabbed', 'false');
+    await expect(row).not.toContainClass('vdnd-draggable-dragging');
     await expect(page.getByTestId('vdnd-drag-preview')).toBeHidden();
   });
 
@@ -88,7 +88,7 @@ test.describe('Interactive children', () => {
     await afterInputHandled(page, 'mousemove', () => page.mouse.move(x + 30, y + 30));
 
     await expect(page.getByTestId('vdnd-drag-preview')).toBeHidden();
-    await expect(row).toHaveAttribute('aria-grabbed', 'false');
+    await expect(row).not.toContainClass('vdnd-draggable-dragging');
     await page.mouse.up();
   });
 
@@ -148,7 +148,7 @@ test.describe('Interactive children', () => {
     await page.keyboard.type('x y');
 
     await expect(text).toContainText('x y');
-    await expect(row).toHaveAttribute('aria-grabbed', 'false');
+    await expect(row).not.toContainClass('vdnd-draggable-dragging');
     await expect(page.getByTestId('vdnd-drag-preview')).toBeHidden();
   });
 
@@ -159,7 +159,7 @@ test.describe('Interactive children', () => {
     await page.keyboard.press('Space');
 
     await expect(page.getByTestId('vdnd-drag-preview')).toBeVisible();
-    await expect(row).toHaveAttribute('aria-grabbed', 'true');
+    await expect(row).toContainClass('vdnd-draggable-dragging');
     await page.keyboard.press('Escape');
     await expect(page.getByTestId('vdnd-drag-preview')).toBeHidden();
   });
@@ -205,7 +205,7 @@ test.describe('Interactive children', () => {
     await page.keyboard.press('Space');
 
     await expect(page.getByTestId('vdnd-drag-preview')).toBeVisible();
-    await expect(row).toHaveAttribute('aria-grabbed', 'true');
+    await expect(row).toContainClass('vdnd-draggable-dragging');
     await page.keyboard.press('Escape');
     await expect(page.getByTestId('vdnd-drag-preview')).toBeHidden();
   });
@@ -225,11 +225,11 @@ test.describe('Interactive children', () => {
     await page.keyboard.type('a b');
     await expect(comment).toHaveValue('a b');
     // Still dragging (the preview hides while the field has the list scrolled out of view)
-    await expect(row).toHaveAttribute('aria-grabbed', 'true');
+    await expect(row).toContainClass('vdnd-draggable-dragging');
 
     // Escape still ends the drag from there
     await page.keyboard.press('Escape');
-    await expect(row).not.toHaveAttribute('aria-grabbed', 'true');
+    await expect(row).not.toContainClass('vdnd-draggable-dragging');
     await expect(preview).toBeHidden();
     await expect(comment).toHaveValue('a b');
     expect(await rowIds(page, 'rows')).toEqual(['row-1', 'row-2', 'row-3']);

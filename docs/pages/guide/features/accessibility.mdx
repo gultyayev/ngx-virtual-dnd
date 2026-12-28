@@ -50,9 +50,18 @@ After a keyboard drop or cancel, focus returns to the draggable element itself. 
 
 - `tabindex="0"` on draggables (`-1` when disabled)
 - After a keyboard drag, focus returns to the moved item in its new position, or to the one it was picked up from when the drag is cancelled. The list scrolls there if it has to. When your app takes the item out of the list, the first item in view gets the focus. An element your app focuses when the drag ends keeps the focus, such as a name field it opens for the item
-- `aria-grabbed` on draggables and `aria-dropeffect="move"` on droppables
 
-`aria-grabbed` and `aria-dropeffect` are deprecated since ARIA 1.1, and most screen readers ignore them. They do not tell screen reader users that an item can be dragged, how to drag it, or where it is. Add instructions and announcements yourself, as described below.
+The rest depends on your markup and your wording: add a role, instructions and announcements as described below.
+
+## Role and name
+
+The library sets no role. A `<div>` that takes the focus without one has no name either, so a screen reader can't say which item it is on. Which role is right depends on what the item holds:
+
+| The item                                         | Set on the draggable                                                                                                                           |
+| ------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| has no controls in it                            | `role="button"`. Its text becomes its name                                                                                                     |
+| has controls in it, such as a checkbox or a link | `role="group"` and a name, such as `[attr.aria-label]="task.title"`. A button can't hold other controls: their labels would end up in its name |
+| is a `<button>`                                  | nothing                                                                                                                                        |
 
 ## Drop position
 
@@ -68,7 +77,9 @@ Nothing tells a screen reader user that <kbd>Space</kbd> picks an item up. Descr
 </p>
 
 <ng-template #taskTpl let-task>
-  <div [vdndDraggable]="task.id" aria-describedby="drag-instructions">{{ task.title }}</div>
+  <div [vdndDraggable]="task.id" role="button" aria-describedby="drag-instructions">
+    {{ task.title }}
+  </div>
 </ng-template>
 ```
 
@@ -87,6 +98,7 @@ The library does not make announcements itself, so wording and translations stay
       <div
         [vdndDraggable]="task.id"
         [vdndDraggableData]="task"
+        role="button"
         aria-describedby="drag-instructions"
         (dragStart)="onDragStart($event)"
         (dragEnd)="onDragEnd($event)"

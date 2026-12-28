@@ -16,7 +16,7 @@ test.describe('Keyboard Drag - Basic Operations', () => {
     await demoPage.startKeyboardDrag('list1', 0);
 
     const sourceItem = page.locator(`[data-draggable-id="${itemId}"]`);
-    await expect(sourceItem).toHaveAttribute('aria-grabbed', 'true');
+    await expect(sourceItem).toContainClass('vdnd-draggable-dragging');
     await expect(demoPage.dragPreview).toBeVisible();
     await expect(demoPage.placeholder).toBeVisible();
   });
@@ -35,7 +35,7 @@ test.describe('Keyboard Drag - Basic Operations', () => {
     for (let i = 0; i < 3; i++) {
       await page.keyboard.down('Space');
       await waitForFrames(page, 2);
-      await expect(item).toHaveAttribute('aria-grabbed', 'true');
+      await expect(item).toContainClass('vdnd-draggable-dragging');
     }
     await page.keyboard.up('Space');
     await expect(demoPage.dragPreview).toBeVisible();
@@ -60,8 +60,8 @@ test.describe('Keyboard Drag - Basic Operations', () => {
     await third.focus();
     await afterInputHandled(page, 'keyup', () => page.keyboard.press('Space'));
 
-    await expect(third).toHaveAttribute('aria-grabbed', 'false');
-    await expect(first).toHaveAttribute('aria-grabbed', 'true');
+    await expect(third).not.toContainClass('vdnd-draggable-dragging');
+    await expect(first).toContainClass('vdnd-draggable-dragging');
 
     // The mouse drag still owns the drag: releasing drops the first item where it started
     await page.mouse.move(start.x, start.y);
@@ -69,7 +69,7 @@ test.describe('Keyboard Drag - Basic Operations', () => {
     await expect(demoPage.dragPreview).not.toBeVisible();
     await expect(demoPage.host).toHaveAttribute('data-last-drag-end-cancelled', 'false');
     await expect(demoPage.host).toHaveAttribute('data-last-drop-destination-index', '0');
-    await expect(third).toHaveAttribute('aria-grabbed', 'false');
+    await expect(third).not.toContainClass('vdnd-draggable-dragging');
     expect(await demoPage.getItemId('list1', 0)).toBe(firstId);
   });
 
@@ -153,7 +153,7 @@ test.describe('Keyboard Drag - Basic Operations', () => {
     await afterInputHandled(page, 'keyup', () => page.keyboard.press('Space'));
 
     await expect(demoPage.dragPreview).not.toBeVisible();
-    await expect(firstItem).not.toHaveAttribute('aria-grabbed', 'true');
+    await expect(firstItem).not.toContainClass('vdnd-draggable-dragging');
   });
 
   // Note: Focus cannot be maintained on the dragged element during keyboard drag
@@ -167,12 +167,12 @@ test.describe('Keyboard Drag - Basic Operations', () => {
     // First Space starts drag
     await demoPage.startKeyboardDrag('list1', 0);
     const sourceItem = page.locator(`[data-draggable-id="${itemId}"]`);
-    await expect(sourceItem).toHaveAttribute('aria-grabbed', 'true');
+    await expect(sourceItem).toContainClass('vdnd-draggable-dragging');
     await expect(demoPage.dragPreview).toBeVisible();
 
     // Second Space drops
     await page.keyboard.press('Space');
-    await expect(sourceItem).toHaveAttribute('aria-grabbed', 'false');
+    await expect(sourceItem).not.toContainClass('vdnd-draggable-dragging');
     await expect(demoPage.dragPreview).not.toBeVisible();
   });
 });

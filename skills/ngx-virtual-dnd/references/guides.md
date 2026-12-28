@@ -136,7 +136,7 @@ onDragEnd(): void {
 
 ## Screen reader announcements
 
-The library sets `aria-grabbed` and `aria-dropeffect`, which most screen readers ignore, and announces nothing itself (wording and translations stay with the app). Describe the keys in a hidden element referenced with `aria-describedby`, and announce from the events in a live region: `(dragStart)` for the pick-up, `(placeholderMove)` for every keyboard step (`currentIndex` is where the item would land) and `(dragEnd)` for the result.
+The library sets no role and announces nothing itself (markup, wording and translations stay with the app). Give each item a role and a name (`role="button"` here; `role="group"` with an `aria-label` when it has controls in it), describe the keys in a hidden element referenced with `aria-describedby`, and announce from the events in a live region: `(dragStart)` for the pick-up, `(placeholderMove)` for every keyboard step (`currentIndex` is where the item would land) and `(dragEnd)` for the result.
 
 ```typescript
 interface Task {
@@ -155,6 +155,7 @@ interface Task {
       <div
         [vdndDraggable]="task.id"
         [vdndDraggableData]="task"
+        role="button"
         aria-describedby="drag-instructions"
         (dragStart)="onDragStart($event)"
         (dragEnd)="onDragEnd($event)"

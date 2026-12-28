@@ -28,7 +28,7 @@ test.describe('Disabled Elements', () => {
 
     await expect(demoPage.dragPreview).not.toBeVisible();
     await expect(sourceItem).not.toHaveCSS('display', 'none');
-    await expect(sourceItem).not.toHaveAttribute('aria-grabbed', 'true');
+    await expect(sourceItem).not.toContainClass('vdnd-draggable-dragging');
 
     await page.mouse.up();
 

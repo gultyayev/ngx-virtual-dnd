@@ -30,23 +30,23 @@ test.describe('Keyboard Navigation', () => {
     await expect(focusedElement).toHaveAttribute('data-draggable-id');
   });
 
-  test('should have aria-grabbed attribute during drag', async ({ page }) => {
+  test('should mark the item as dragged during a mouse drag', async ({ page }) => {
     const sourceItem = demoPage.list1Items.first();
     const itemId = await sourceItem.getAttribute('data-draggable-id');
 
     // Before drag
-    await expect(sourceItem).not.toHaveAttribute('aria-grabbed', 'true');
+    await expect(sourceItem).not.toContainClass('vdnd-draggable-dragging');
 
     await demoPage.startDrag(sourceItem);
 
-    // During drag - the original item has aria-grabbed (but is also hidden)
+    // During drag - the original item has the class (but is also hidden)
     const originalElement = page.locator(`[data-draggable-id="${itemId}"]`);
-    await expect(originalElement).toHaveAttribute('aria-grabbed', 'true');
+    await expect(originalElement).toContainClass('vdnd-draggable-dragging');
 
     await page.mouse.up();
 
     // After drag
-    await expect(originalElement).not.toHaveAttribute('aria-grabbed', 'true');
+    await expect(originalElement).not.toContainClass('vdnd-draggable-dragging');
   });
 
   test('should prevent the default Space action when starting a keyboard drag', async ({

@@ -600,13 +600,11 @@ describe('VdndDraggable', () => {
       fixture.detectChanges();
       expect(draggableNative.classList.contains('vdnd-draggable-dragging')).toBe(true);
       expect(draggableNative.style.display).toBe('none');
-      expect(draggableNative.getAttribute('aria-grabbed')).toBe('true');
 
       component.draggableId.set('test-item');
       fixture.detectChanges();
       expect(draggableNative.classList.contains('vdnd-draggable-dragging')).toBe(false);
       expect(draggableNative.style.display).toBe('');
-      expect(draggableNative.getAttribute('aria-grabbed')).toBe('false');
     });
 
     it('should have vdnd-draggable class', () => {
@@ -615,10 +613,6 @@ describe('VdndDraggable', () => {
 
     it('should have tabindex 0 when not disabled', () => {
       expect(draggableNative.getAttribute('tabindex')).toBe('0');
-    });
-
-    it('should have aria-grabbed false initially', () => {
-      expect(draggableNative.getAttribute('aria-grabbed')).toBe('false');
     });
 
     it('should not have vdnd-draggable-dragging class initially', () => {
@@ -1418,21 +1412,6 @@ describe('VdndDraggable', () => {
       fixture.detectChanges();
 
       expect(draggableNative.style.display).toBe('none');
-
-      dragStateService.endDrag();
-    });
-
-    it('should set aria-grabbed when dragging', () => {
-      dragStateService.startDrag({
-        draggableId: 'test-item',
-        droppableId: 'test-list',
-        element: draggableNative,
-        height: 50,
-        width: 200,
-      });
-      fixture.detectChanges();
-
-      expect(draggableNative.getAttribute('aria-grabbed')).toBe('true');
 
       dragStateService.endDrag();
     });

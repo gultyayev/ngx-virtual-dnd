@@ -108,14 +108,14 @@ test.describe('Touch Scroll with Drag Delay (Mobile)', () => {
     await dispatchTouch(first, 'touchmove', firstStart.x, firstStart.y + 20);
 
     await expect(demoPage.dragPreview).toBeVisible();
-    await expect(first).toHaveAttribute('aria-grabbed', 'true');
-    await expect(third).toHaveAttribute('aria-grabbed', 'false');
+    await expect(first).toContainClass('vdnd-draggable-dragging');
+    await expect(third).not.toContainClass('vdnd-draggable-dragging');
     await expect(third).toBeVisible();
 
     await dispatchTouch(first, 'touchend', firstStart.x, firstStart.y);
     await expect(demoPage.dragPreview).not.toBeVisible();
-    await expect(first).toHaveAttribute('aria-grabbed', 'false');
-    await expect(third).toHaveAttribute('aria-grabbed', 'false');
+    await expect(first).not.toContainClass('vdnd-draggable-dragging');
+    await expect(third).not.toContainClass('vdnd-draggable-dragging');
     await expect(demoPage.host).toHaveAttribute('data-last-drag-end-cancelled', 'false');
   });
 

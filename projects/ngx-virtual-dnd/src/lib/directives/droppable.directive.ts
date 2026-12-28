@@ -56,7 +56,6 @@ function groupNamedOn(element: Element): string | null {
     '[attr.data-droppable-group]': 'group()',
     '[attr.data-droppable-disabled]': 'disabled() || null',
     '[attr.data-constrain-to-container]': 'constrainToContainer() || null',
-    '[attr.aria-dropeffect]': '"move"',
     '[class.vdnd-droppable]': 'true',
     '[class.vdnd-droppable-active]': 'isActive()',
     '[class.vdnd-droppable-disabled]': 'disabled()',

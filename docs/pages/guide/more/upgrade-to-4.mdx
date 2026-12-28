@@ -115,3 +115,12 @@ A position in a list is an index. The placeholder IDs that 3.x deprecated held `
 | the placeholder ID passed to `startDrag()`, `updateDragPosition()` and `updateScrollOnlyPlaceholder()` | nothing: they take the index only                                     |
 
 `findDroppableAtPoint(x, y, groupName)` of `PositionCalculatorService` no longer takes the dragged element.
+
+Two ARIA attributes, which ARIA has deprecated and screen readers ignore:
+
+| Removed                         | Use instead                                                                         |
+| ------------------------------- | ----------------------------------------------------------------------------------- |
+| `aria-grabbed` on draggables    | the class [`vdnd-draggable-dragging`](/guide/features/styling), in styles and tests |
+| `aria-dropeffect` on droppables | nothing                                                                             |
+
+What does help is a [role and a name](/guide/features/accessibility#role-and-name) on each item.

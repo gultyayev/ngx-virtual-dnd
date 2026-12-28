@@ -9,47 +9,37 @@ test.describe('Keyboard Drag - Accessibility', () => {
     await demoPage.goto();
   });
 
-  test('should have correct aria-grabbed during keyboard drag', async ({ page }) => {
+  test('should mark the item as dragged only during its keyboard drag', async ({ page }) => {
     const sourceItem = demoPage.list1Items.first();
 
-    // Before drag - should have aria-grabbed="false"
-    await expect(sourceItem).toHaveAttribute('aria-grabbed', 'false');
+    await expect(sourceItem).not.toContainClass('vdnd-draggable-dragging');
 
     await sourceItem.focus();
     await page.keyboard.press('Space');
 
-    // During drag - should have aria-grabbed="true"
-    await expect(sourceItem).toHaveAttribute('aria-grabbed', 'true');
+    await expect(sourceItem).toContainClass('vdnd-draggable-dragging');
 
     await page.keyboard.press('Space');
 
-    // After drag - should return to aria-grabbed="false"
-    await expect(sourceItem).toHaveAttribute('aria-grabbed', 'false');
+    await expect(sourceItem).not.toContainClass('vdnd-draggable-dragging');
   });
 
-  test('should have aria-dropeffect on droppable areas', async () => {
-    // Droppable containers should have aria-dropeffect="move"
-    await expect(demoPage.list1Container).toHaveAttribute('aria-dropeffect', 'move');
-    await expect(demoPage.list2Container).toHaveAttribute('aria-dropeffect', 'move');
-  });
-
-  test('should restore aria-grabbed to false when drag is cancelled', async ({ page }) => {
+  test('should not mark the item as dragged after its drag is cancelled', async ({ page }) => {
     const sourceItem = demoPage.list1Items.first();
 
     await sourceItem.focus();
     await page.keyboard.press('Space');
 
     // During drag
-    await expect(sourceItem).toHaveAttribute('aria-grabbed', 'true');
+    await expect(sourceItem).toContainClass('vdnd-draggable-dragging');
 
     // Cancel with Escape
     await page.keyboard.press('Escape');
 
-    // After cancel - should be false
-    await expect(sourceItem).toHaveAttribute('aria-grabbed', 'false');
+    await expect(sourceItem).not.toContainClass('vdnd-draggable-dragging');
   });
 
-  test('should update aria-grabbed when crossing lists', async ({ page }) => {
+  test('should keep the item marked as dragged while it crosses lists', async ({ page }) => {
     const sourceItem = demoPage.list1Items.first();
     const itemId = await sourceItem.getAttribute('data-draggable-id');
 
@@ -57,21 +47,21 @@ test.describe('Keyboard Drag - Accessibility', () => {
     await page.keyboard.press('Space');
 
     // During drag in original list
-    await expect(sourceItem).toHaveAttribute('aria-grabbed', 'true');
+    await expect(sourceItem).toContainClass('vdnd-draggable-dragging');
 
     // Move to other list
     await page.keyboard.press('ArrowRight');
     await expect(demoPage.list2Container.locator('.vdnd-drag-placeholder-visible')).toBeVisible();
 
-    // Still grabbed during cross-list movement
-    await expect(sourceItem).toHaveAttribute('aria-grabbed', 'true');
+    // Still dragged during cross-list movement
+    await expect(sourceItem).toContainClass('vdnd-draggable-dragging');
 
     await page.keyboard.press('Space');
 
-    // The item now lives in list2 and is no longer grabbed
+    // The item now lives in list2 and is no longer dragged
     const movedItem = demoPage.list2Items.first();
     await expect(movedItem).toHaveAttribute('data-draggable-id', itemId!);
-    await expect(movedItem).toHaveAttribute('aria-grabbed', 'false');
+    await expect(movedItem).not.toContainClass('vdnd-draggable-dragging');
   });
 
   test('should keep draggable items focusable', async () => {

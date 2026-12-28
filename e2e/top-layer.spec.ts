@@ -53,7 +53,7 @@ test.describe('Lists in the top layer', () => {
       .locator('[data-draggable-id="positioned-1"]');
     await row.focus();
     await page.keyboard.press('Space');
-    await expect(row).toHaveAttribute('aria-grabbed', 'true');
+    await expect(row).toContainClass('vdnd-draggable-dragging');
     await page.keyboard.press('ArrowDown');
 
     await expect(page.getByTestId('vdnd-drag-preview')).toBeVisible();

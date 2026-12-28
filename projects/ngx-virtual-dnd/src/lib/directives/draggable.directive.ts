@@ -72,7 +72,6 @@ const HANDLED_KEYS = new Set([
     '[class.vdnd-draggable-disabled]': 'hostDisabled()',
     '[class.vdnd-drag-pending]': 'hostPending()',
     '[style.display]': 'hostDragging() ? "none" : null',
-    '[attr.aria-grabbed]': 'hostDragging() ? "true" : "false"',
     '[tabindex]': 'hostDisabled() ? -1 : 0',
     '(mousedown)': 'onPointerDown($event, false)',
   },
