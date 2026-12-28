@@ -22,7 +22,7 @@
           [itemHeight]="estimatedItemHeight"
           [dynamicItemHeight]="true"
           vdndDroppable="tasks"
-          (drop)="onDrop($event)"
+          (itemDrop)="onDrop($event)"
         >
           <!-- Static header section that scrolls away (auto-measured via vdndContentHeader) -->
           <div class="page-header" data-testid="task-page-header" vdndContentHeader>

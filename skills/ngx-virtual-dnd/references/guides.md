@@ -170,7 +170,7 @@ interface Task {
       [containerHeight]="400"
       [itemIdFn]="taskId"
       [itemTemplate]="taskTpl"
-      (drop)="onDrop($event)"
+      (itemDrop)="onDrop($event)"
       (placeholderMove)="onPlaceholderMove($event)"
     />
 
@@ -269,7 +269,7 @@ interface Task {
       [containerHeight]="400"
       [itemIdFn]="taskId"
       [itemTemplate]="taskTpl"
-      (drop)="onDrop($event)"
+      (itemDrop)="onDrop($event)"
     />
     <vdnd-drag-preview />
   `,
@@ -365,7 +365,7 @@ The CDK finds drop positions by measuring rendered siblings, so it does not work
 | `*cdkDragPlaceholder` | No template: style `.vdnd-drag-placeholder` |
 | `cdkDropListEnterPredicate` | Bind the list's `disabled` from `DragStateService` (SKILL.md, Droppable and list options) |
 | `cdkDropListOrientation`, `cdkDropListSortingDisabled` | Not supported: lists are vertical and always sort |
-| `(cdkDropListDropped)` | `(drop)`, on the destination list only |
+| `(cdkDropListDropped)` | `(itemDrop)`, on the destination list only |
 | `(cdkDragStarted)`, `(cdkDragEnded)` | `(dragStart)`, `(dragEnd)` on the draggable |
 | `(cdkDropListSorted)` | `(placeholderMove)` |
 | `(cdkDropListEntered)`, `(cdkDropListExited)` | No output: read `DragStateService.activeDroppableId()`, or style `.vdnd-droppable-active` |
@@ -385,4 +385,4 @@ The CDK finds drop positions by measuring rendered siblings, so it does not work
 | `.cdk-drag-disabled` | `.vdnd-draggable-disabled` |
 | `.cdk-drop-list-disabled` | `.vdnd-droppable-disabled` |
 
-Releasing outside every list emits no `(drop)`; `(dragEnd)` reports it with `destinationIndex: null`. Remove CDK-era CSS `transition`s on rows: animations are opt-in through `VDND_ANIMATION_CONFIG`, and a transition on rows competes with them.
+Releasing outside every list emits no `(itemDrop)`; `(dragEnd)` reports it with `destinationIndex: null`. Remove CDK-era CSS `transition`s on rows: animations are opt-in through `VDND_ANIMATION_CONFIG`, and a transition on rows competes with them.

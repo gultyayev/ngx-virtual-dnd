@@ -36,14 +36,14 @@ Marks an element as a drop target.
 | ---------------------- | --------------------------- | --------- | ------------------------------------------------------------------------------------------------ |
 | `vdndDroppable`        | `string`                    | generated | Use a bare attribute or supply an ID unique across mounted lists                                 |
 | `vdndDroppableData`    | `unknown`                   | —         | Arbitrary data, delivered as `DropEvent.destination.data`                                        |
-| `disabled`             | `boolean`                   | `false`   | Skip this target for pointer and keyboard; releasing over it emits no `drop`                     |
+| `disabled`             | `boolean`                   | `false`   | Skip this target for pointer and keyboard; releasing over it emits no `itemDrop`                 |
 | `autoScrollEnabled`    | `boolean`                   | `true`    | Scroll when dragging near the edges                                                              |
 | `autoScrollConfig`     | `Partial<AutoScrollConfig>` | `{}`      | Auto-scroll tuning                                                                               |
 | `constrainToContainer` | `boolean`                   | `false`   | Keep the preview and drop position inside the nearest `vdndScrollable` ancestor, or this element |
 
 | Output            | Type                   | Description                                                                    |
 | ----------------- | ---------------------- | ------------------------------------------------------------------------------ |
-| `drop`            | `DropEvent`            | An item was dropped here (destination only; at release, right after `dragEnd`) |
+| `itemDrop`        | `DropEvent`            | An item was dropped here (destination only; at release, right after `dragEnd`) |
 | `placeholderMove` | `PlaceholderMoveEvent` | The placeholder moved within this droppable (every row displacement)           |
 
 For a droppable that is its own scroll container, these methods scroll and measure its element. Get the instance with `viewChild(DroppableDirective)`.
@@ -120,7 +120,7 @@ Used directly in a `vdndScrollable` element (no viewport component), it position
 <div
   vdndScrollable
   vdndDroppable="tasks"
-  (drop)="onDrop($event)"
+  (itemDrop)="onDrop($event)"
   style="overflow: auto; height: 400px"
 >
   <ng-container *vdndVirtualFor="let task of tasks(); itemHeight: 48; itemIdFn: taskId">

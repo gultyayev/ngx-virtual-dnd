@@ -31,7 +31,7 @@ interface Task {
   template: `
     <!-- The element that scrolls: it needs a height and overflow: auto -->
     <div class="page" vdndScrollable>
-      <vdnd-virtual-content [itemHeight]="48" vdndDroppable="today" (drop)="onDrop($event)">
+      <vdnd-virtual-content [itemHeight]="48" vdndDroppable="today" (itemDrop)="onDrop($event)">
         <!-- Measured automatically, and scrolls together with the rows -->
         <h3 class="page-header" vdndContentHeader>Today</h3>
 

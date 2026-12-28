@@ -42,7 +42,7 @@ interface Track {
       [containerHeight]="336"
       [itemIdFn]="trackId"
       [itemTemplate]="trackTpl"
-      (drop)="onDrop($event)"
+      (itemDrop)="onDrop($event)"
     />
 
     <vdnd-drag-preview />

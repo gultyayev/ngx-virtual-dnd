@@ -56,6 +56,14 @@ readonly trackById = (_index: number, task: Task): string => task.id;
 readonly taskId = (task: Task): string => task.id;
 ```
 
+## Drops
+
+| Removed                                                | Use instead                                       |
+| ------------------------------------------------------ | ------------------------------------------------- |
+| `(drop)` of `vdndDroppable` and `<vdnd-sortable-list>` | [`(itemDrop)`](/api/events), the same `DropEvent` |
+
+`drop` is also an event of the browser, so in 3.x the handler also ran, with a `DragEvent`, when someone dropped text into a field in a row, or a file onto a page that accepts files. A `(drop)` left in a template now listens to that event only, and without `strictTemplates` no error tells you about it.
+
 ## Recycled rows
 
 `*vdndVirtualFor` creates a new view for a row that scrolls in, as the other lists do. In 3.x it reused the views of the rows that scrolled out, which is faster with rows that are costly to create, but carries a row's own state over to other items. To keep it, turn on [row recycling](/guide/features/performance#row-recycling):

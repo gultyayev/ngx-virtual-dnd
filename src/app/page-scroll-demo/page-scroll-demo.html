@@ -72,7 +72,7 @@
           [contentOffset]="contentOffset()"
           vdndDroppable="tasks"
           [constrainToContainer]="constrain"
-          (drop)="onDrop($event)"
+          (itemDrop)="onDrop($event)"
         >
           <ng-container
             *vdndVirtualFor="let task of filteredTasks(); itemIdFn: taskId; recycleRows: true"

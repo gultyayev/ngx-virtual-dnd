@@ -44,7 +44,7 @@ function groupNamedOn(element: Element): string | null {
  *
  * @example
  * ```html
- * <div vdndDroppable="list-1" (drop)="onDrop($event)">
+ * <div vdndDroppable="list-1" (itemDrop)="onDrop($event)">
  *   <!-- Draggable items here -->
  * </div>
  * ```
@@ -99,8 +99,7 @@ export class DroppableDirective implements OnDestroy {
   constrainToContainer = input<boolean>(false);
 
   /** Emits when an item is dropped on this droppable: at release, right after its `dragEnd` */
-  // eslint-disable-next-line @angular-eslint/no-output-native
-  drop = output<DropEvent>();
+  itemDrop = output<DropEvent>();
 
   /**
    * Emits each time the placeholder moves within this droppable during a drag
@@ -266,7 +265,7 @@ export class DroppableDirective implements OnDestroy {
   }
 
   /**
-   * Emit `drop` for a drag that ended on this droppable. Called by the registry from
+   * Emit `itemDrop` for a drag that ended on this droppable. Called by the registry from
    * `DragStateService.endDrag()`, with the state captured just before the reset. Returns
    * whether it emitted.
    */
@@ -312,7 +311,7 @@ export class DroppableDirective implements OnDestroy {
     // zone.js a template listener marks its view dirty without scheduling a render, so emit
     // inside the zone for the consumer's handler (and async work it starts) to render. A
     // no-op when zoneless.
-    this.#ngZone.run(() => this.drop.emit(event));
+    this.#ngZone.run(() => this.itemDrop.emit(event));
     return true;
   }
 

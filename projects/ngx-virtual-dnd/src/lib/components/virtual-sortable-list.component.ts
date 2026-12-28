@@ -18,7 +18,7 @@ import { VDND_RECYCLE_ROWS } from '../tokens/recycle-rows.token';
 import { DropEvent, PlaceholderMoveEvent } from '../models/drag-drop.models';
 
 /**
- * Forwards the inner droppable's `drop` and `placeholderMove` to the sortable list's outputs.
+ * Forwards the inner droppable's `itemDrop` and `placeholderMove` to the sortable list's outputs.
  *
  * Not template listeners: Angular marks the listening view and every ancestor up to the root
  * dirty before running one, so each placeholder move would re-render the consumer's whole
@@ -32,7 +32,7 @@ class SortableListOutputsDirective {
   constructor() {
     const droppable = inject(DroppableDirective);
     const list = inject(VirtualSortableListComponent);
-    droppable.drop.subscribe((event) => list.drop.emit(event));
+    droppable.itemDrop.subscribe((event) => list.itemDrop.emit(event));
     droppable.placeholderMove.subscribe((event) => list.placeholderMove.emit(event));
   }
 }
@@ -50,7 +50,7 @@ class SortableListOutputsDirective {
  * @example
  * ```html
  * <!-- Before (verbose): ~45 lines of boilerplate -->
- * <div vdndDroppable="list-1" (drop)="onDrop($event)">
+ * <div vdndDroppable="list-1" (itemDrop)="onDrop($event)">
  *   <vdnd-virtual-scroll
  *     [items]="itemsWithPlaceholder()"
  *     [itemHeight]="50"
@@ -67,7 +67,7 @@ class SortableListOutputsDirective {
  *   [itemHeight]="50"
  *   [itemIdFn]="getItemId"
  *   [itemTemplate]="itemTpl"
- *   (drop)="onDrop($event)">
+ *   (itemDrop)="onDrop($event)">
  * </vdnd-sortable-list>
  * ```
  */
@@ -185,8 +185,7 @@ export class VirtualSortableListComponent<T> {
   // ========== Outputs ==========
 
   /** Emits when an item is dropped on this list */
-  // eslint-disable-next-line @angular-eslint/no-output-native
-  drop = output<DropEvent>();
+  itemDrop = output<DropEvent>();
 
   /** Emits each time the placeholder moves within this list (every item displacement) */
   placeholderMove = output<PlaceholderMoveEvent>();

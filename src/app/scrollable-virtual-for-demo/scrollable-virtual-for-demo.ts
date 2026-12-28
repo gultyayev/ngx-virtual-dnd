@@ -63,7 +63,7 @@ function parseOverscan(value: string | null): number {
             class="svf-scroller"
             vdndScrollable
             vdndDroppable="scrollable"
-            (drop)="onDrop($event)"
+            (itemDrop)="onDrop($event)"
           >
             <ng-container
               *vdndVirtualFor="
@@ -91,7 +91,7 @@ function parseOverscan(value: string | null): number {
             class="svf-scroller"
             vdndScrollable
             vdndDroppable="scrollable-b"
-            (drop)="onDrop($event)"
+            (itemDrop)="onDrop($event)"
           >
             <ng-container *vdndVirtualFor="let row of backlog(); itemHeight: 50; itemIdFn: rowId">
               <div class="item" [vdndDraggable]="row.id" [vdndDraggableData]="row">

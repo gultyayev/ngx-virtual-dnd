@@ -15,7 +15,7 @@ npm install ngx-virtual-dnd
 
 - Peer dependencies: `@angular/core` and `@angular/common` `^21 || ^22`. No providers and no global stylesheet to register.
 - Everything is imported from `'ngx-virtual-dnd'`; all components and directives are standalone.
-- Works in zoneless and zone.js apps (`dragStart`, `dragEnd` and `drop` are emitted inside the zone), and with SSR and hydration (lists render their first rows on the server; dragging starts in the browser).
+- Works in zoneless and zone.js apps (`dragStart`, `dragEnd` and `itemDrop` are emitted inside the zone), and with SSR and hydration (lists render their first rows on the server; dragging starts in the browser).
 - Docs: https://gultyayev.github.io/ngx-virtual-dnd/. Every page is also served as Markdown: append `.md` to its path, e.g. `https://gultyayev.github.io/ngx-virtual-dnd/guide/more/limitations.md`. The whole site is in `llms-full.txt`.
 
 ## How it fits together
@@ -24,7 +24,7 @@ npm install ngx-virtual-dnd
 - A **draggable** is an item with an ID (`[vdndDraggable]`).
 - A **group** is a name shared by the droppables that exchange items: `vdndGroup="name"` around them, or on each. A list without one keeps its items to itself. An item belongs to the group of the list it is in, wherever its template is declared.
 - When a drag starts, the dragged element is hidden (`display: none`), `<vdnd-drag-preview>` renders what follows the pointer, and an empty placeholder (`.vdnd-drag-placeholder`) marks the drop position.
-- On release, the dragged item emits `(dragEnd)`, then the **destination** droppable emits `(drop)` with source/destination indexes (both before the next render). The library never mutates your data — you update your arrays, usually with `moveItem()`.
+- On release, the dragged item emits `(dragEnd)`, then the **destination** droppable emits `(itemDrop)` with source/destination indexes (both before the next render). The library never mutates your data — you update your arrays, usually with `moveItem()`.
 
 ## Rules that fail silently
 
@@ -40,7 +40,7 @@ These mistakes produce no build error, only a list that does not drag or drops w
 
 5. **Put `[vdndDraggable]` on the root element of the item template, and keep that element for the row's life.** The draggable element is what gets hidden during drag; a wrapper around it would stay in the list and leave a gap. Virtual lists also measure (and `*vdndVirtualFor` positions) the element they rendered: put an `@if` inside the root element, not around it, or the element it swaps in isn't measured or positioned until the list renders again.
 
-6. **Bind `(drop)` on every list that can receive items.** It fires only on the destination droppable, so in a multi-list setup each list needs the handler.
+6. **Bind `(itemDrop)` on every list that can receive items.** It fires only on the destination droppable, so in a multi-list setup each list needs the handler.
 
 7. **Import `DroppableGroupDirective` where you write `vdndGroup`.** Angular ignores an attribute whose directive is not imported, and the lists then exchange no items (dev mode warns).
 
@@ -92,7 +92,7 @@ interface Task {
         [containerHeight]="400"
         [itemIdFn]="getItemId"
         [itemTemplate]="itemTpl"
-        (drop)="onDrop($event)"
+        (itemDrop)="onDrop($event)"
       />
 
       <vdnd-sortable-list
@@ -102,7 +102,7 @@ interface Task {
         [containerHeight]="400"
         [itemIdFn]="getItemId"
         [itemTemplate]="itemTpl"
-        (drop)="onDrop($event)"
+        (itemDrop)="onDrop($event)"
       />
     </div>
 
@@ -168,7 +168,7 @@ onDrop(event: DropEvent): void {
 }
 ```
 
-**Lists in different components** form one group when their `vdndGroup` names match. Only the destination list emits `(drop)`, so keep the lists' data in a shared service or store and apply the move there (`applyMove`).
+**Lists in different components** form one group when their `vdndGroup` names match. Only the destination list emits `(itemDrop)`, so keep the lists' data in a shared service or store and apply the move there (`applyMove`).
 
 ## Choosing a list approach
 
@@ -196,7 +196,7 @@ All of them support dynamic heights, auto-scroll, keyboard dragging and cross-li
       <div class="item" [vdndDraggable]="item.id">{{ item.name }}</div>
     </ng-template>
 
-    <div vdndDroppable="list-1" (drop)="onDrop($event)">
+    <div vdndDroppable="list-1" (itemDrop)="onDrop($event)">
       <vdnd-virtual-scroll
         [items]="items()"
         [itemHeight]="50"
@@ -238,7 +238,7 @@ The scroller inherits the enclosing `vdndDroppable` ID. `vdnd-virtual-scroll` al
   template: `
     <!-- Must be scrollable: overflow auto + a height -->
     <div class="page" vdndScrollable>
-      <vdnd-virtual-content [itemHeight]="72" vdndDroppable="list-1" (drop)="onDrop($event)">
+      <vdnd-virtual-content [itemHeight]="72" vdndDroppable="list-1" (itemDrop)="onDrop($event)">
         <!-- Auto-measured header that scrolls with the list -->
         <h2 vdndContentHeader>Tasks</h2>
 
@@ -294,7 +294,7 @@ Set `[dynamicItemHeight]="true"`; `itemHeight` becomes the estimate for unmeasur
   [containerHeight]="500"
   [itemIdFn]="getItemId"
   [itemTemplate]="noteTpl"
-  (drop)="onDrop($event)"
+  (itemDrop)="onDrop($event)"
 />
 
 <!-- Same input on vdnd-virtual-scroll, vdnd-virtual-content, vdnd-virtual-viewport -->
@@ -357,9 +357,9 @@ Measurement relies on rule 5: the list measures the root element of the item tem
 
 These inputs exist on `vdndDroppable` and on `vdnd-sortable-list`:
 
-- **`disabled`** — the droppable is skipped as a target: pointer hit-testing falls through to whatever enabled droppable is underneath, and keyboard ArrowLeft/ArrowRight skip it. Releasing over it emits no `(drop)`; `(dragEnd)` fires with `destinationIndex: null`. Its items can still be dragged out (disable the draggables too for a read-only list). It gets `vdnd-droppable-disabled`.
+- **`disabled`** — the droppable is skipped as a target: pointer hit-testing falls through to whatever enabled droppable is underneath, and keyboard ArrowLeft/ArrowRight skip it. Releasing over it emits no `(itemDrop)`; `(dragEnd)` fires with `destinationIndex: null`. Its items can still be dragged out (disable the draggables too for a read-only list). It gets `vdnd-droppable-disabled`.
 - **Hidden droppables** (`display: none` or `visibility: hidden` on it or an ancestor, or zero size) are skipped the same way, also when hidden or shown mid-drag.
-- **Accepting only some items:** there is no enter predicate, and returning early from `(drop)` still lets the list open a placeholder slot during the drag (a drop that then does not happen). Bind `disabled` from the drag state instead; it is read on every hit-test, so a change mid-drag applies from the next frame:
+- **Accepting only some items:** there is no enter predicate, and returning early from `(itemDrop)` still lets the list open a placeholder slot during the drag (a drop that then does not happen). Bind `disabled` from the drag state instead; it is read on every hit-test, so a change mid-drag applies from the next frame:
 
   ```typescript
   readonly #dragState = inject(DragStateService);
@@ -441,8 +441,8 @@ The config is read each time an animation starts, so getters can switch it at ru
 
 **Drop animation** — with the same config, on drop or cancel the preview stays up (class `vdnd-drag-preview-dropping`) and glides onto the item's final position, while the item stays invisible until it lands:
 
-- Purely visual: `drop` and `dragEnd` still fire immediately, and a new drag cuts it short.
-- It lands on the item as rendered after your `(drop)` handler, so commit the move synchronously (`moveItem()` / `reorderItems()`). If you commit later, the preview glides back to the old slot. If the item is not rendered or is scrolled out of view, the preview fades out in place.
+- Purely visual: `itemDrop` and `dragEnd` still fire immediately, and a new drag cuts it short.
+- It lands on the item as rendered after your `(itemDrop)` handler, so commit the move synchronously (`moveItem()` / `reorderItems()`). If you commit later, the preview glides back to the old slot. If the item is not rendered or is scrolled out of view, the preview fades out in place.
 - Set `dropDuration: 0` to keep shift animations only.
 
 **Rows with `animate.leave` or `animate.enter` (Angular limitation):** the lists move row views when items change order, and Angular replays a moved view's leave and enter animations; before Angular 21.2.1 it also removes a moved row with `animate.leave`. Turn the animations off from `(dragStart)` until the drop has rendered: see [guides](references/guides.md#rows-with-animateleave-or-animateenter) for the workaround and the version details.
@@ -498,10 +498,10 @@ Useful signals: `isDragging`, `draggedItem`, `draggedItemId`, `sourceDroppableId
 |---|---|---|
 | `(dragStart)` | `DragStartEvent` | `vdndDraggable` |
 | `(dragEnd)` | `DragEndEvent` | `vdndDraggable` — after every drag, dropped or not |
-| `(drop)` | `DropEvent` | `vdndDroppable`, `vdnd-sortable-list` — destination only |
+| `(itemDrop)` | `DropEvent` | `vdndDroppable`, `vdnd-sortable-list` — destination only |
 | `(placeholderMove)` | `PlaceholderMoveEvent` | `vdndDroppable`, `vdnd-sortable-list` — each placeholder move within that list |
 
-On release, `(dragEnd)` fires first, then `(drop)` on the destination, both before the next render.
+On release, `(dragEnd)` fires first, then `(itemDrop)` on the destination, both before the next render.
 
 `DragEndEvent.destinationIndex` is `null` when nothing was dropped. Branch on `destinationIndex === null` to detect "no drop"; `cancelled` is `true` only in the first of these cases:
 
@@ -536,7 +536,7 @@ On release, `(dragEnd)` fires first, then `(drop)` on the destination, both befo
 
 - **Shadow DOM:** lists, items and the preview work inside open shadow roots (closed ones are not supported). Keep each `vdndDraggable` in the same DOM tree as its list (on a shadow-DOM row component, put it on the host element). See [guides](references/guides.md#shadow-dom).
 - **Testing:** unit-test the drop handler with a plain `DropEvent` object. Test drags in a real browser with Vitest Browser Mode, Playwright, or Cypress. Find items and lists by `[data-draggable-id]` and `[data-droppable-id]`. Keyboard drags are the simplest to script. See [guides](references/guides.md#testing).
-- **Migrating from `@angular/cdk/drag-drop`:** the list renders the rows (no `@for` of `cdkDrag`), lists exchange items by `vdndGroup` name, IDs are strings, `lockAxis` is inverted, there is no enter predicate (bind `disabled`), and `(drop)` fires on the destination list only. Full mapping of inputs, events, helpers and CSS classes: [guides](references/guides.md#migrating-from-angular-cdk-drag-drop).
+- **Migrating from `@angular/cdk/drag-drop`:** the list renders the rows (no `@for` of `cdkDrag`), lists exchange items by `vdndGroup` name, IDs are strings, `lockAxis` is inverted, there is no enter predicate (bind `disabled`), and `(itemDrop)` fires on the destination list only. Full mapping of inputs, events, helpers and CSS classes: [guides](references/guides.md#migrating-from-angular-cdk-drag-drop).
 
 ## Troubleshooting
 
@@ -548,7 +548,7 @@ On release, `(dragEnd)` fires first, then `(drop)` on the destination, both befo
 | Drag cancels when the dragged item scrolls out of view, or dynamic heights are wrong | `vdndDraggable` ID ≠ `itemIdFn` value (rule 1) |
 | Drops land a row or more off, worse further down | Rows are not exactly `itemHeight` tall (rule 8) |
 | Items in other lists disappear while dragging | Duplicate draggable IDs across lists (rule 2) |
-| Cannot drop into another list | The lists share no group (`vdndGroup` missing, or its directive not imported: rule 7), or that list has no `(drop)` handler (rule 6) |
+| Cannot drop into another list | The lists share no group (`vdndGroup` missing, or its directive not imported: rule 7), or that list has no `(itemDrop)` handler (rule 6) |
 | Drop fires but the arrays don't change | `moveItem` keys don't match the `droppableId`s |
 | A gap stays where the item was | `vdndDraggable` is nested inside a wrapper element (rule 5) |
 | A row shows out of place or at the wrong height after an `@if` in its template switches | The `@if` swaps the template's root element (rule 5) — put it inside the root element |

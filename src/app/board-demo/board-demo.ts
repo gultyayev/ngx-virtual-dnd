@@ -58,7 +58,7 @@ const createColumn = (number: number): Column => ({
         @for (column of columns(); track column.id) {
           <section class="bd-column">
             <h2 class="bd-name">{{ column.name }}</h2>
-            <div class="bd-cards" [vdndDroppable]="column.id" (drop)="onDrop($event)">
+            <div class="bd-cards" [vdndDroppable]="column.id" (itemDrop)="onDrop($event)">
               @for (card of column.cards; track card.id) {
                 <div class="item" [vdndDraggable]="card.id">
                   <div class="item-inner">

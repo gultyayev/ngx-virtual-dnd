@@ -21,7 +21,7 @@ This page builds a sortable list of 1,000 tasks.
 
 1. **`[vdndDraggable]="task.id"`** makes each row draggable. The ID must equal what `itemIdFn` returns for that item, and it must sit on the template's root element.
 2. **`<vdnd-sortable-list>`** renders the visible rows. Its list ID is generated automatically. Give it a `droppableId` if you need to address the list by name. `itemHeight` is the row height in pixels and `containerHeight` is the height of the scroll area.
-3. **`(drop)`** fires when an item is dropped. The library never changes your data. `reorderItems()` applies the move to the `tasks` signal.
+3. **`(itemDrop)`** fires when an item is dropped. The library never changes your data. `reorderItems()` applies the move to the `tasks` signal.
 4. **`<vdnd-drag-preview />`** renders the element that follows the pointer. Place it once, anywhere in the template.
 
 :::tip Keyboard support is built in

@@ -9,10 +9,10 @@ description: DragStartEvent, DropEvent, DragEndEvent and PlaceholderMoveEvent.
 | ------------------- | ---------------------- | --------------------------------------------------------------------------------- |
 | `(dragStart)`       | `DragStartEvent`       | `vdndDraggable`                                                                   |
 | `(dragEnd)`         | `DragEndEvent`         | `vdndDraggable`, after every drag, dropped or not                                 |
-| `(drop)`            | `DropEvent`            | `vdndDroppable` and `<vdnd-sortable-list>`, on the destination only               |
+| `(itemDrop)`        | `DropEvent`            | `vdndDroppable` and `<vdnd-sortable-list>`, on the destination only               |
 | `(placeholderMove)` | `PlaceholderMoveEvent` | `vdndDroppable` and `<vdnd-sortable-list>`, each time the placeholder moves in it |
 
-On release, `(dragEnd)` fires first, then `(drop)` on the destination, both before the next render.
+On release, `(dragEnd)` fires first, then `(itemDrop)` on the destination, both before the next render.
 
 `DragStartEvent.sourceIndex` records the item's position at pickup. If the source list changes during the drag, `DragEndEvent.sourceIndex` and `DropEvent.source.index` report the item's last tracked position in that list. All indexes are zero-based.
 
@@ -79,7 +79,7 @@ interface DragEndEvent {
 - the item was released over a disabled droppable
 - a keyboard drag was dropped into a list disabled or hidden after the drag moved into it
 
-A non-null value means a `drop` event fired on the destination. `cancelled` is `true` only in the first case, so check `destinationIndex === null` to detect "no drop".
+A non-null value means an `itemDrop` event fired on the destination. `cancelled` is `true` only in the first case, so check `destinationIndex === null` to detect "no drop".
 
 ## PlaceholderMoveEvent
 

@@ -87,13 +87,13 @@ class OwnScrollDirective implements VdndScrollContainer {
             [scrollInsetTop]="covered()"
             [itemIdFn]="idOf"
             [itemTemplate]="row"
-            (drop)="onDrop($event)"
+            (itemDrop)="onDrop($event)"
           />
         }
         @case ('vdnd-virtual-viewport') {
           <vdnd-virtual-viewport
             vdndDroppable="list"
-            (drop)="onDrop($event)"
+            (itemDrop)="onDrop($event)"
             [style.height.px]="height()"
             [itemHeight]="estimate()"
             [dynamicItemHeight]="measured()"
@@ -115,7 +115,7 @@ class OwnScrollDirective implements VdndScrollContainer {
             <vdnd-virtual-content
               vdndDroppable="list"
               style="overflow: hidden"
-              (drop)="onDrop($event)"
+              (itemDrop)="onDrop($event)"
               [itemHeight]="estimate()"
               [dynamicItemHeight]="measured()"
             >
@@ -129,7 +129,7 @@ class OwnScrollDirective implements VdndScrollContainer {
           <div
             vdndScrollable
             vdndDroppable="list"
-            (drop)="onDrop($event)"
+            (itemDrop)="onDrop($event)"
             style="overflow: auto"
             [style.height.px]="height()"
             [scrollInsetTop]="covered()"
@@ -150,7 +150,7 @@ class OwnScrollDirective implements VdndScrollContainer {
           <div
             vdndOwnScroll
             vdndDroppable="list"
-            (drop)="onDrop($event)"
+            (itemDrop)="onDrop($event)"
             style="height: 200px; overflow: auto"
           >
             <ng-container
@@ -168,7 +168,7 @@ class OwnScrollDirective implements VdndScrollContainer {
         @case ('rows that scroll themselves') {
           <div
             vdndDroppable="list"
-            (drop)="onDrop($event)"
+            (itemDrop)="onDrop($event)"
             style="overflow: auto"
             [style.height.px]="height()"
           >
@@ -183,7 +183,7 @@ class OwnScrollDirective implements VdndScrollContainer {
         }
         @case ('rows in a page that scrolls') {
           <div vdndScrollable style="overflow: auto" [style.height.px]="height()">
-            <div vdndDroppable="list" (drop)="onDrop($event)">
+            <div vdndDroppable="list" (itemDrop)="onDrop($event)">
               @for (row of rows(); track row.id) {
                 @if (placeholderIndex() === $index) {
                   <vdnd-placeholder [height]="slotHeight()" [style.margin-bottom.px]="gap()" />

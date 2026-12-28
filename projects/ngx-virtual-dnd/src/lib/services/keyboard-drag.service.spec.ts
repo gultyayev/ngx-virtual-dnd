@@ -38,13 +38,13 @@ class LiveLists {
       vdndDroppable="list"
       vdndGroup="g"
       (placeholderMove)="onMove($event)"
-      (drop)="onDrop($event)"
+      (itemDrop)="onDrop($event)"
     >
       @for (id of ids(); track id) {
         <div [vdndDraggable]="id"></div>
       }
     </div>
-    <div vdndDroppable="other" vdndGroup="g" (drop)="onDrop($event)">
+    <div vdndDroppable="other" vdndGroup="g" (itemDrop)="onDrop($event)">
       @for (id of otherIds(); track id) {
         <div [vdndDraggable]="id"></div>
       }
@@ -65,7 +65,7 @@ class PlainLiveLists extends LiveLists {}
       [itemIdFn]="idOf"
       [itemTemplate]="row"
       (placeholderMove)="onMove($event)"
-      (drop)="onDrop($event)"
+      (itemDrop)="onDrop($event)"
     />
     <vdnd-sortable-list
       droppableId="other"
@@ -75,7 +75,7 @@ class PlainLiveLists extends LiveLists {}
       [containerHeight]="600"
       [itemIdFn]="idOf"
       [itemTemplate]="row"
-      (drop)="onDrop($event)"
+      (itemDrop)="onDrop($event)"
     />
     <ng-template #row let-id>
       <div [vdndDraggable]="id"></div>

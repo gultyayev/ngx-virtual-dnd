@@ -47,7 +47,7 @@ const createTasks = (prefix: string, count: number): Task[] =>
           [containerHeight]="288"
           [itemIdFn]="taskId"
           [itemTemplate]="taskTpl"
-          (drop)="onDrop($event)"
+          (itemDrop)="onDrop($event)"
         />
       </section>
 
@@ -63,7 +63,7 @@ const createTasks = (prefix: string, count: number): Task[] =>
           [containerHeight]="288"
           [itemIdFn]="taskId"
           [itemTemplate]="taskTpl"
-          (drop)="onDrop($event)"
+          (itemDrop)="onDrop($event)"
         />
       </section>
     </div>
@@ -77,7 +77,7 @@ export class MultipleListsExampleComponent {
 
   readonly taskId = (task: Task): string => task.id;
 
-  // (drop) fires on the destination list only, so both lists bind it.
+  // (itemDrop) fires on the destination list only, so both lists bind it.
   onDrop(event: DropEvent): void {
     moveItem(event, { todo: this.todo, done: this.done });
   }

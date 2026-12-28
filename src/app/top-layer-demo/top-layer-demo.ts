@@ -21,7 +21,7 @@ const COLORS = ['rgb(255, 0, 0)', 'rgb(0, 160, 0)', 'rgb(0, 0, 255)', 'rgb(255, 
   imports: [DraggableDirective, DroppableDirective, DroppableGroupDirective],
   template: `
     <div class="listcard" [vdndGroup]="name()">
-      <div class="list" [vdndDroppable]="name()" (drop)="onDrop($event)">
+      <div class="list" [vdndDroppable]="name()" (itemDrop)="onDrop($event)">
         @for (task of tasks(); track task.id) {
           <div class="item" [vdndDraggable]="task.id">
             <div class="item-inner">

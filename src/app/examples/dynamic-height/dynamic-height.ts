@@ -37,7 +37,7 @@ const SENTENCE = 'Rows are measured with a ResizeObserver as they render. ';
       [containerHeight]="336"
       [itemIdFn]="noteId"
       [itemTemplate]="noteTpl"
-      (drop)="onDrop($event)"
+      (itemDrop)="onDrop($event)"
     />
 
     <vdnd-drag-preview />

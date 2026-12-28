@@ -57,7 +57,7 @@ interface Item {
       <div class="cols" vdndGroup="midmount">
         <section class="col">
           <h2>Source</h2>
-          <div class="list" vdndDroppable="source" (drop)="onDrop($event)">
+          <div class="list" vdndDroppable="source" (itemDrop)="onDrop($event)">
             @for (item of source(); track item.id) {
               <div class="item" [vdndDraggable]="item.id" [vdndDraggableData]="item">
                 <span data-testid="item-text">{{ item.name }}</span>
@@ -69,7 +69,7 @@ interface Item {
         @if (showTarget()) {
           <section class="col">
             <h2>Target</h2>
-            <div class="list target-list" vdndDroppable="target" (drop)="onDrop($event)">
+            <div class="list target-list" vdndDroppable="target" (itemDrop)="onDrop($event)">
               @for (item of target(); track item.id) {
                 <div class="item" [vdndDraggable]="item.id" [vdndDraggableData]="item">
                   <span data-testid="item-text">{{ item.name }}</span>

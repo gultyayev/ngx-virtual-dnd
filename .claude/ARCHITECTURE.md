@@ -18,7 +18,7 @@ A drag moves between index spaces that are all plain numbers. Name the space in 
 Example: `[A, B, C, D]`, dragging B (source 1) to the end. Placeholder index 4, insertion index 3.
 
 - `insertionToPlaceholderIndex`: a slot at or after the source in its own list is one further on. Keyboard targets and the probe of a list whose rows close up over the hidden source use it.
-- `placeholderToInsertionIndex`: the reverse, for `dragEnd`, `drop` and `placeholderMove`.
+- `placeholderToInsertionIndex`: the reverse, for `dragEnd`, `itemDrop` and `placeholderMove`.
 - `followInsertionIndex`: where a slot goes when its list's items change, so it stays between the same ones. Only a keyboard drag's slot: a pointer is hit-tested again.
 - A strategy with the source excluded (`setExcludedIndex`) maps its offsets back onto the list as it is: its `findIndexAtOffset` returns a placeholder index already. Before the exclusion applies (the first frames of a drag) it doesn't, which `calculatePlaceholderIndex` detects.
 

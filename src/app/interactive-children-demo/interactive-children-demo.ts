@@ -47,7 +47,7 @@ interface Row {
         <div class="list-hd">
           <span class="list-title">Rows</span>
         </div>
-        <div class="list icd-list" vdndDroppable="rows" (drop)="onDrop($event)">
+        <div class="list icd-list" vdndDroppable="rows" (itemDrop)="onDrop($event)">
           @for (row of rows(); track row.id) {
             <div class="item" [vdndDraggable]="row.id">
               <div class="item-inner">
@@ -105,7 +105,7 @@ interface Row {
           <span class="list-title">Blocks in an editor</span>
         </div>
         <div contenteditable="true" data-testid="editor">
-          <div class="list icd-list" vdndDroppable="blocks" (drop)="onBlockDrop($event)">
+          <div class="list icd-list" vdndDroppable="blocks" (itemDrop)="onBlockDrop($event)">
             @for (block of blocks(); track block.id) {
               <div class="item" [vdndDraggable]="block.id">
                 <div class="item-inner">
@@ -121,7 +121,7 @@ interface Row {
         <div class="list-hd">
           <span class="list-title">Button rows</span>
         </div>
-        <div class="list icd-list" vdndDroppable="buttons" (drop)="onButtonDrop($event)">
+        <div class="list icd-list" vdndDroppable="buttons" (itemDrop)="onButtonDrop($event)">
           @for (button of buttons(); track button.id) {
             <button type="button" class="item icd-button-row" [vdndDraggable]="button.id">
               <span class="item-inner">
@@ -139,7 +139,7 @@ interface Row {
         <div
           class="list icd-list"
           vdndDroppable="editable-blocks"
-          (drop)="onEditableBlockDrop($event)"
+          (itemDrop)="onEditableBlockDrop($event)"
         >
           @for (block of editableBlocks(); track block.id) {
             <div

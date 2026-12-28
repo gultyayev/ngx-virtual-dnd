@@ -32,7 +32,7 @@ interface Task {
       [containerHeight]="336"
       [itemIdFn]="taskId"
       [itemTemplate]="taskTpl"
-      (drop)="onDrop($event)"
+      (itemDrop)="onDrop($event)"
     />
 
     <!-- Rendered instead of a clone of the row. Style it globally: it lives under <body> -->

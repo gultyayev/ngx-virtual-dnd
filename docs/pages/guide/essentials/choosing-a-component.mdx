@@ -25,7 +25,7 @@ The default. One element combines the droppable, the virtual scroller and the pl
   [containerHeight]="400"
   [itemIdFn]="taskId"
   [itemTemplate]="taskTpl"
-  (drop)="onDrop($event)"
+  (itemDrop)="onDrop($event)"
 />
 ```
 
@@ -38,7 +38,7 @@ Put `vdndDroppable` on your own element and place `<vdnd-virtual-scroll>` inside
   <div class="row" [vdndDraggable]="task.id">{{ task.title }}</div>
 </ng-template>
 
-<div class="panel" vdndDroppable (drop)="onDrop($event)">
+<div class="panel" vdndDroppable (itemDrop)="onDrop($event)">
   <vdnd-virtual-scroll
     [items]="tasks()"
     [itemHeight]="48"
@@ -60,7 +60,7 @@ When the list scrolls together with the page, headers and footers, the scroll co
 `<vdnd-virtual-viewport>` is a lower-level building block: a self-scrolling container for `*vdndVirtualFor` that positions all rows with a single transform. Children inherit `itemHeight` and `dynamicItemHeight` from it. For drag and drop, put `vdndDroppable` on the viewport itself; `*vdndVirtualFor` inherits its ID.
 
 ```angular-html
-<vdnd-virtual-viewport class="viewport" vdndDroppable [itemHeight]="48" (drop)="onDrop($event)">
+<vdnd-virtual-viewport class="viewport" vdndDroppable [itemHeight]="48" (itemDrop)="onDrop($event)">
   <ng-container *vdndVirtualFor="let task of tasks(); itemIdFn: taskId">
     <div class="row" [vdndDraggable]="task.id">{{ task.title }}</div>
   </ng-container>

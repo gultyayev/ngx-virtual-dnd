@@ -39,7 +39,7 @@ With ngx-virtual-dnd:
   [containerHeight]="400"
   [itemIdFn]="taskId"
   [itemTemplate]="taskTpl"
-  (drop)="onDrop($event)"
+  (itemDrop)="onDrop($event)"
 />
 
 <vdnd-drag-preview />
@@ -89,7 +89,7 @@ The differences that matter:
 
 | Angular CDK                                   | ngx-virtual-dnd                                                                                  |
 | --------------------------------------------- | ------------------------------------------------------------------------------------------------ |
-| `(cdkDropListDropped)`                        | `(drop)`, on the destination list only                                                           |
+| `(cdkDropListDropped)`                        | `(itemDrop)`, on the destination list only                                                       |
 | `(cdkDragStarted)`, `(cdkDragEnded)`          | `(dragStart)`, `(dragEnd)` on the draggable                                                      |
 | `(cdkDropListSorted)`                         | `(placeholderMove)`                                                                              |
 | `(cdkDropListEntered)`, `(cdkDropListExited)` | No output. Read `activeDroppableId()` from `DragStateService`, or style `.vdnd-droppable-active` |
@@ -107,7 +107,7 @@ The differences that matter:
 
 The indexes mean the same as in the CDK: remove the item at `source.index`, then insert it at `destination.index`.
 
-Releasing outside every list emits no `(drop)` at all. `(dragEnd)` reports it with `destinationIndex: null`.
+Releasing outside every list emits no `(itemDrop)` at all. `(dragEnd)` reports it with `destinationIndex: null`.
 
 ### Helpers
 

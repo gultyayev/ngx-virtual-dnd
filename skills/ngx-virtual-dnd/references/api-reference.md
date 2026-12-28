@@ -47,7 +47,7 @@ High-level component combining droppable, virtual scroll, and placeholder. Defau
 
 | Output | Type | Description |
 |--------|------|-------------|
-| `drop` | `DropEvent` | Item dropped into this list (fires on the destination list only) |
+| `itemDrop` | `DropEvent` | Item dropped into this list (fires on the destination list only) |
 | `placeholderMove` | `PlaceholderMoveEvent` | Placeholder moved within this list during a drag (every item displacement) |
 
 **Public Methods** (access via `viewChild(VirtualSortableListComponent)`):
@@ -241,7 +241,7 @@ Marks an element as a drop target.
 |-------|------|---------|----------|-------------|
 | `vdndDroppable` | `string` | generated | No | Bare attribute or a unique list ID |
 | `vdndDroppableData` | `unknown` | `undefined` | No | Custom data (available in `DropDestination.data`) |
-| `disabled` | `boolean` | `false` | No | Disable dropping. Excluded from pointer hit-testing and keyboard cross-list navigation; releasing over it fires no `drop` and yields `dragEnd` with `destinationIndex: null` |
+| `disabled` | `boolean` | `false` | No | Disable dropping. Excluded from pointer hit-testing and keyboard cross-list navigation; releasing over it fires no `itemDrop` and yields `dragEnd` with `destinationIndex: null` |
 | `autoScrollEnabled` | `boolean` | `true` | No | Enable edge auto-scrolling |
 | `autoScrollConfig` | `Partial<AutoScrollConfig>` | `{}` | No | Auto-scroll configuration |
 | `constrainToContainer` | `boolean` | `false` | No | Clamp drag preview and drop position to the nearest `vdndScrollable` ancestor (or this element) |
@@ -250,7 +250,7 @@ Marks an element as a drop target.
 
 | Output | Type | Description |
 |--------|------|-------------|
-| `drop` | `DropEvent` | Item dropped into this droppable (destination only; at release, right after the item's `dragEnd`) |
+| `itemDrop` | `DropEvent` | Item dropped into this droppable (destination only; at release, right after the item's `dragEnd`) |
 | `placeholderMove` | `PlaceholderMoveEvent` | Placeholder moved within this droppable during a drag (every item displacement) |
 
 **Public Methods** (for a droppable that is its own scroll container; access via `viewChild(DroppableDirective)`):
@@ -419,7 +419,7 @@ interface DragEndEvent {
 - a release outside every droppable, or over a disabled one;
 - a keyboard drop into a droppable disabled or hidden (`display: none`, `visibility: hidden`) after the drag moved into it.
 
-A non-`null` value pairs with a `drop` event on the destination. `cancelled` is `true` only in the first case, so branch on `destinationIndex === null` to detect "no drop".
+A non-`null` value pairs with an `itemDrop` event on the destination. `cancelled` is `true` only in the first case, so branch on `destinationIndex === null` to detect "no drop".
 
 ### PlaceholderMoveEvent
 
@@ -788,7 +788,7 @@ interface VdndAnimationConfig {
 Provided by: the consumer (opt-in), app-wide or per component subtree (it is resolved through the element injector). Values are read each time an animation starts, so getters can toggle it at runtime. Skipped under `prefers-reduced-motion: reduce`. When present:
 
 - items displaced by the placeholder slide via a `translate` animation in `vdnd-virtual-scroll` / `vdnd-sortable-list` and `*vdndVirtualFor` lists, including into the committed order when the drag ends (item `transform`s are preserved; an item's own `translate` makes the effect additive and main-thread);
-- on drop or cancel, `DragPreviewComponent` keeps the preview up (class `vdnd-drag-preview-dropping`) and glides it onto the item's rendered position after the `drop` handler ran (fading out in place if the item is not visible), hiding the real item until it lands. Events are not delayed, and a new drag cancels it.
+- on drop or cancel, `DragPreviewComponent` keeps the preview up (class `vdnd-drag-preview-dropping`) and glides it onto the item's rendered position after the `itemDrop` handler ran (fading out in place if the item is not visible), hiding the real item until it lands. Events are not delayed, and a new drag cancels it.
 
 ---
 

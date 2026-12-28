@@ -257,7 +257,7 @@ export class DragStateService {
 
   /**
    * End the drag operation and reset state (normal drop), then deliver the drop: the target
-   * droppable (`activeDroppableId`) emits `drop` before this returns.
+   * droppable (`activeDroppableId`) emits `itemDrop` before this returns.
    */
   endDrag(): void {
     // Only a drag in progress ends. Again (e.g. from a drop handler) it would overwrite the

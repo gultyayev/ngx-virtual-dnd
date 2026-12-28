@@ -45,7 +45,7 @@ if (!customElements.get('test-shadow-input')) {
       [vdndDroppable]="listId()"
       vdndGroup="test-group"
       style="height: 400px; overflow: auto; padding-top: 20px; row-gap: 10px;"
-      (drop)="onDrop($event)"
+      (itemDrop)="onDrop($event)"
     >
       <div data-draggable-id="preceding-item-1"></div>
       <div data-draggable-id="preceding-item-2"></div>
@@ -110,7 +110,7 @@ class TestHostComponent {
 
   onDrop(event: DropEvent): void {
     this.dropEvents.push(event);
-    this.endOutputs.push('drop');
+    this.endOutputs.push('itemDrop');
   }
 }
 
@@ -151,7 +151,7 @@ class ViewportRowsHostComponent {
 // A plain list whose draggables are each wrapped in a row element, one row holding a nested list
 @Component({
   template: `
-    <div vdndDroppable="wrapped-list" vdndGroup="test-group" (drop)="dropEvents.push($event)">
+    <div vdndDroppable="wrapped-list" vdndGroup="test-group" (itemDrop)="dropEvents.push($event)">
       <div>
         <div vdndDraggable="one">
           One
@@ -177,12 +177,12 @@ class WrappedRowsHostComponent {
 // Two plain lists of the same items, whose rows follow the items or stay in place as they change
 @Component({
   template: `
-    <div vdndDroppable="by-item" vdndGroup="test-group" (drop)="dropEvents.push($event)">
+    <div vdndDroppable="by-item" vdndGroup="test-group" (itemDrop)="dropEvents.push($event)">
       @for (id of ids(); track id) {
         <div [vdndDraggable]="id" (dragEnd)="dragEndEvents.push($event)"></div>
       }
     </div>
-    <div vdndDroppable="by-index" vdndGroup="test-group" (drop)="dropEvents.push($event)">
+    <div vdndDroppable="by-index" vdndGroup="test-group" (itemDrop)="dropEvents.push($event)">
       @for (id of ids(); track $index) {
         <div [vdndDraggable]="id" (dragEnd)="dragEndEvents.push($event)"></div>
       }
@@ -199,7 +199,11 @@ class LiveListsHostComponent {
 // A plain list that renders the public placeholder among its items (always, or while dragging)
 @Component({
   template: `
-    <div vdndDroppable="placeholder-list" vdndGroup="test-group" (drop)="dropEvents.push($event)">
+    <div
+      vdndDroppable="placeholder-list"
+      vdndGroup="test-group"
+      (itemDrop)="dropEvents.push($event)"
+    >
       <div vdndDraggable="first" style="height: 50px">First</div>
       @if (alwaysShowPlaceholder() || dragState.isDragging()) {
         <vdnd-placeholder [height]="50" />
@@ -2546,7 +2550,7 @@ describe('DraggableDirective', () => {
         new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }),
       );
 
-      expect(component.endOutputs).toEqual(['dragEnd', 'drop']);
+      expect(component.endOutputs).toEqual(['dragEnd', 'itemDrop']);
       expect(component.dropEvents[0]).toEqual(
         expect.objectContaining({
           source: expect.objectContaining({ draggableId: 'test-item', droppableId: 'test-list' }),

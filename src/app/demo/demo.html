@@ -324,7 +324,7 @@
                 [itemTemplate]="simplifiedItemTpl"
                 [constrainToContainer]="constrainToContainer()"
                 [recycleRows]="recycleRows"
-                (drop)="onDropSimplified($event)"
+                (itemDrop)="onDropSimplified($event)"
               />
             </div>
           </div>
@@ -347,7 +347,7 @@
                 [itemTemplate]="simplifiedItemTpl"
                 [constrainToContainer]="constrainToContainer()"
                 [recycleRows]="recycleRows"
-                (drop)="onDropSimplified($event)"
+                (itemDrop)="onDropSimplified($event)"
               />
             </div>
           </div>
@@ -395,7 +395,7 @@
               class="list"
               vdndDroppable="list-1"
               [constrainToContainer]="constrainToContainer()"
-              (drop)="onDrop($event)"
+              (itemDrop)="onDrop($event)"
             >
               <vdnd-virtual-scroll
                 class="virtual-scroll-container"
@@ -423,7 +423,7 @@
               vdndDroppable="list-2"
               [disabled]="list2DroppableDisabled()"
               [constrainToContainer]="constrainToContainer()"
-              (drop)="onDrop($event)"
+              (itemDrop)="onDrop($event)"
             >
               <vdnd-virtual-scroll
                 class="virtual-scroll-container"

@@ -63,7 +63,7 @@ const createRows = (prefix: string, name: string, count: number): Row[] =>
             vdndDroppable="column"
             [constrainToContainer]="constrain"
             data-testid="nested-column"
-            (drop)="onDrop($event)"
+            (itemDrop)="onDrop($event)"
           >
             <ng-container *vdndVirtualFor="let row of column(); itemHeight: 50; itemIdFn: rowId">
               <div class="item" [vdndDraggable]="row.id" [vdndDraggableData]="row">
@@ -83,7 +83,7 @@ const createRows = (prefix: string, name: string, count: number): Row[] =>
             [itemIdFn]="rowId"
             [itemTemplate]="rowTpl"
             [constrainToContainer]="constrain"
-            (drop)="onDrop($event)"
+            (itemDrop)="onDrop($event)"
           />
           <div class="ns-filler">Content below the lists</div>
         </div>
@@ -101,7 +101,7 @@ const createRows = (prefix: string, name: string, count: number): Row[] =>
             [constrainToContainer]="constrain"
             [scrollInsetTop]="40"
             [scrollInsetBottom]="30"
-            (drop)="onDrop($event)"
+            (itemDrop)="onDrop($event)"
           />
           <div class="ns-overlay-footer" data-testid="side-overlay-footer">Overlaid footer</div>
         </div>
@@ -123,7 +123,7 @@ const createRows = (prefix: string, name: string, count: number): Row[] =>
         data-testid="plain-scroller"
       >
         <header class="ns-plain-header" data-testid="plain-header">Plain list header</header>
-        <div vdndDroppable="plain" [constrainToContainer]="constrain" (drop)="onDrop($event)">
+        <div vdndDroppable="plain" [constrainToContainer]="constrain" (itemDrop)="onDrop($event)">
           @for (row of plain(); track row.id) {
             <div class="item" [vdndDraggable]="row.id" [vdndDraggableData]="row">
               <div class="item-inner">

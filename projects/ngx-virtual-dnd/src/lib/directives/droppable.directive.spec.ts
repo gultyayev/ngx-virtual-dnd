@@ -31,7 +31,7 @@ import { DraggedItem, DropEvent, PlaceholderMoveEvent } from '../models/drag-dro
       [autoScrollEnabled]="autoScrollEnabled()"
       [autoScrollConfig]="autoScrollConfig()"
       style="height: 300px; overflow: auto;"
-      (drop)="onDrop($event)"
+      (itemDrop)="onDrop($event)"
       (placeholderMove)="onPlaceholderMove($event)"
     >
       @for (item of items; track item.id) {
@@ -123,10 +123,10 @@ class ExtendedDroppableHostComponent {}
 @Component({
   template: `
     @for (list of lists(); track list.rev) {
-      <div [vdndDroppable]="list.id" vdndGroup="test-group" (drop)="onDrop($event)"></div>
+      <div [vdndDroppable]="list.id" vdndGroup="test-group" (itemDrop)="onDrop($event)"></div>
     }
     @if (showLate()) {
-      <div vdndDroppable="late-list" vdndGroup="test-group" (drop)="onDrop($event)"></div>
+      <div vdndDroppable="late-list" vdndGroup="test-group" (itemDrop)="onDrop($event)"></div>
     }
   `,
   imports: [DroppableDirective, DroppableGroupDirective],
@@ -150,7 +150,7 @@ class RecreatingDroppableHostComponent {
 @Component({
   template: `
     @if (dragState.isDragging()) {
-      <div vdndDroppable="trash" vdndGroup="test-group" (drop)="onDrop($event)"></div>
+      <div vdndDroppable="trash" vdndGroup="test-group" (itemDrop)="onDrop($event)"></div>
     }
   `,
   imports: [DroppableDirective, DroppableGroupDirective],
@@ -171,13 +171,13 @@ class DragOnlyDropZoneHostComponent {
       vdndDroppable="dup-list"
       vdndGroup="test-group"
       [vdndDroppableData]="'first'"
-      (drop)="onDrop($event)"
+      (itemDrop)="onDrop($event)"
     ></div>
     <div
       vdndDroppable="dup-list"
       vdndGroup="test-group"
       [vdndDroppableData]="'second'"
-      (drop)="onDrop($event)"
+      (itemDrop)="onDrop($event)"
     ></div>
   `,
   imports: [DroppableDirective, DroppableGroupDirective],
@@ -566,9 +566,17 @@ describe('DroppableDirective', () => {
       });
     });
 
+    it('does not take a file dropped on the list for an item', () => {
+      const list = fixture.debugElement.query(By.directive(DroppableDirective));
+
+      list.nativeElement.dispatchEvent(new DragEvent('drop', { bubbles: true }));
+
+      expect(component.dropEvents).toEqual([]);
+    });
+
     it('lets the drop handler see the drag as over', () => {
       let draggingDuringDrop: boolean | null = null;
-      directive.drop.subscribe(() => (draggingDuringDrop = dragStateService.isDragging()));
+      directive.itemDrop.subscribe(() => (draggingDuringDrop = dragStateService.isDragging()));
       dragOntoFrom('test-list', () => fixture.detectChanges());
 
       dragStateService.endDrag();

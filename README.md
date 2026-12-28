@@ -58,7 +58,7 @@ interface Task {
       [containerHeight]="400"
       [itemIdFn]="taskId"
       [itemTemplate]="taskTpl"
-      (drop)="onDrop($event)"
+      (itemDrop)="onDrop($event)"
     />
 
     <vdnd-drag-preview />

@@ -122,7 +122,7 @@ function createRows(prefix: string, label: string, count: number): Row[] {
           <div class="list-hd">
             <span class="list-title">Plain rows</span>
           </div>
-          <div vdndDroppable="plain-rows" (drop)="onPlainDrop($event)">
+          <div vdndDroppable="plain-rows" (itemDrop)="onPlainDrop($event)">
             @for (row of plainRows(); track row.id) {
               <div
                 class="item"

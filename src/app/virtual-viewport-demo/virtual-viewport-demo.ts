@@ -84,7 +84,7 @@ function createRows(prefix: string, label: string, count: number): Row[] {
               [itemHeight]="50"
               [scrollInsetTop]="insets ? 40 : 0"
               [scrollInsetBottom]="insets ? 30 : 0"
-              (drop)="onDrop($event)"
+              (itemDrop)="onDrop($event)"
             >
               <ng-container *vdndVirtualFor="let row of tasks(); itemIdFn: rowId">
                 <div class="item" [vdndDraggable]="row.id" [vdndDraggableData]="row">
@@ -112,7 +112,7 @@ function createRows(prefix: string, label: string, count: number): Row[] {
             vdndDroppable="viewport-b"
             [itemHeight]="50"
             [contentOffset]="contentOffset"
-            (drop)="onDrop($event)"
+            (itemDrop)="onDrop($event)"
           >
             <ng-container *vdndVirtualFor="let row of backlog(); itemIdFn: rowId">
               <div class="item" [vdndDraggable]="row.id" [vdndDraggableData]="row">

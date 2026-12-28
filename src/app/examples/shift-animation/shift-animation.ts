@@ -40,7 +40,7 @@ interface Task {
       [containerHeight]="288"
       [itemIdFn]="taskId"
       [itemTemplate]="taskTpl"
-      (drop)="onDrop($event)"
+      (itemDrop)="onDrop($event)"
       (placeholderMove)="onPlaceholderMove($event)"
     />
 

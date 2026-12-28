@@ -102,7 +102,7 @@ The library does not make announcements itself, so wording and translations stay
       [containerHeight]="400"
       [itemIdFn]="taskId"
       [itemTemplate]="taskTpl"
-      (drop)="onDrop($event)"
+      (itemDrop)="onDrop($event)"
       (placeholderMove)="onPlaceholderMove($event)"
     />
 

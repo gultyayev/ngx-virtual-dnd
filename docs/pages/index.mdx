@@ -68,7 +68,7 @@ Only the rows on screen are in the DOM. Drops arrive as events, and a helper app
   [containerHeight]="336"
   [itemIdFn]="taskId"
   [itemTemplate]="taskTpl"
-  (drop)="onDrop($event)"
+  (itemDrop)="onDrop($event)"
 />
 
 <vdnd-drag-preview />

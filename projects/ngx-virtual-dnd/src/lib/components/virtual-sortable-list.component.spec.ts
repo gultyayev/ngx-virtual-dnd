@@ -29,12 +29,12 @@ const ITEMS: Item[] = [{ id: 'a' }, { id: 'b' }, { id: 'c' }, { id: 'd' }];
       [containerHeight]="200"
       [itemIdFn]="getId"
       [itemTemplate]="tpl"
-      (drop)="drops.push($event)"
+      (itemDrop)="drops.push($event)"
     />
     <ng-template #tpl let-item>
       <div [vdndDraggable]="item.id">{{ item.id }}</div>
     </ng-template>
-    <div vdndDroppable vdndGroup="g" (drop)="drops.push($event)"></div>
+    <div vdndDroppable vdndGroup="g" (itemDrop)="drops.push($event)"></div>
   `,
 })
 class AnonymousLists {
@@ -84,7 +84,7 @@ class SilentHostComponent {
       [containerHeight]="200"
       [itemIdFn]="getId"
       [itemTemplate]="tpl"
-      (drop)="drops.push($event)"
+      (itemDrop)="drops.push($event)"
       (placeholderMove)="moves.push($event)"
     />
     <ng-template #tpl let-item>

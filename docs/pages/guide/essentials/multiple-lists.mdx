@@ -16,7 +16,7 @@ Lists that share a **group** exchange items. Drag a row from one column to the o
 Three details make this work:
 
 - **Both lists are in one group**, here the `vdndGroup` element around them. Lists with no common element each take it: `<vdnd-sortable-list vdndGroup="board">`.
-- **Both lists bind `(drop)`.** The event fires on the destination list only, so a list without a handler silently rejects items.
+- **Both lists bind `(itemDrop)`.** The event fires on the destination list only, so a list without a handler silently rejects items.
 - Give each list a unique `droppableId` when using `moveItem()`. The helper receives every list, keyed by `droppableId`. It handles moves within a list as well as between lists. If a droppable ID is missing from the map, the drop is ignored and a warning is logged in dev mode.
 
 ## A board with any number of columns
@@ -59,7 +59,7 @@ onDrop(event: DropEvent): void {
         [containerHeight]="480"
         [itemIdFn]="taskId"
         [itemTemplate]="taskTpl"
-        (drop)="onDrop($event)"
+        (itemDrop)="onDrop($event)"
       />
     </section>
   }
@@ -79,11 +79,11 @@ Draggable IDs must be unique across **all** columns, because drag state is share
 
 A disabled droppable is skipped completely. The pointer passes through it to whatever is underneath, and the keyboard's left and right arrows skip it. See [Drag behavior](/guide/features/drag-behavior#disabling).
 
-Releasing over nothing, or over a disabled list, emits no `(drop)`. The item returns to where it started.
+Releasing over nothing, or over a disabled list, emits no `(itemDrop)`. The item returns to where it started.
 
 ## Accepting only some items
 
-There is no predicate input that rejects some items. Returning early from `(drop)` keeps your data unchanged, but during the drag the target list still opens a slot for the item, so the user sees a drop that then does not happen.
+There is no predicate input that rejects some items. Returning early from `(itemDrop)` keeps your data unchanged, but during the drag the target list still opens a slot for the item, so the user sees a drop that then does not happen.
 
 Instead, disable the list while an item it does not accept is being dragged. `DragStateService` tells you which item that is, and a droppable whose `disabled` changes mid-drag is skipped from the next frame:
 

@@ -47,7 +47,7 @@ const createRows = (list: string, count: number, height: (index: number) => numb
   ],
   template: `
     <main class="tc" vdndGroup="tall-card">
-      <div class="tc-list" vdndDroppable="cards" (drop)="onDrop($event)">
+      <div class="tc-list" vdndDroppable="cards" (itemDrop)="onDrop($event)">
         @for (card of cards(); track card.id) {
           <div class="tc-row" [style.height.px]="card.height" [vdndDraggable]="card.id">
             {{ card.id }}
@@ -55,7 +55,7 @@ const createRows = (list: string, count: number, height: (index: number) => numb
         }
       </div>
 
-      <div class="tc-list" vdndDroppable="fixed" (drop)="onDrop($event)">
+      <div class="tc-list" vdndDroppable="fixed" (itemDrop)="onDrop($event)">
         <vdnd-virtual-scroll
           data-scroller="fixed"
           droppableId="fixed"
@@ -67,7 +67,7 @@ const createRows = (list: string, count: number, height: (index: number) => numb
         />
       </div>
 
-      <div class="tc-list" vdndDroppable="footer" (drop)="onDrop($event)">
+      <div class="tc-list" vdndDroppable="footer" (itemDrop)="onDrop($event)">
         <vdnd-virtual-scroll
           data-scroller="footer"
           droppableId="footer"
@@ -80,7 +80,7 @@ const createRows = (list: string, count: number, height: (index: number) => numb
         <div class="tc-footer">Add a row</div>
       </div>
 
-      <div class="tc-list" vdndDroppable="dynamic" (drop)="onDrop($event)">
+      <div class="tc-list" vdndDroppable="dynamic" (itemDrop)="onDrop($event)">
         <vdnd-virtual-scroll
           data-scroller="dynamic"
           droppableId="dynamic"
@@ -99,7 +99,7 @@ const createRows = (list: string, count: number, height: (index: number) => numb
         vdndDroppable="viewport"
         [itemHeight]="50"
         [dynamicItemHeight]="true"
-        (drop)="onDrop($event)"
+        (itemDrop)="onDrop($event)"
       >
         <ng-container *vdndVirtualFor="let row of viewport(); itemIdFn: idOf">
           <div class="tc-row" [style.height.px]="row.height" [vdndDraggable]="row.id">
@@ -113,7 +113,7 @@ const createRows = (list: string, count: number, height: (index: number) => numb
           vdndDroppable="page"
           [itemHeight]="50"
           [dynamicItemHeight]="true"
-          (drop)="onDrop($event)"
+          (itemDrop)="onDrop($event)"
         >
           <ng-container *vdndVirtualFor="let row of page(); itemIdFn: idOf">
             <div class="tc-row" [style.height.px]="row.height" [vdndDraggable]="row.id">

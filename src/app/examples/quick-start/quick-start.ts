@@ -28,7 +28,7 @@ interface Task {
       [containerHeight]="336"
       [itemIdFn]="taskId"
       [itemTemplate]="taskTpl"
-      (drop)="onDrop($event)"
+      (itemDrop)="onDrop($event)"
     />
 
     <!-- Renders the element that follows the pointer. Place it once. -->

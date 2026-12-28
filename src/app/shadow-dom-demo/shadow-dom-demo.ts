@@ -97,7 +97,7 @@ if (typeof customElements !== 'undefined' && !customElements.get('demo-scroll-ar
           [containerHeight]="288"
           [itemIdFn]="taskId"
           [itemTemplate]="taskTpl"
-          (drop)="onDrop($event)"
+          (itemDrop)="onDrop($event)"
         />
       </section>
 
@@ -113,7 +113,7 @@ if (typeof customElements !== 'undefined' && !customElements.get('demo-scroll-ar
           [containerHeight]="288"
           [itemIdFn]="taskId"
           [itemTemplate]="taskTpl"
-          (drop)="onDrop($event)"
+          (itemDrop)="onDrop($event)"
         />
       </section>
     </div>
@@ -121,7 +121,7 @@ if (typeof customElements !== 'undefined' && !customElements.get('demo-scroll-ar
     <div class="stack-group" vdndGroup="shadow-stack">
       <ng-template #stackLists>
         @for (stack of stacks; track stack.id) {
-          <section class="stack-list" [vdndDroppable]="stack.id" (drop)="onStackDrop($event)">
+          <section class="stack-list" [vdndDroppable]="stack.id" (itemDrop)="onStackDrop($event)">
             <h2>
               {{ stack.title }}
               <span class="badge" [attr.data-testid]="stack.id + '-count'">{{

@@ -32,7 +32,7 @@ declare const Zone: { root: { run<T>(fn: () => T): T } };
 
 @Component({
   template: `
-    <div vdndDroppable="list" vdndGroup="g" (drop)="drops = drops + 1; record('drop')">
+    <div vdndDroppable="list" vdndGroup="g" (itemDrop)="drops = drops + 1; record('itemDrop')">
       <div
         vdndDraggable="item-a"
         (dragStart)="record('dragStart')"
@@ -601,7 +601,7 @@ describe('drag outputs in a zone.js app', () => {
         { name: 'dragStart', inZone: true },
         { name: 'dragEnd', inZone: true },
       ];
-      if (gesture === 'Enter') expected.push({ name: 'drop', inZone: true });
+      if (gesture === 'Enter') expected.push({ name: 'itemDrop', inZone: true });
       expect(fixture.componentInstance.outputs).toEqual(expected);
     },
   );
@@ -634,7 +634,7 @@ describe('drag outputs in a zone.js app', () => {
 
     Zone.root.run(() => drag.endDrag());
 
-    expect(fixture.componentInstance.outputs).toEqual([{ name: 'drop', inZone: true }]);
+    expect(fixture.componentInstance.outputs).toEqual([{ name: 'itemDrop', inZone: true }]);
   });
 
   it('renders a keyboard drop in one change detection, with focus back on the item', async () => {

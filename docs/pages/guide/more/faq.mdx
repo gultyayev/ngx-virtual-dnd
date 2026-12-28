@@ -11,7 +11,7 @@ Angular 21 and 22. See [Installation](/guide/start/installation#requirements).
 
 ## Does it work in zoneless apps? And with zone.js?
 
-Both. Drag state lives in signals, so zoneless apps need nothing extra; the live examples in these docs are zoneless. In zone.js apps, `dragStart`, `dragEnd` and `drop` are emitted inside the zone, so handlers that change plain fields still render.
+Both. Drag state lives in signals, so zoneless apps need nothing extra; the live examples in these docs are zoneless. In zone.js apps, `dragStart`, `dragEnd` and `itemDrop` are emitted inside the zone, so handlers that change plain fields still render.
 
 ## Does it work with server-side rendering?
 
@@ -21,7 +21,7 @@ Yes. On the server, the lists render their first rows without errors and without
 
 Yes. Groups are matched by name, so two `vdndGroup="board"` elements in different components form one group. Draggable IDs must still be unique across all lists.
 
-Only the destination list emits `(drop)`, so the component of the source list does not hear about the move. Keep the lists' data in a shared service or store and apply the move there, for example with [`applyMove()`](/guide/essentials/handling-drops#stores-and-immutable-state).
+Only the destination list emits `(itemDrop)`, so the component of the source list does not hear about the move. Keep the lists' data in a shared service or store and apply the move there, for example with [`applyMove()`](/guide/essentials/handling-drops#stores-and-immutable-state).
 
 ## Can a list accept only some items?
 
@@ -33,7 +33,7 @@ No. Lists are vertical; a board of side-by-side vertical columns works. See [Kno
 
 ## How do I save the new order to a server?
 
-Apply the move in `(drop)` straight away, send the request, and roll back if it fails. See [Saving to a server](/guide/essentials/handling-drops#saving-to-a-server).
+Apply the move in `(itemDrop)` straight away, send the request, and roll back if it fails. See [Saving to a server](/guide/essentials/handling-drops#saving-to-a-server).
 
 ## Does it work with Ionic?
 
