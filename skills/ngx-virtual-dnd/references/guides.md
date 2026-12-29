@@ -80,7 +80,7 @@ With `[recycleRows]="true"` on `vdnd-sortable-list` or `vdnd-virtual-scroll` (`r
 - Focus does not carry over: a view leaves the DOM before it renders another item.
 - A row with `animate.leave` on its root element is not recycled (on Angular 22, on any element in the row), even when its bound value is empty.
 
-Read item-dependent signal inputs in a row component's **template**, not in its host bindings. Angular tracks the signals a row's host bindings read with the component view the row is in (the list's own view, or with `*vdndVirtualFor` the consumer's), so each scroll step that reuses a view would check every rendered row, and with `*vdndVirtualFor` re-run the consumer's template. The same goes for an input bound to `first` or `last` of `*vdndVirtualFor`, also without recycling: they change for rows that stay rendered.
+Read item-dependent signal inputs in a row component's **template**, not in its host bindings. Angular tracks the signals a row's host bindings read with the component view the row is in (the list's own view, or with `*vdndVirtualFor` the consumer's), so each scroll step that reuses a view would check every rendered row, and with `*vdndVirtualFor` re-run the consumer's template.
 
 ```typescript
 // Each reused view checks every row: the host binding reads the task

@@ -106,7 +106,7 @@ Structural directive that renders only the visible items. Use it inside `<vdnd-v
 | `recycleRows`       | `boolean`             | `false`      | Reuse the views of rows that scroll out, see [Row recycling](/guide/features/performance#row-recycling)                                  |
 | `stickyItemIds`     | `readonly string[]`   | `[]`         | Rows to keep rendered while they are out of view, for example [one with an open editor](/guide/features/performance#keep-a-row-rendered) |
 
-Template context (`VirtualForContext<T>`): `$implicit`, `index`, `first`, `last`, `count`.
+Template context (`VirtualForContext<T>`): `$implicit` (the item), `index` and `count` (of the whole list), and `first` and `last` (whether it is the first or last item of the list).
 
 | Method          | Signature                 | Description                                                                                                                 |
 | --------------- | ------------------------- | --------------------------------------------------------------------------------------------------------------------------- |

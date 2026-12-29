@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { CONTRACT_CASES } from './cases';
 import { measure, scrollCheckpoints, waitForFrames, VIEWPORT, type BrowserWork } from './browser';
-import type { ContractConsumer, Renderer, WorkCounters } from '../consumer/protocol';
+import type { ContractConsumer, WorkCounters } from '../consumer/protocol';
 
 const SIZES = [1_000, 10_000, 100_000];
 // 400px / shortest 40px row + two 3-row overscans + boundary/sticky allowances.
@@ -9,10 +9,8 @@ const MAX_ROWS = 18;
 const MAX_LIVE_VIEWS = MAX_ROWS + 20;
 const CHECKPOINTS = 24;
 // Each checkpoint brings ROW_STEP rows into the rendered range; after the first, in the views of
-// the rows that left. Only those rows may be checked, and with the directive the new first row
-// and the former last row, whose `first`/`last` flags change: never the rows that stay (#171).
+// the rows that left. Only those rows may be checked, never the rows that stay (#171).
 const ROW_STEP = 3;
-const CONTEXT_CHANGES: Record<Renderer, number> = { component: 0, directive: 2 };
 const MAX_MOUNT_MS = 500;
 const MAX_FRAME_GAP_MS = 250;
 // One incidental GC/host scheduling pause is tolerated; per-step 60ms work is not.
@@ -48,12 +46,11 @@ function checkRendering(metrics: BrowserWork): void {
     'bounded style recalculations during scroll',
   ).toBeLessThanOrEqual(CHECKPOINTS);
 }
-function checkWork(work: WorkCounters, renderer: Renderer = 'component'): void {
+function checkWork(work: WorkCounters): void {
   expect(work.hostChecks, 'scroll must not check the consumer host').toBe(0);
-  expect(
-    work.rowChecks,
-    'scroll may check only the rows that come in or change their context',
-  ).toBeLessThanOrEqual(CHECKPOINTS * (ROW_STEP + CONTEXT_CHANGES[renderer]));
+  expect(work.rowChecks, 'scroll may check only the rows that come in').toBeLessThanOrEqual(
+    CHECKPOINTS * ROW_STEP,
+  );
   expect(work.keyReads, 'ordinary scrolling must not scan all item IDs').toBeLessThanOrEqual(
     CHECKPOINTS * 150,
   );
@@ -91,7 +88,7 @@ for (const scenario of CONTRACT_CASES) {
             'fixed-height mount must not scan the data',
           ).toBeLessThan(500);
         const { work, metrics } = await scroll(page);
-        checkWork(work, renderer);
+        checkWork(work);
         checkRendering(metrics);
         checkResponsiveness(metrics);
         // Repeated distant scrolling exercises recycling and retained views.
@@ -157,10 +154,7 @@ for (const scenario of CONTRACT_CASES) {
         work.hostChecks,
         'scroll without pool reuse must not mark the consumer for check',
       ).toBe(0);
-      // The directive's former final row also changes its `last` context flag.
-      expect(work.rowChecks, 'only new or context-changed rows may be checked').toBe(
-        created + (renderer === 'directive' ? 1 : 0),
-      );
+      expect(work.rowChecks, 'only new rows may be checked').toBe(created);
     } else if (scenario.kind === 'placeholder') {
       const { renderer, dynamic } = scenario;
       await mount(page, { count: 10_000, renderer, dynamic });
@@ -216,7 +210,7 @@ for (const scenario of CONTRACT_CASES) {
       const rechecked = await scroll(page);
       expect(rechecked.work.hostChecks).toBe(0);
       expect(() => checkWork(rechecked.work)).toThrow(
-        'scroll may check only the rows that come in or change their context',
+        'scroll may check only the rows that come in',
       );
       await mount(page, { count: 64, renderer: 'component', dynamic: false, control: 'rows' });
       expect(await page.locator('[data-draggable-id]').count()).toBeGreaterThan(MAX_ROWS);

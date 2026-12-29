@@ -223,12 +223,12 @@ describe.each(LISTS)('sticky rows (%s)', (list) => {
   });
 
   if (list === 'vdndScrollable') {
-    it('are not `first` or `last`: rows in range are', async () => {
-      fixture.componentInstance.stickyIds.set(['0', '99']);
-      await scrollTo(40, 0, 99);
+    it('are `first` or `last` as the first or last item of the list, as other rows', async () => {
+      fixture.componentInstance.stickyIds.set(['0', '20', '99']);
+      await scrollTo(40, 0, 20, 99);
 
       const edges = Array.from(scroller.querySelectorAll<HTMLElement>('.edge'));
-      expect(edges.map((edge) => edge.dataset['draggableId'])).toEqual(['37', '49']);
+      expect(edges.map((edge) => edge.dataset['draggableId'])).toEqual(['0', '99']);
     });
   }
 

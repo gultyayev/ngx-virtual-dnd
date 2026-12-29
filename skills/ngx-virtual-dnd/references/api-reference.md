@@ -339,8 +339,8 @@ Structural directive that renders only the visible items. Must be inside `vdnd-v
 |----------|------|-------------|
 | `$implicit` | `T` | Current item |
 | `index` | `number` | Item index in the full list |
-| `first` | `boolean` | Is first visible item |
-| `last` | `boolean` | Is last visible item |
+| `first` | `boolean` | Whether it is the first item of the list |
+| `last` | `boolean` | Whether it is the last item of the list |
 | `count` | `number` | Total item count |
 
 **Public Methods** (access via `viewChild(VdndVirtualFor)`):

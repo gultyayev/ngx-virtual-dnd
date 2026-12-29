@@ -1498,7 +1498,7 @@ describe('VdndVirtualFor (change detection scope)', () => {
     expect(host.rowRenders).toEqual([]);
   });
 
-  it.each(['new', 'recycled'])('re-renders only the rows that change with %s rows', (kind) => {
+  it.each(['new', 'recycled'])('renders only the rows that come in with %s rows', (kind) => {
     if (kind === 'recycled') recycleRows();
 
     // First row in view goes from 0 to 4: the range goes from 0-7 to 1-11
@@ -1507,8 +1507,7 @@ describe('VdndVirtualFor (change detection scope)', () => {
 
     expect(renderedIds()).toEqual(Array.from({ length: 11 }, (_, i) => `k${i + 1}`));
     expect(host.hostRenders).toBe(0);
-    // k1 becomes the first row and k7 stops being the last; k8-k11 come in
-    expect([...host.rowRenders].sort()).toEqual(['k1', 'k7', 'k8', 'k9', 'k10', 'k11'].sort());
+    expect([...host.rowRenders].sort()).toEqual(['k8', 'k9', 'k10', 'k11'].sort());
   });
 
   it('shows the new item and index in a recycled row', () => {
@@ -1673,7 +1672,7 @@ describe('VdndVirtualFor (recycled draggable rows)', () => {
     globalThis.ResizeObserver = originalResizeObserver;
   });
 
-  it('re-renders only the new rows and the rows whose context changed, step after step', () => {
+  it('renders only the rows that come in, step after step', () => {
     // First row in view 10: rows 7-17
     host.scrollTop.set(500);
     appRef.tick();
@@ -1690,10 +1689,7 @@ describe('VdndVirtualFor (recycled draggable rows)', () => {
         .queryAll(By.css('.item'))
         .map((el) => (el.nativeElement as HTMLElement).getAttribute('data-draggable-id'));
       expect(rows).toEqual(keys(first - 3, first + 7));
-      // The new first row, the row that stops being the last, and the three new rows
-      expect([...host.rowRenders].sort()).toEqual(
-        [`k${first - 3}`, `k${first + 4}`, ...keys(first + 5, first + 7)].sort(),
-      );
+      expect([...host.rowRenders].sort()).toEqual(keys(first + 5, first + 7).sort());
       expect(host.hostRenders).toBe(0);
     }
   });

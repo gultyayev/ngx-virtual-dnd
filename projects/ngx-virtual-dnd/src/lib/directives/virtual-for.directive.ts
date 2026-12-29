@@ -53,9 +53,9 @@ export interface VirtualForContext<T> {
   $implicit: T;
   /** The item's index in the original array */
   index: number;
-  /** Whether this is the first visible item */
+  /** Whether this is the first item of the list */
   first: boolean;
-  /** Whether this is the last visible item */
+  /** Whether this is the last item of the list */
   last: boolean;
   /** Count of total items */
   count: number;
@@ -770,8 +770,10 @@ export class VdndVirtualFor<T> implements OnInit, OnDestroy {
     const count = items.length;
     const rows: RowEntry<VirtualForContext<T>>[] = [];
     const ids = new Set<string>();
-    const addRow = (id: string, index: number, first: boolean, last: boolean): void => {
-      rows.push({ key: id, context: { $implicit: items[index], index, first, last, count } });
+    const addRow = (id: string, index: number): void => {
+      ids.add(id);
+      const place = { index, first: index === 0, last: index === count - 1, count };
+      rows.push({ key: id, context: { $implicit: items[index], ...place } });
     };
 
     for (let i = start; i <= end; i++) {
@@ -780,16 +782,13 @@ export class VdndVirtualFor<T> implements OnInit, OnDestroy {
         this.#warnDuplicateId(id);
         continue;
       }
-      ids.add(id);
-      addRow(id, i, i === start, i === end);
+      addRow(id, i);
     }
 
     for (const index of keptIndices) {
       const id = itemId(items[index]);
       // In range, or the dragged item's and sticky too
-      if (ids.has(id)) continue;
-      ids.add(id);
-      addRow(id, index, false, false);
+      if (!ids.has(id)) addRow(id, index);
     }
 
     return rows.sort((a, b) => a.context.index - b.context.index);
