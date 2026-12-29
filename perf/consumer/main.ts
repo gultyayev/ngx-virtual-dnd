@@ -100,7 +100,7 @@ class Consumer {
         [items]="rows"
         [itemHeight]="50"
         [dynamicItemHeight]="dynamic"
-        [containerHeight]="400"
+        style="height: 400px"
         [overscan]="overscan"
         [recycleRows]="true"
         [itemIdFn]="itemId"

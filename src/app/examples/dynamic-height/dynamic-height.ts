@@ -28,17 +28,18 @@ const SENTENCE = 'Rows are measured with a ResizeObserver as they render. ';
     </ng-template>
 
     <!-- itemHeight is only the estimate for rows that have not been measured yet -->
-    <vdnd-sortable-list
-      class="list"
-      droppableId="notes"
-      [items]="notes()"
-      [itemHeight]="72"
-      [dynamicItemHeight]="true"
-      [containerHeight]="336"
-      [itemIdFn]="noteId"
-      [itemTemplate]="noteTpl"
-      (itemDrop)="onDrop($event)"
-    />
+    <div class="list-panel">
+      <vdnd-sortable-list
+        style="height: 336px"
+        droppableId="notes"
+        [items]="notes()"
+        [itemHeight]="72"
+        [dynamicItemHeight]="true"
+        [itemIdFn]="noteId"
+        [itemTemplate]="noteTpl"
+        (itemDrop)="onDrop($event)"
+      />
+    </div>
 
     <vdnd-drag-preview />
   `,

@@ -1,159 +1,129 @@
 import {
   ChangeDetectionStrategy,
   Component,
-  Directive,
+  computed,
+  forwardRef,
   inject,
   input,
-  output,
   TemplateRef,
   viewChild,
 } from '@angular/core';
-import {
-  VirtualScrollContainerComponent,
-  VirtualScrollItemContext,
-} from './virtual-scroll-container.component';
 import { VdndDroppable } from '../directives/droppable.directive';
-import { AutoScrollConfig } from '../services/auto-scroll.service';
+import { VdndVirtualFor, type VirtualForContext } from '../directives/virtual-for.directive';
 import { VDND_RECYCLE_ROWS } from '../tokens/recycle-rows.token';
-import { DropEvent, PlaceholderMoveEvent } from '../models/drag-drop.models';
+import { VDND_ROW_TEMPLATE } from '../tokens/row-template.token';
+import { VDND_SCROLL_CONTAINER } from '../tokens/scroll-container.token';
+import { VDND_OFFSET_ROWS_VIEWPORT, VDND_VIRTUAL_VIEWPORT } from '../tokens/virtual-viewport.token';
+import { VdndVirtualViewport, VIEWPORT_STYLES } from './virtual-viewport.component';
+
+const LIST = forwardRef(() => VdndSortableList);
 
 /**
- * Forwards the inner droppable's `itemDrop` and `placeholderMove` to the sortable list's outputs.
+ * The rows of the list, on its content wrapper. They are in the view of a component of their own:
+ * Angular checks every row in a view with it, and the list's own view is checked whenever its scroll
+ * range changes, as each row it measures does.
  *
- * Not template listeners: Angular marks the listening view and every ancestor up to the root
- * dirty before running one, so each placeholder move would re-render the consumer's whole
- * component chain even when nothing listens to `placeholderMove`. A subscription marks nothing;
- * a consumer's own listener on the sortable list marks only its own view. Subscribed in the
- * constructor, before the droppable's first change detection can emit; both outputs drop their
- * listeners when the element is destroyed.
+ * It gives the list to its `*vdndVirtualFor`, and to no other. The list does not provide itself:
+ * Angular shows even the `viewProviders` of a component to a template written directly inside its
+ * tags, so a virtual list in a row would render its rows with the outer list's row template.
  */
-@Directive({ selector: '[vdndSortableListOutputs]' })
-class SortableListOutputsDirective {
-  constructor() {
-    const droppable = inject(VdndDroppable);
-    const list = inject(VdndSortableList);
-    droppable.itemDrop.subscribe((event) => list.itemDrop.emit(event));
-    droppable.placeholderMove.subscribe((event) => list.placeholderMove.emit(event));
-  }
+@Component({
+  selector: 'vdnd-sortable-list-rows',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [VdndVirtualFor],
+  providers: [
+    { provide: VDND_VIRTUAL_VIEWPORT, useExisting: LIST },
+    { provide: VDND_OFFSET_ROWS_VIEWPORT, useExisting: LIST },
+    { provide: VDND_SCROLL_CONTAINER, useExisting: LIST },
+    { provide: VDND_ROW_TEMPLATE, useFactory: () => inject(VdndSortableList).itemTemplate },
+  ],
+  template: `
+    <ng-template
+      vdndVirtualFor
+      [vdndVirtualForOf]="list.items()"
+      [vdndVirtualForItemIdFn]="list.itemIdFn()"
+      [vdndVirtualForOverscan]="list.overscan()"
+      [vdndVirtualForRecycleRows]="list.recycleRows()"
+    />
+  `,
+})
+class SortableListRowsComponent {
+  protected readonly list: VdndSortableList<unknown> = inject(VdndSortableList);
+  readonly virtualFor = viewChild.required<VdndVirtualFor<unknown>>(VdndVirtualFor);
 }
 
 /**
- * A high-level component that combines droppable, virtual scroll, and placeholder
- * functionality into a single, easy-to-use component.
- *
- * This component significantly reduces boilerplate by automatically handling:
- * - Placeholder insertion at the correct position
- * - Sticky item management for the dragged item
- * - Virtual scrolling with proper drag-and-drop integration
- * - Droppable container setup
+ * A sortable virtual list in one element: a `vdnd-virtual-viewport` that is a `vdndDroppable` too
+ * and renders `items` with `itemTemplate`. It takes the inputs of both. The element scrolls its
+ * rows, so give it a height with CSS.
  *
  * @example
  * ```html
- * <!-- Before (verbose): ~45 lines of boilerplate -->
- * <div vdndDroppable="list-1" (itemDrop)="onDrop($event)">
- *   <vdnd-virtual-scroll
- *     [items]="itemsWithPlaceholder()"
- *     [itemHeight]="50"
- *     [stickyItemIds]="stickyIds()"
- *     [itemIdFn]="getItemId"
- *     [itemTemplate]="itemTpl">
- *   </vdnd-virtual-scroll>
- * </div>
- *
- * <!-- After (concise): ~8 lines -->
  * <vdnd-sortable-list
- *   droppableId="list-1"
+ *   style="height: 400px"
  *   [items]="list()"
  *   [itemHeight]="50"
  *   [itemIdFn]="getItemId"
  *   [itemTemplate]="itemTpl"
- *   (itemDrop)="onDrop($event)">
- * </vdnd-sortable-list>
+ *   (itemDrop)="onDrop($event)"
+ * />
+ *
+ * <ng-template #itemTpl let-item>
+ *   <div [vdndDraggable]="item.id">{{ item.name }}</div>
+ * </ng-template>
  * ```
  */
 @Component({
   selector: 'vdnd-sortable-list',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [VirtualScrollContainerComponent, VdndDroppable, SortableListOutputsDirective],
+  imports: [SortableListRowsComponent],
+  hostDirectives: [
+    {
+      directive: VdndDroppable,
+      inputs: [
+        'vdndDroppable: droppableId',
+        'vdndDroppableData: droppableData',
+        'disabled',
+        'autoScrollEnabled',
+        'autoScrollConfig',
+        'constrainToContainer',
+      ],
+      outputs: ['itemDrop', 'placeholderMove'],
+    },
+  ],
   host: {
     class: 'vdnd-sortable-list',
   },
+  styles: VIEWPORT_STYLES,
   template: `
+    <!-- As in vdnd-virtual-viewport, with the rows of the list in it -->
     <div
-      class="vdnd-sortable-list-droppable"
-      [vdndDroppable]="droppableId()"
-      [vdndDroppableData]="droppableData()"
-      [disabled]="disabled()"
-      [constrainToContainer]="constrainToContainer()"
-      vdndSortableListOutputs
-    >
-      <vdnd-virtual-scroll
-        [items]="items()"
-        [itemHeight]="itemHeight()"
-        [dynamicItemHeight]="dynamicItemHeight()"
-        [itemIdFn]="itemIdFn()"
-        [itemTemplate]="itemTemplate()"
-        [autoStickyDraggedItem]="true"
-        [containerHeight]="containerHeight()"
-        [overscan]="overscan()"
-        [recycleRows]="recycleRows()"
-        [autoScrollEnabled]="autoScrollEnabled()"
-        [autoScrollConfig]="autoScrollConfig()"
-        [scrollInsetTop]="scrollInsetTop()"
-        [scrollInsetBottom]="scrollInsetBottom()"
-      >
-      </vdnd-virtual-scroll>
-    </div>
-  `,
-  styles: `
-    :host {
-      display: block;
-    }
+      class="vdnd-viewport-spacer"
+      [style.top.px]="rowsOffset()"
+      [style.height.px]="totalHeight() + placeholderGap() + rowsBottomSpace()"
+    ></div>
+    <vdnd-sortable-list-rows
+      #content
+      class="vdnd-viewport-content"
+      [style.top.px]="rowsOffset()"
+      [style.padding-bottom.px]="rowsBottomSpace()"
+    />
   `,
 })
-export class VdndSortableList<T> {
+export class VdndSortableList<T> extends VdndVirtualViewport {
   // TypeScript private: a signal query can't be an ES private field
-  private readonly scroller = viewChild.required<VirtualScrollContainerComponent<T>>(
-    VirtualScrollContainerComponent,
-  );
+  private readonly rows = viewChild.required(SortableListRowsComponent);
 
-  /** Optional unique list name for drag events and moveItem. */
-  droppableId = input('');
-
-  /** Array of items to render */
+  /** The items, one row each */
   items = input.required<T[]>();
 
-  /** Height of each item in pixels (used as estimate in dynamic mode) */
-  itemHeight = input.required<number>();
-
-  /**
-   * Enable dynamic item height mode.
-   * When true, items are auto-measured via ResizeObserver and `itemHeight`
-   * serves as the initial estimate for unmeasured items.
-   */
-  dynamicItemHeight = input<boolean>(false);
-
-  /** Function to get a unique ID from an item */
+  /** Returns an item's unique ID: the `vdndDraggable` of its row */
   itemIdFn = input.required<(item: T) => string>();
 
-  /** Template for rendering each item */
-  itemTemplate = input.required<TemplateRef<VirtualScrollItemContext<T>>>();
+  /** The template of a row */
+  itemTemplate = input.required<TemplateRef<VirtualForContext<T>>>();
 
-  // ========== Optional Inputs ==========
-
-  /** Optional data associated with this droppable */
-  droppableData = input<unknown>();
-
-  /** Whether this sortable list is disabled */
-  disabled = input<boolean>(false);
-
-  /**
-   * Height of the container in pixels.
-   * If not provided, uses CSS-based height detection.
-   */
-  containerHeight = input<number>();
-
-  /** Number of items to render above/below the visible area */
+  /** Number of items to render above and below the visible ones */
   overscan = input<number>(3);
 
   /**
@@ -164,31 +134,22 @@ export class VdndSortableList<T> {
    */
   recycleRows = input<boolean>(inject(VDND_RECYCLE_ROWS));
 
-  /** Enable auto-scroll when dragging near edges */
-  autoScrollEnabled = input<boolean>(true);
-
-  /** Auto-scroll configuration */
-  autoScrollConfig = input<Partial<AutoScrollConfig>>({});
-
   /**
-   * Space (px) at the top of the list covered by content pinned over its rows, such as an
-   * overlaid header (see `vdnd-virtual-scroll`'s `scrollInsetTop`).
+   * As in the viewport, with room for the new items: the strategy hears of them only after Angular
+   * has checked this element's scroll range. Until then the browser would clamp a scroll position
+   * that the app restores in `ngAfterViewInit`, or the one there was before the row height changed.
    */
-  scrollInsetTop = input<number>(0);
+  override readonly totalHeight = computed(() => {
+    const { strategy } = this;
+    strategy.version();
+    return strategy.getTotalHeight(Math.max(strategy.getItemCount(), this.items().length));
+  });
 
-  /** Space (px) at the bottom of the list covered by content pinned over its rows. */
-  scrollInsetBottom = input<number>(0);
+  /** The list's `(itemDrop)`, for code that subscribes to it */
+  readonly itemDrop = inject(VdndDroppable, { self: true }).itemDrop;
 
-  /** Constrain drag preview and placeholder to container boundaries */
-  constrainToContainer = input<boolean>(false);
-
-  // ========== Outputs ==========
-
-  /** Emits when an item is dropped on this list */
-  itemDrop = output<DropEvent>();
-
-  /** Emits each time the placeholder moves within this list (every item displacement) */
-  placeholderMove = output<PlaceholderMoveEvent>();
+  /** The list's `(placeholderMove)`, for code that subscribes to it */
+  readonly placeholderMove = inject(VdndDroppable, { self: true }).placeholderMove;
 
   /**
    * Scroll to the item at `index`: its row starts at the top of the part `scrollInsetTop` leaves
@@ -196,6 +157,6 @@ export class VdndSortableList<T> {
    * them. The row is there after that render: focus it in `afterNextRender()`.
    */
   scrollToIndex(index: number): void {
-    this.scroller().scrollToIndex(index);
+    this.rows().virtualFor().scrollToIndex(index);
   }
 }

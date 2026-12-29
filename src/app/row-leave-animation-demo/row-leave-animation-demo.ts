@@ -59,10 +59,10 @@ function createRows(prefix: string, label: string, count: number): Row[] {
             <span class="list-title">Rows</span>
           </div>
           <vdnd-sortable-list
+            style="height: 400px"
             droppableId="rows"
             [items]="rows()"
             [itemHeight]="50"
-            [containerHeight]="400"
             [itemIdFn]="rowId"
             [itemTemplate]="rowTpl"
             [recycleRows]="true"

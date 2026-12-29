@@ -1,15 +1,17 @@
 import { expect, Locator, Page } from '@playwright/test';
 import { settleDragPosition, waitForActiveDroppable } from './drag-sync';
 
-export type ExampleSlug =
-  | 'quick-start'
-  | 'multiple-lists'
-  | 'drag-handle'
-  | 'dynamic-height'
-  | 'page-scroll'
-  | 'custom-preview'
-  | 'shift-animation'
-  | 'move-buttons';
+export const EXAMPLE_SLUGS = [
+  'quick-start',
+  'multiple-lists',
+  'drag-handle',
+  'dynamic-height',
+  'page-scroll',
+  'custom-preview',
+  'shift-animation',
+  'move-buttons',
+] as const;
+export type ExampleSlug = (typeof EXAMPLE_SLUGS)[number];
 
 /**
  * Page object for the docs live examples (`/examples/<slug>`), which the docs site embeds
@@ -33,6 +35,11 @@ export class ExamplesPage {
     const id = await this.page.locator('[data-droppable-id]').getAttribute('data-droppable-id');
     if (!id) throw new Error('Expected the list to have an ID');
     return id;
+  }
+
+  /** The first element that scrolls a list. */
+  scroller(): Locator {
+    return this.page.locator('.vdnd-virtual-viewport, .vdnd-scrollable').first();
   }
 
   droppable(droppableId: string): Locator {

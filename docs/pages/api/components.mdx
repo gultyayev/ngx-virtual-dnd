@@ -11,39 +11,42 @@ All components are standalone and exported from `ngx-virtual-dnd`.
 
 **Selector:** `vdnd-sortable-list`
 
-Droppable, virtual scroller and placeholder in one element. The default choice. See the [Quick start](/guide/start/quick-start).
+Droppable, virtual scroller and placeholder in one element. The default choice. The element scrolls its rows, so give it a CSS height, and no `overflow` of your own. See the [Quick start](/guide/start/quick-start).
 
-| Input                  | Type                                       | Default      | Description                                                                                                                                              |
-| ---------------------- | ------------------------------------------ | ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `droppableId`          | `string`                                   | generated    | Optional unique list ID for events and `moveItem()`                                                                                                      |
-| `items`                | `T[]`                                      | **required** | Items to render                                                                                                                                          |
-| `itemHeight`           | `number`                                   | **required** | Row height in px (the estimate when `dynamicItemHeight` is on)                                                                                           |
-| `itemIdFn`             | `(item: T) => string`                      | **required** | Returns an item's ID; must equal the `vdndDraggable` value rendered for it                                                                               |
-| `itemTemplate`         | `TemplateRef<VirtualScrollItemContext<T>>` | **required** | Row template; its root element carries `vdndDraggable`                                                                                                   |
-| `containerHeight`      | `number`                                   | —            | Height in px. Without it, give the inner `vdnd-virtual-scroll` a CSS height                                                                              |
-| `dynamicItemHeight`    | `boolean`                                  | `false`      | Measure rows instead of using a fixed height                                                                                                             |
-| `droppableData`        | `unknown`                                  | —            | Arbitrary data, delivered as `DropEvent.destination.data`                                                                                                |
-| `disabled`             | `boolean`                                  | `false`      | Stop items being dropped into this list (items can still be dragged out; set `disabled` on the draggables too for a read-only list)                      |
-| `overscan`             | `number`                                   | `3`          | Rows rendered beyond the visible area, above and below                                                                                                   |
-| `recycleRows`          | `boolean`                                  | `false`      | Reuse the views of rows that scroll out, see [Row recycling](/guide/features/performance#row-recycling)                                                  |
-| `autoScrollEnabled`    | `boolean`                                  | `true`       | Scroll when dragging near the edges                                                                                                                      |
-| `autoScrollConfig`     | `Partial<AutoScrollConfig>`                | `{}`         | Auto-scroll tuning, see [Auto-scroll](/guide/features/auto-scroll)                                                                                       |
-| `constrainToContainer` | `boolean`                                  | `false`      | Keep the preview and drop position inside the list                                                                                                       |
-| `scrollInsetTop`       | `number`                                   | `0`          | Height (px) of content overlaid on the top of the rows; they start below it. See [Scroll insets](/guide/features/page-scroll#sticky-headers-and-footers) |
-| `scrollInsetBottom`    | `number`                                   | `0`          | Height (px) of content overlaid on the bottom of the rows; the last one scrolls clear of it                                                              |
+| Input                  | Type                                | Default      | Description                                                                                                                                              |
+| ---------------------- | ----------------------------------- | ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `droppableId`          | `string`                            | generated    | Optional unique list ID for events and `moveItem()`                                                                                                      |
+| `items`                | `T[]`                               | **required** | Items to render                                                                                                                                          |
+| `itemHeight`           | `number`                            | **required** | Row height in px (the estimate when `dynamicItemHeight` is on)                                                                                           |
+| `itemIdFn`             | `(item: T) => string`               | **required** | Returns an item's ID; must equal the `vdndDraggable` value rendered for it                                                                               |
+| `itemTemplate`         | `TemplateRef<VirtualForContext<T>>` | **required** | Row template; its root element carries `vdndDraggable`                                                                                                   |
+| `dynamicItemHeight`    | `boolean`                           | `false`      | Measure rows instead of using a fixed height                                                                                                             |
+| `droppableData`        | `unknown`                           | —            | Arbitrary data, delivered as `DropEvent.destination.data`                                                                                                |
+| `disabled`             | `boolean`                           | `false`      | Stop items being dropped into this list (items can still be dragged out; set `disabled` on the draggables too for a read-only list)                      |
+| `overscan`             | `number`                            | `3`          | Rows rendered beyond the visible area, above and below                                                                                                   |
+| `recycleRows`          | `boolean`                           | `false`      | Reuse the views of rows that scroll out, see [Row recycling](/guide/features/performance#row-recycling)                                                  |
+| `autoScrollEnabled`    | `boolean`                           | `true`       | Scroll when dragging near the edges                                                                                                                      |
+| `autoScrollConfig`     | `Partial<AutoScrollConfig>`         | `{}`         | Auto-scroll tuning, see [Auto-scroll](/guide/features/auto-scroll)                                                                                       |
+| `constrainToContainer` | `boolean`                           | `false`      | Keep the preview and drop position inside the list                                                                                                       |
+| `scrollInsetTop`       | `number`                            | `0`          | Height (px) of content overlaid on the top of the rows; they start below it. See [Scroll insets](/guide/features/page-scroll#sticky-headers-and-footers) |
+| `scrollInsetBottom`    | `number`                            | `0`          | Height (px) of content overlaid on the bottom of the rows; the last one scrolls clear of it                                                              |
+
+It is a [`<vdnd-virtual-viewport>`](#vdndvirtualviewport) too, and also takes its `contentOffset` and `scrollContainerId`.
 
 | Output            | Type                   | Description                                                     |
 | ----------------- | ---------------------- | --------------------------------------------------------------- |
 | `itemDrop`        | `DropEvent`            | An item was dropped into this list                              |
 | `placeholderMove` | `PlaceholderMoveEvent` | The placeholder moved within this list (every row displacement) |
 
-| Method          | Signature                 | Description                                                                        |
-| --------------- | ------------------------- | ---------------------------------------------------------------------------------- |
-| `scrollToIndex` | `(index: number) => void` | Scroll an item to the top of the list, at once even where the CSS scrolls smoothly |
+| Method          | Signature                            | Description                                                                        |
+| --------------- | ------------------------------------ | ---------------------------------------------------------------------------------- |
+| `scrollToIndex` | `(index: number) => void`            | Scroll an item to the top of the list, at once even where the CSS scrolls smoothly |
+| `scrollTo`      | `(options: ScrollToOptions) => void` | Scroll to a position in px                                                         |
+| `scrollBy`      | `(delta: number) => void`            | Scroll by a distance in px                                                         |
 
-Get the instance with `viewChild(VdndSortableList)`. You can call it right after changing the items: the list goes by the ones it renders next. The item's row is there after that render, so focus it in `afterNextRender()`.
+Get the instance with `viewChild(VdndSortableList)`. You can call `scrollToIndex()` right after changing the items: the list goes by the ones it renders next. The item's row is there after that render, so focus it in `afterNextRender()`.
 
-The item template context (`VirtualScrollItemContext<T>`) exposes `$implicit` (the item), `index` (position in the full list) and `isSticky`.
+The item template context is that of [`*vdndVirtualFor`](/api/directives#vdndvirtualfor) (`VirtualForContext<T>`): `$implicit` (the item), `index`, `first`, `last` and `count`.
 
 ## VirtualScrollContainerComponent
 

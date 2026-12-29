@@ -19,6 +19,7 @@ import {
 } from '@angular/core';
 import { isPlatformBrowser } from '@angular/common';
 import { VDND_RECYCLE_ROWS } from '../tokens/recycle-rows.token';
+import { VDND_ROW_TEMPLATE } from '../tokens/row-template.token';
 import { VDND_SCROLL_CONTAINER } from '../tokens/scroll-container.token';
 import {
   VDND_IN_FLOW_VIEWPORT,
@@ -116,7 +117,10 @@ function isPositioned(element: Element): boolean {
   selector: '[vdndVirtualFor][vdndVirtualForOf]',
 })
 export class VdndVirtualFor<T> implements OnInit, OnDestroy {
-  readonly #templateRef = inject(TemplateRef<VirtualForContext<T>>);
+  readonly #ownTemplate = inject(TemplateRef<VirtualForContext<T>>);
+  /** The template of the rows: the directive's own, or that of `vdnd-sortable-list` */
+  readonly #rowTemplate: () => TemplateRef<VirtualForContext<T>> =
+    inject(VDND_ROW_TEMPLATE, { optional: true }) ?? (() => this.#ownTemplate);
   readonly #viewContainer = inject(ViewContainerRef);
   readonly #elementRef = inject(ElementRef<Comment>);
   readonly #scrollContainer = inject(VDND_SCROLL_CONTAINER);
@@ -674,6 +678,8 @@ export class VdndVirtualFor<T> implements OnInit, OnDestroy {
     const rowsHeight = this.#rowWindow.rowsHeight();
     const stickyIndices = this.#stickyIndices();
     const recycle = this.vdndVirtualForRecycleRows();
+    // None, although it is required, when the app's own template query finds it only later
+    const template = this.#rowTemplate() ?? null;
 
     // Everything the rows and the placeholder are rendered from. While none of it changed there
     // is nothing to do: the effect's run after #frameRender rendered a change in its scroll event.
@@ -692,6 +698,7 @@ export class VdndVirtualFor<T> implements OnInit, OnDestroy {
       rowsHeight,
       stickyIndices,
       recycle,
+      template,
     ];
     const previous = this.#rendered;
     if (rendered.every((value, i) => Object.is(value, previous[i]))) return;
@@ -711,7 +718,7 @@ export class VdndVirtualFor<T> implements OnInit, OnDestroy {
       end,
       shouldKeepDragged ? [...stickyIndices, draggedIndex] : stickyIndices,
     );
-    this.#rowRenderer.render(this.#viewContainer, this.#templateRef, rows, {
+    this.#rowRenderer.render(this.#viewContainer, template, rows, {
       recycle,
       viewCheckPending: false,
     });

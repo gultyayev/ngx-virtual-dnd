@@ -679,9 +679,9 @@ test.describe('Row measurement', () => {
     await expectBorderToReachSpacer(page, '.vdnd-content-spacer');
   });
 
-  test('measures the border box of vdnd-virtual-scroll rows', async ({ page }) => {
+  test('measures the border box of vdnd-sortable-list rows', async ({ page }) => {
     await new ExamplesPage(page).goto('dynamic-height');
 
-    await expectBorderToReachSpacer(page, '.vdnd-virtual-scroll-spacer');
+    await expectBorderToReachSpacer(page, '.vdnd-viewport-spacer');
   });
 });

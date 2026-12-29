@@ -18,11 +18,11 @@ test.describe('Rows with a leave animation', () => {
     await expect(page.locator('[data-draggable-id="vrow-0"]')).toBeVisible();
   });
 
-  test.describe('in vdnd-virtual-scroll', () => {
+  test.describe('in vdnd-sortable-list', () => {
     test('keeps the rows that scroll in, recycling only rows without a leave animation', async ({
       page,
     }) => {
-      const list = page.locator('[data-droppable-id="rows"] [data-item-height]');
+      const list = page.locator('[data-droppable-id="rows"]');
       await tagRenderedRows(list);
 
       // Row 20 at the top: rows 0-11 leave the range (the even ones fade out), rows 17-31 render

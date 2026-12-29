@@ -84,7 +84,7 @@ class OwnScrollDirective implements VdndScrollContainer {
             [items]="rows()"
             [itemHeight]="estimate()"
             [dynamicItemHeight]="measured()"
-            [containerHeight]="height()"
+            [style.height.px]="height()"
             [scrollInsetTop]="covered()"
             [itemIdFn]="idOf"
             [itemTemplate]="row"

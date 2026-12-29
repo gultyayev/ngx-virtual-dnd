@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { ExamplesPage } from './fixtures/examples.page';
+import { EXAMPLE_SLUGS, ExamplesPage } from './fixtures/examples.page';
 import { poll } from './fixtures/polling';
 
 /**
@@ -50,6 +50,23 @@ test.describe('Docs live examples', () => {
       'task-2',
       'task-1',
     ]);
+  });
+
+  // A style of the page can stop it: the overflow of a list is the library's own
+  test('the list of every example scrolls with the wheel', async ({ page }) => {
+    for (const slug of EXAMPLE_SLUGS) {
+      await examples.goto(slug);
+      const scroller = examples.scroller();
+      const box = await scroller.boundingBox();
+      if (!box) throw new Error(`No bounding box for the list of ${slug}`);
+
+      await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+      await page.mouse.wheel(0, 100);
+
+      await expect(async () => {
+        expect(await scroller.evaluate((element) => element.scrollTop), slug).toBeGreaterThan(0);
+      }).toPass({ timeout: 2000 });
+    }
   });
 
   test('multiple lists move an item across lists', async ({ page }) => {

@@ -53,9 +53,9 @@ interface Task {
     </ng-template>
 
     <vdnd-sortable-list
+      style="height: 400px"
       [items]="tasks()"
       [itemHeight]="48"
-      [containerHeight]="400"
       [itemIdFn]="taskId"
       [itemTemplate]="taskTpl"
       (itemDrop)="onDrop($event)"

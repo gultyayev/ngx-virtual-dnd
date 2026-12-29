@@ -168,7 +168,7 @@ function sortableListHost(dynamic: boolean): Type<unknown> {
           [items]="rows"
           [itemHeight]="50"
           [dynamicItemHeight]="dynamic"
-          [containerHeight]="300"
+          style="height: 300px"
           [itemIdFn]="rowId"
           [itemTemplate]="row"
         />
@@ -232,7 +232,7 @@ describe('Server rendering with renderApplication', () => {
     ['vdnd-virtual-content', contentHost, 'vdnd-virtual-area'],
     ['vdnd-virtual-viewport', viewportHost, 'vdnd-viewport-spacer'],
     ['vdnd-virtual-scroll', scrollContainerHost, 'vdnd-virtual-scroll-spacer'],
-    ['vdnd-sortable-list', sortableListHost, 'vdnd-virtual-scroll-spacer'],
+    ['vdnd-sortable-list', sortableListHost, 'vdnd-viewport-spacer'],
   ])('renders %s as tall as all its rows', async (_name, host, className) => {
     const html = await render(host(true));
 

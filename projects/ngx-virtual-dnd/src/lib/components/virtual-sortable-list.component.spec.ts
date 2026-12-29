@@ -1,4 +1,14 @@
-import { ChangeDetectionStrategy, Component } from '@angular/core';
+import {
+  AfterViewInit,
+  ChangeDetectionStrategy,
+  Component,
+  Directive,
+  ElementRef,
+  inject,
+  signal,
+  type TemplateRef,
+  viewChild,
+} from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { VdndSortableList } from './virtual-sortable-list.component';
 import { VdndDroppable } from '../directives/droppable.directive';
@@ -7,6 +17,9 @@ import { VdndDraggable } from '../directives/draggable.directive';
 import { DragStateService } from '../services/drag-state.service';
 import { DraggedItem, DropEvent, PlaceholderMoveEvent } from '../models/drag-drop.models';
 import { VdndGroup } from '../directives/droppable-group.directive';
+import { VdndScrollable } from '../directives/scrollable.directive';
+import { AutoScrollService } from '../services/auto-scroll.service';
+import { VdndVirtualFor, type VirtualForContext } from '../directives/virtual-for.directive';
 
 interface Item {
   id: string;
@@ -21,7 +34,7 @@ const ITEMS: Item[] = [{ id: 'a' }, { id: 'b' }, { id: 'c' }, { id: 'd' }];
       vdndGroup="g"
       [items]="items"
       [itemHeight]="50"
-      [containerHeight]="200"
+      style="height: 200px"
       [itemIdFn]="getId"
       [itemTemplate]="tpl"
       (itemDrop)="drops.push($event)"
@@ -48,7 +61,7 @@ class AnonymousLists {
       vdndGroup="g"
       [items]="items"
       [itemHeight]="50"
-      [containerHeight]="200"
+      style="height: 200px"
       [itemIdFn]="getId"
       [itemTemplate]="tpl"
     />
@@ -59,6 +72,7 @@ class AnonymousLists {
   imports: [VdndSortableList, VdndGroup],
 })
 class SilentHostComponent {
+  readonly list = viewChild.required(VdndSortableList);
   items = ITEMS;
   renders = 0;
   getId = (item: Item): string => item.id;
@@ -76,7 +90,7 @@ class SilentHostComponent {
       vdndGroup="g"
       [items]="items"
       [itemHeight]="50"
-      [containerHeight]="200"
+      style="height: 200px"
       [itemIdFn]="getId"
       [itemTemplate]="tpl"
       (itemDrop)="drops.push($event)"
@@ -102,7 +116,7 @@ class ListeningHostComponent {
       vdndGroup="g"
       [items]="items"
       [itemHeight]="50"
-      [containerHeight]="200"
+      style="height: 200px"
       [itemIdFn]="getId"
       [itemTemplate]="tpl"
       [recycleRows]="true"
@@ -118,7 +132,7 @@ class RecyclingHostComponent {
   getId = (item: Item): string => item.id;
 }
 
-// Recycled rows of draggable items, counting each check of a row and of this host's template
+// Rows of draggable items, counting each check of a row and of this host's template
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -126,12 +140,13 @@ class RecyclingHostComponent {
     <vdnd-sortable-list
       droppableId="list"
       vdndGroup="g"
-      [items]="items"
+      [items]="items()"
       [itemHeight]="50"
-      [containerHeight]="200"
+      [dynamicItemHeight]="measured()"
+      style="height: 200px"
       [itemIdFn]="getId"
       [itemTemplate]="tpl"
-      [recycleRows]="true"
+      [recycleRows]="recycled()"
     />
     <ng-template #tpl let-item>
       <div [vdndDraggable]="item.id" [vdndDraggableData]="item">
@@ -142,7 +157,9 @@ class RecyclingHostComponent {
   imports: [VdndSortableList, VdndDraggable, VdndGroup],
 })
 class DraggableRowsHostComponent {
-  items: Item[] = Array.from({ length: 1000 }, (_, i) => ({ id: `item-${i}` }));
+  readonly items = signal<Item[]>(Array.from({ length: 1000 }, (_, i) => ({ id: `item-${i}` })));
+  readonly measured = signal(false);
+  readonly recycled = signal(false);
   getId = (item: Item): string => item.id;
   renders = 0;
   readonly rowRenders: string[] = [];
@@ -165,7 +182,7 @@ class DraggableRowsHostComponent {
       vdndGroup="g"
       [items]="items"
       [itemHeight]="50"
-      [containerHeight]="200"
+      style="height: 200px"
       [itemIdFn]="getId"
       [itemTemplate]="tpl"
       [scrollInsetTop]="40"
@@ -180,6 +197,142 @@ class DraggableRowsHostComponent {
 class InsetHostComponent {
   items = ITEMS;
   getId = (item: Item): string => item.id;
+}
+
+/** Rows with a virtual list of their own in them, in a template written inside the outer list */
+@Component({
+  imports: [VdndSortableList, VdndScrollable, VdndVirtualFor],
+  template: `
+    <vdnd-sortable-list
+      style="height: 300px"
+      [items]="items"
+      [itemHeight]="100"
+      [itemIdFn]="getId"
+      [itemTemplate]="tpl"
+    >
+      <ng-template #tpl let-item>
+        <div class="outer" vdndScrollable style="height: 100px; overflow: auto">
+          <div
+            *vdndVirtualFor="let inner of items; itemIdFn: getId; itemHeight: 40; overscan: 0"
+            class="inner"
+            style="height: 40px"
+          >
+            {{ item.id }}{{ inner.id }}
+          </div>
+        </div>
+      </ng-template>
+    </vdnd-sortable-list>
+  `,
+})
+class NestedListsHostComponent {
+  items = ITEMS;
+  getId = (item: Item): string => item.id;
+}
+
+@Component({
+  imports: [VdndSortableList],
+  template: `
+    <vdnd-sortable-list
+      style="height: 200px"
+      [items]="items"
+      [itemHeight]="50"
+      [itemIdFn]="getId"
+      [itemTemplate]="template()!"
+    />
+    <ng-template
+      #places
+      let-item
+      let-index="index"
+      let-first="first"
+      let-last="last"
+      let-count="count"
+    >
+      <p>
+        {{ item.id }} {{ index }}/{{ count }} {{ first ? 'first' : '' }}{{ last ? 'last' : '' }}
+      </p>
+    </ng-template>
+    <ng-template #names let-item
+      ><p>{{ item.id }}</p></ng-template
+    >
+  `,
+})
+class TemplatesHostComponent {
+  readonly places = viewChild.required<TemplateRef<VirtualForContext<Item>>>('places');
+  readonly names = viewChild.required<TemplateRef<VirtualForContext<Item>>>('names');
+  readonly template = signal<TemplateRef<VirtualForContext<Item>> | undefined>(undefined);
+  items = ITEMS;
+  getId = (item: Item): string => item.id;
+}
+
+/** A list with the inputs that its droppable, its viewport or its rows take */
+@Component({
+  template: `
+    <ng-template #row let-id>
+      <div class="row" style="height: 50px">{{ id }}</div>
+    </ng-template>
+    <vdnd-sortable-list
+      style="height: 200px"
+      [items]="rows"
+      [itemHeight]="50"
+      [itemIdFn]="idOf"
+      [itemTemplate]="row"
+      [overscan]="1"
+      [autoScrollEnabled]="autoScrollEnabled()"
+      [autoScrollConfig]="autoScrollConfig"
+    />
+  `,
+  imports: [VdndSortableList],
+})
+class ConfiguredHostComponent {
+  readonly rows = Array.from({ length: 30 }, (_, i) => `row-${i}`);
+  readonly idOf = (id: string): string => id;
+  readonly autoScrollEnabled = signal(true);
+  readonly autoScrollConfig = { threshold: 80 };
+}
+
+/** Has the browser lay out the page when it is in it, as a textarea that fits its text does */
+@Directive({ selector: '[vdndTestReadsLayout]' })
+class ReadsLayoutDirective implements AfterViewInit {
+  readonly #element = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+  height = 0;
+
+  ngAfterViewInit(): void {
+    this.height = this.#element.offsetHeight;
+  }
+}
+
+/** Shows its list where the user left it: row 100 on top */
+@Component({
+  template: `
+    <ng-template #row let-id>
+      <div vdndTestReadsLayout class="row" [style.height.px]="heightOf(id)">{{ id }}</div>
+    </ng-template>
+    <vdnd-sortable-list
+      style="height: 400px"
+      [items]="rows()"
+      [itemHeight]="rowHeight()"
+      [dynamicItemHeight]="measured()"
+      [itemIdFn]="idOf"
+      [itemTemplate]="row"
+    />
+  `,
+  imports: [ReadsLayoutDirective, VdndSortableList],
+})
+class RestoredHostComponent implements AfterViewInit {
+  readonly rows = signal(Array.from({ length: 200 }, (_, i) => `row-${i}`));
+  readonly rowHeight = signal(50);
+  readonly measured = signal(false);
+  readonly idOf = (id: string): string => id;
+  readonly list = viewChild.required(VdndSortableList);
+
+  /** The last row is as tall as the list */
+  heightOf(id: string): number {
+    return this.measured() && id === 'row-199' ? 400 : this.rowHeight();
+  }
+
+  ngAfterViewInit(): void {
+    this.list().scrollTo({ top: 5000 });
+  }
 }
 
 describe('VdndSortableList', () => {
@@ -215,7 +368,7 @@ describe('VdndSortableList', () => {
 
   afterEach(() => dragState.endDrag());
 
-  it('shares a stable generated list ID with its scroller and routes drops to another unnamed list', () => {
+  it('has a stable generated list ID and routes drops to another unnamed list', () => {
     const fixture = TestBed.createComponent(AnonymousLists);
     fixture.detectChanges();
     const root: HTMLElement = fixture.nativeElement;
@@ -284,11 +437,28 @@ describe('VdndSortableList', () => {
     fixture.destroy();
   });
 
+  // As code does that must not have Angular check its component on every move of the placeholder
+  it('tells code that subscribes to its outputs, too', () => {
+    const fixture = TestBed.createComponent(SilentHostComponent);
+    fixture.detectChanges();
+    const list = fixture.componentInstance.list();
+    const told: string[] = [];
+    list.placeholderMove.subscribe(({ currentIndex }) => told.push(`moved to ${currentIndex}`));
+    list.itemDrop.subscribe(({ destination }) => told.push(`dropped at ${destination.index}`));
+
+    startDrag(fixture);
+    movePlaceholder(fixture, 3);
+    dragState.endDrag();
+
+    expect(told).toEqual(['moved to 2', 'dropped at 2']);
+    fixture.destroy();
+  });
+
   it('recycles the rows of its list with recycleRows', async () => {
     const fixture = TestBed.createComponent(RecyclingHostComponent);
     fixture.detectChanges();
     const element = fixture.nativeElement as HTMLElement;
-    const scroller = element.querySelector('vdnd-virtual-scroll') as HTMLElement;
+    const scroller = element.querySelector('vdnd-sortable-list') as HTMLElement;
     const first = element.querySelector('[data-draggable-id="item-0"]');
 
     // First row in view 20: rows 17-27, and the views of rows 0-7 render some of them
@@ -305,10 +475,11 @@ describe('VdndSortableList', () => {
 
   it('checks only the rows that scroll in when it recycles draggable rows', async () => {
     const fixture = TestBed.createComponent(DraggableRowsHostComponent);
+    fixture.componentInstance.recycled.set(true);
     fixture.detectChanges();
     const host = fixture.componentInstance;
     const element = fixture.nativeElement as HTMLElement;
-    const scroller = element.querySelector('vdnd-virtual-scroll') as HTMLElement;
+    const scroller = element.querySelector('vdnd-sortable-list') as HTMLElement;
     const scrollTo = async (scrollTop: number): Promise<void> => {
       scroller.scrollTop = scrollTop;
       scroller.dispatchEvent(new Event('scroll'));
@@ -338,6 +509,152 @@ describe('VdndSortableList', () => {
     fixture.destroy();
   });
 
+  // The scroll range of the list grows by the room the placeholder takes
+  it('checks no row when an item of another list comes over it or leaves', () => {
+    const fixture = TestBed.createComponent(DraggableRowsHostComponent);
+    fixture.detectChanges();
+    const host = fixture.componentInstance;
+    const scrollRange = (): number =>
+      fixture.nativeElement.querySelector('vdnd-sortable-list').scrollHeight;
+    dragState.startDrag(
+      { ...draggedItem(), draggableId: 'other-1', droppableId: 'other', data: undefined },
+      { x: 0, y: 0 },
+      { x: 0, y: 0 },
+      null,
+      'other',
+      0,
+      0,
+    );
+    fixture.detectChanges();
+    const range = scrollRange();
+    host.renders = 0;
+    host.rowRenders.length = 0;
+
+    movePlaceholder(fixture, 2);
+    expect(scrollRange()).toBe(range + 50);
+    dragState.updateDragPosition({
+      cursorPosition: { x: 0, y: 0 },
+      activeDroppableId: 'other',
+      placeholderIndex: 0,
+    });
+    fixture.detectChanges();
+
+    expect(scrollRange()).toBe(range);
+    expect(host.renders).toBe(0);
+    expect(host.rowRenders).toEqual([]);
+    fixture.destroy();
+  });
+
+  it('checks no row when a height it measures changes its scroll range', async () => {
+    const fixture = TestBed.createComponent(DraggableRowsHostComponent);
+    fixture.componentInstance.measured.set(true);
+    fixture.autoDetectChanges();
+    const list: HTMLElement = fixture.nativeElement.querySelector('vdnd-sortable-list');
+    // The rows are as high as their text at first
+    await expect.poll(() => list.scrollHeight).toBeLessThan(1000 * 50);
+    await fixture.whenStable();
+    const range = list.scrollHeight;
+    const { rowRenders } = fixture.componentInstance;
+    rowRenders.length = 0;
+
+    const row = list.querySelector<HTMLElement>('[data-draggable-id="item-1"]')!;
+    row.style.height = `${row.offsetHeight + 30}px`;
+
+    await expect.poll(() => list.scrollHeight).toBe(range + 30);
+    expect(rowRenders).toEqual([]);
+    fixture.destroy();
+  });
+
+  it('is the element that scrolls its rows, with the height its CSS gives it', () => {
+    const fixture = TestBed.createComponent(RecyclingHostComponent);
+    fixture.detectChanges();
+    const list = (fixture.nativeElement as HTMLElement).querySelector('vdnd-sortable-list')!;
+
+    expect(list.clientHeight).toBe(200);
+    expect(list.scrollHeight).toBe(30 * 50);
+    expect(list.hasAttribute('data-droppable-id')).toBe(true);
+    list.scrollTop = 1000;
+    expect(list.scrollTop).toBe(1000);
+  });
+
+  it('keeps a scroll position the app restores in ngAfterViewInit', async () => {
+    const fixture = TestBed.createComponent(RestoredHostComponent);
+    await fixture.whenStable();
+    const list: HTMLElement = fixture.nativeElement.querySelector('vdnd-sortable-list');
+
+    expect(list.scrollTop).toBe(5000);
+    await expect.poll(() => list.querySelector('.row')?.textContent).toBe('row-97');
+    fixture.destroy();
+  });
+
+  // Rows come in with both changes, and have the browser lay out the page meanwhile
+  it('keeps its scroll position when the height of its items changes', async () => {
+    const fixture = TestBed.createComponent(RestoredHostComponent);
+    await fixture.whenStable();
+    const list: HTMLElement = fixture.nativeElement.querySelector('vdnd-sortable-list');
+    list.scrollTop = 7000;
+    await expect.poll(() => list.querySelector('.row')?.textContent).toBe('row-137');
+
+    fixture.componentInstance.rowHeight.set(40);
+    await fixture.whenStable();
+
+    expect(list.scrollTop).toBe(7000);
+    fixture.destroy();
+  });
+
+  it('stays at its end when more rows leave at its start than come in there', async () => {
+    const fixture = TestBed.createComponent(RestoredHostComponent);
+    fixture.componentInstance.measured.set(true);
+    fixture.autoDetectChanges();
+    const list: HTMLElement = fixture.nativeElement.querySelector('vdnd-sortable-list');
+    // Below 199 rows of 50px, the last one shows alone
+    await expect
+      .poll(() => {
+        list.scrollTop = list.scrollHeight;
+        return list.scrollTop;
+      })
+      .toBe(199 * 50);
+
+    fixture.componentInstance.rows.update((rows) => [...rows.slice(3), 'new-0', 'new-1']);
+    await fixture.whenStable();
+
+    expect(list.scrollTop).toBe(198 * 50);
+    fixture.destroy();
+  });
+
+  it('renders each row with the template it has, and none without one', () => {
+    const fixture = TestBed.createComponent(TemplatesHostComponent);
+    fixture.detectChanges();
+    const host = fixture.componentInstance;
+    const texts = (): (string | undefined)[] =>
+      Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('p'), (row) =>
+        row.textContent?.trim(),
+      );
+    expect(texts()).toEqual([]);
+
+    host.template.set(host.places());
+    fixture.detectChanges();
+    expect(texts()).toEqual(['a 0/4 first', 'b 1/4', 'c 2/4', 'd 3/4 last']);
+
+    host.template.set(host.names());
+    fixture.detectChanges();
+    expect(texts()).toEqual(['a', 'b', 'c', 'd']);
+  });
+
+  it('leaves a virtual list inside a row to its own scroll container', () => {
+    const fixture = TestBed.createComponent(NestedListsHostComponent);
+    fixture.detectChanges();
+    const outer = (fixture.nativeElement as HTMLElement).querySelectorAll('.outer');
+    const inner = (row: Element): number[] =>
+      Array.from(
+        row.querySelectorAll('.inner'),
+        (item) => item.getBoundingClientRect().top - row.getBoundingClientRect().top,
+      );
+
+    expect(outer.length).toBe(4);
+    expect(Array.from(outer, inner)).toEqual(Array(4).fill([0, 40, 80, 120]));
+  });
+
   it('stops forwarding once destroyed', () => {
     const fixture = TestBed.createComponent(ListeningHostComponent);
     fixture.detectChanges();
@@ -352,10 +669,38 @@ describe('VdndSortableList', () => {
     expect(host.drops).toEqual([]);
   });
 
+  it('autoscrolls by its inputs, as the droppable and the viewport it is', () => {
+    const autoScroll = TestBed.inject(AutoScrollService);
+    const register = vi.spyOn(autoScroll, 'registerContainer');
+    const unregister = vi.spyOn(autoScroll, 'unregisterContainer');
+    const fixture = TestBed.createComponent(ConfiguredHostComponent);
+    fixture.detectChanges();
+    const list: HTMLElement = fixture.nativeElement.querySelector('vdnd-sortable-list');
+    const { autoScrollConfig, autoScrollEnabled } = fixture.componentInstance;
+
+    expect(register.mock.calls).toEqual([
+      [expect.any(String), list, autoScrollConfig],
+      [expect.any(String), list, autoScrollConfig],
+    ]);
+    register.mockClear();
+    autoScrollEnabled.set(false);
+    fixture.detectChanges();
+    expect(register).not.toHaveBeenCalled();
+    expect(unregister).toHaveBeenCalledTimes(2);
+  });
+
+  it('renders overscan rows past those in view', () => {
+    const fixture = TestBed.createComponent(ConfiguredHostComponent);
+    fixture.detectChanges();
+
+    // 4 in view, a spare one for the part of the first that is scrolled away, and 1
+    expect(fixture.nativeElement.querySelectorAll('.row').length).toBe(6);
+  });
+
   it('should pass the space covered over its rows to the scroll element', () => {
     const fixture = TestBed.createComponent(InsetHostComponent);
     fixture.detectChanges();
-    const scroller = (fixture.nativeElement as HTMLElement).querySelector('vdnd-virtual-scroll')!;
+    const scroller = (fixture.nativeElement as HTMLElement).querySelector('vdnd-sortable-list')!;
 
     expect(scroller.getAttribute('data-scroll-inset-top')).toBe('40');
     expect(scroller.getAttribute('data-scroll-inset-bottom')).toBe('30');

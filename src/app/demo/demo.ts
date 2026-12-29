@@ -192,11 +192,8 @@ export class DemoComponent {
     return draggedItem ? [...ids, draggedItem.draggableId] : ids;
   });
 
-  /** The verbose API's lists, whose `placeholderMove` the constructor subscribes to. */
+  /** The lists of both APIs (a `vdnd-sortable-list` is a droppable, too): see the constructor. */
   private readonly droppables = viewChildren(VdndDroppable);
-
-  /** The simplified API's lists, whose `placeholderMove` the constructor subscribes to. */
-  private readonly sortableLists = viewChildren(VdndSortableList);
 
   /** Debug state for display */
   readonly debugState = computed(() => ({
@@ -218,7 +215,7 @@ export class DemoComponent {
     // this view dirty, so every placeholder move re-rendered the whole demo and every row, which
     // the perf benchmarks that drag on this page would measure (#97).
     effect((onCleanup) => {
-      const subscriptions = [...this.droppables(), ...this.sortableLists()].map((list) =>
+      const subscriptions = this.droppables().map((list) =>
         list.placeholderMove.subscribe((event) => this.onPlaceholderMove(event)),
       );
       onCleanup(() => subscriptions.forEach((subscription) => subscription.unsubscribe()));

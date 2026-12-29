@@ -27,7 +27,7 @@ import { VdndDroppable } from './droppable.directive';
       droppableId="sortable"
       [items]="['sorted-card']"
       [itemHeight]="20"
-      [containerHeight]="40"
+      style="height: 40px"
       [itemIdFn]="idOf"
       [itemTemplate]="card"
     />
@@ -87,7 +87,7 @@ class PaletteHostComponent {}
           [droppableId]="list"
           [items]="[list + '-task']"
           [itemHeight]="60"
-          [containerHeight]="80"
+          style="height: 80px"
           [itemIdFn]="idOf"
           [itemTemplate]="task"
         />
@@ -100,7 +100,7 @@ class PaletteHostComponent {}
           [droppableId]="'steps-of-' + id"
           [items]="[id + '-step']"
           [itemHeight]="20"
-          [containerHeight]="40"
+          style="height: 40px"
           [itemIdFn]="idOf"
           [itemTemplate]="step"
         />
@@ -157,7 +157,7 @@ class ListOutsideHostComponent {}
       droppableId="done"
       [items]="[]"
       [itemHeight]="20"
-      [containerHeight]="40"
+      style="height: 40px"
       [itemIdFn]="idOf"
       [itemTemplate]="card"
     />
@@ -181,7 +181,7 @@ class OldNamesHostComponent {
         droppableId="todo"
         [items]="[]"
         [itemHeight]="20"
-        [containerHeight]="40"
+        style="height: 40px"
         [itemIdFn]="idOf"
         [itemTemplate]="card"
       />

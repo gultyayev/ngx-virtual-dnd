@@ -45,7 +45,7 @@ class VirtualForRows extends Rows {}
       <vdnd-sortable-list
         [items]="rows"
         [itemHeight]="50"
-        [containerHeight]="200"
+        style="height: 200px"
         [itemIdFn]="rowId"
         [itemTemplate]="tpl"
       />
@@ -53,7 +53,7 @@ class VirtualForRows extends Rows {}
       <vdnd-sortable-list
         [items]="rows"
         [itemHeight]="50"
-        [containerHeight]="200"
+        style="height: 200px"
         [itemIdFn]="rowId"
         [itemTemplate]="tpl"
         [recycleRows]="own()!"
@@ -99,7 +99,7 @@ describe('recycleRows', () => {
 
   for (const [name, host, scrollerSelector] of [
     ['*vdndVirtualFor', VirtualForRows, '.scroller'],
-    ['vdnd-sortable-list', SortableListRows, 'vdnd-virtual-scroll'],
+    ['vdnd-sortable-list', SortableListRows, 'vdnd-sortable-list'],
     ['vdnd-virtual-scroll', VirtualScrollRows, 'vdnd-virtual-scroll'],
   ] as const) {
     describe(name, () => {

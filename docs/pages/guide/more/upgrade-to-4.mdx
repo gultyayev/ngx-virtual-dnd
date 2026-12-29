@@ -101,6 +101,28 @@ Rows with Ionic components need it: they draw themselves a moment after Angular 
 
 `provideVdndRecycleRows(true)` in the app's providers turns recycling on for every list. `<vdnd-sortable-list>` and `<vdnd-virtual-scroll>` did not recycle by default in 3.x either, so set `[recycleRows]="false"` on those whose rows have state of their own.
 
+## Sortable list
+
+`<vdnd-sortable-list>` is a single element that scrolls its rows itself. In 3.x there were two more elements in it.
+
+| Removed                                                                                    | Use instead                                                                                                                                               |
+| ------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `[containerHeight]="400"`                                                                  | a CSS height: `style="height: 400px"`, `[style.height.px]="height()"` or your stylesheet                                                                  |
+| the `vdnd-virtual-scroll` and `.vdnd-sortable-list-droppable` in it, in CSS and tests      | `vdnd-sortable-list` itself                                                                                                                               |
+| `.vdnd-sortable-list .vdnd-droppable-active` in CSS, and the same with `-disabled`         | `.vdnd-sortable-list.vdnd-droppable-active`, without the space                                                                                            |
+| `isSticky` in the item template                                                            | nothing. The template has the [context of `*vdndVirtualFor`](/api/directives#vdndvirtualfor), with `first`, `last`, `count`                               |
+| `droppableId()`, `droppableData()`, `disabled()` and `constrainToContainer()` of the class | `resolvedId()`, `vdndDroppableData()`, `disabled()` and `constrainToContainer()` of its droppable: `viewChild(VdndSortableList, { read: VdndDroppable })` |
+
+The element is the droppable too, so `viewChildren(VdndDroppable)` now finds these lists as well.
+
+Check the styles you have on the element:
+
+- `overflow: hidden`, for example for round corners, stops it from scrolling. Remove it: the corners clip the rows without it.
+- Its padding no longer moves the rows. Put it on an element around the list.
+- Styles for the class `vdnd-virtual-viewport` apply to it too: it has that class as well.
+
+A server knows no CSS heights. There the list renders its first few rows, and the rest once the app runs in the browser. Neither does jsdom, so a unit test there finds only those rows, unless it mocks the `clientHeight` of the list.
+
 ## First and last row
 
 `first` and `last` in the template of `*vdndVirtualFor` are true for the first and last item of the list, as `$first` and `$last` of `@for`. In 3.x they were true for the first and last row the list had rendered at the moment, somewhere above and below the visible ones.

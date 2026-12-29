@@ -25,6 +25,33 @@ import type { ViewportListener } from '../utils/viewport-changes';
 import type { VirtualScrollStrategy } from '../models/virtual-scroll-strategy';
 import { createHeightStrategy } from '../strategies/strategy-binding';
 
+/** The styles of `vdnd-virtual-viewport` and of `vdnd-sortable-list`, which is one too (internal) */
+export const VIEWPORT_STYLES = `
+  :host {
+    display: block;
+    overflow: auto;
+    position: relative;
+    /* Disable browser scroll anchoring to prevent scroll position adjustments
+       when DOM changes (e.g., placeholder position updates during drag) */
+    overflow-anchor: none;
+  }
+
+  .vdnd-viewport-spacer {
+    position: absolute;
+    left: 0;
+    width: 1px;
+    visibility: hidden;
+    pointer-events: none;
+  }
+
+  .vdnd-viewport-content {
+    position: absolute;
+    left: 0;
+    right: 0;
+    will-change: transform;
+  }
+`;
+
 /**
  * A virtual viewport component that provides efficient wrapper-based positioning
  * for virtual scrolling. This component acts as the scroll container and provides
@@ -76,31 +103,7 @@ import { createHeightStrategy } from '../strategies/strategy-binding';
     '[attr.data-scroll-inset-top]': 'rowsTopSpace() || null',
     '[attr.data-scroll-inset-bottom]': 'rowsBottomSpace() || null',
   },
-  styles: `
-    :host {
-      display: block;
-      overflow: auto;
-      position: relative;
-      /* Disable browser scroll anchoring to prevent scroll position adjustments
-         when DOM changes (e.g., placeholder position updates during drag) */
-      overflow-anchor: none;
-    }
-
-    .vdnd-viewport-spacer {
-      position: absolute;
-      left: 0;
-      width: 1px;
-      visibility: hidden;
-      pointer-events: none;
-    }
-
-    .vdnd-viewport-content {
-      position: absolute;
-      left: 0;
-      right: 0;
-      will-change: transform;
-    }
-  `,
+  styles: VIEWPORT_STYLES,
   template: `
     <!-- Spacer maintains total scroll height -->
     <div
@@ -130,7 +133,9 @@ export class VdndVirtualViewport
   readonly #changeDetector = inject(ChangeDetectorRef);
 
   /** The content wrapper (cannot use ES private with viewChild) */
-  private readonly content = viewChild<ElementRef<HTMLElement>>('content');
+  private readonly content = viewChild<string, ElementRef<HTMLElement>>('content', {
+    read: ElementRef,
+  });
 
   /** Content transform last written to the content wrapper */
   #contentTransformSet: string | null = null;

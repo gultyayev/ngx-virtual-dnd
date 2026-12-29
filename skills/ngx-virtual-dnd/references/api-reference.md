@@ -20,7 +20,7 @@ All exports are from `'ngx-virtual-dnd'`. Setup rules, recipes, CSS classes, and
 
 **Selector:** `vdnd-sortable-list`
 
-High-level component combining droppable, virtual scroll, and placeholder. Default choice for most use cases.
+High-level component combining droppable, virtual scroll, and placeholder in one element. Default choice for most use cases. The element scrolls its rows: give it a CSS height, and no `overflow`. It is a `vdnd-virtual-viewport` too and also takes its `contentOffset` and `scrollContainerId`.
 
 **Inputs:**
 
@@ -30,11 +30,10 @@ High-level component combining droppable, virtual scroll, and placeholder. Defau
 | `items` | `T[]` | - | Yes | Array of items to render |
 | `itemHeight` | `number` | - | Yes | Item height in pixels (exact for fixed, estimate for dynamic) |
 | `itemIdFn` | `(item: T) => string` | - | Yes | Returns each item's ID. Must equal the `vdndDraggable` value rendered for that item |
-| `itemTemplate` | `TemplateRef<VirtualScrollItemContext<T>>` | - | Yes | Template for rendering each item; its root element should carry `[vdndDraggable]` |
+| `itemTemplate` | `TemplateRef<VirtualForContext<T>>` | - | Yes | Template for rendering each item; its root element should carry `[vdndDraggable]` |
 | `dynamicItemHeight` | `boolean` | `false` | No | Enable auto-measured variable heights |
 | `droppableData` | `unknown` | `undefined` | No | Custom data attached to this droppable (available in `DropDestination.data`) |
 | `disabled` | `boolean` | `false` | No | Disable dropping into this list (forwarded to its droppable). Items can still be dragged out; disable the draggables too for a read-only list |
-| `containerHeight` | `number` | `undefined` | No | Container height in pixels. Without it, the inner `vdnd-virtual-scroll` must get a CSS height |
 | `overscan` | `number` | `3` | No | Number of items to render beyond visible viewport |
 | `recycleRows` | `boolean` | `false` | No | Render rows that scroll in with the views of rows that scroll out. Their components are not re-created (`ngOnInit` runs once) and unbound state carries over, so rows must render only from their item |
 | `autoScrollEnabled` | `boolean` | `true` | No | Enable edge auto-scrolling during drag |
@@ -55,6 +54,8 @@ High-level component combining droppable, virtual scroll, and placeholder. Defau
 | Method | Signature | Description |
 |--------|-----------|-------------|
 | `scrollToIndex` | `(index: number) => void` | Scroll an item to the top of the list, at once even where the CSS scrolls smoothly. Goes by the items the list renders next, so call it right after changing them. The row is there after that render: focus it in `afterNextRender()` |
+| `scrollTo` | `(options: ScrollToOptions) => void` | Scroll to a position in px |
+| `scrollBy` | `(delta: number) => void` | Scroll by a distance in px |
 
 ---
 

@@ -32,17 +32,18 @@ interface Task {
       <div class="row" [vdndDraggable]="task.id">{{ task.title }}</div>
     </ng-template>
 
-    <vdnd-sortable-list
-      class="list"
-      droppableId="tasks"
-      [items]="tasks()"
-      [itemHeight]="48"
-      [containerHeight]="288"
-      [itemIdFn]="taskId"
-      [itemTemplate]="taskTpl"
-      (itemDrop)="onDrop($event)"
-      (placeholderMove)="onPlaceholderMove($event)"
-    />
+    <div class="list-panel">
+      <vdnd-sortable-list
+        style="height: 288px"
+        droppableId="tasks"
+        [items]="tasks()"
+        [itemHeight]="48"
+        [itemIdFn]="taskId"
+        [itemTemplate]="taskTpl"
+        (itemDrop)="onDrop($event)"
+        (placeholderMove)="onPlaceholderMove($event)"
+      />
+    </div>
 
     <vdnd-drag-preview />
   `,

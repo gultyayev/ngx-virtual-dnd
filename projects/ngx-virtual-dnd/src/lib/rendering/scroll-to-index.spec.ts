@@ -150,7 +150,7 @@ class EarlyDirective implements OnInit, AfterViewInit {
             [items]="rows()"
             [itemHeight]="estimate()"
             [dynamicItemHeight]="measured()"
-            [containerHeight]="view()"
+            [style.height.px]="view()"
             [scrollInsetTop]="covered()"
             [itemIdFn]="idOf"
             [itemTemplate]="row"

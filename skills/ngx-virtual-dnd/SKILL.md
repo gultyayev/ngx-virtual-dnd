@@ -36,7 +36,7 @@ These mistakes produce no build error, only a list that does not drag or drops w
 
 3. **Render `<vdnd-drag-preview />` once** (anywhere — it moves itself to a body-level overlay). Without it, drag works but nothing follows the pointer (dev mode warns at the first drag).
 
-4. **Give every virtual list a height.** Use `[containerHeight]` (px), or a CSS height on the scrolling element (`vdnd-virtual-scroll`, `vdnd-virtual-viewport`, or the `vdndScrollable` element). Virtual content is absolutely positioned, so a list without a height collapses to 0 px and renders nothing. When sizing `vdnd-sortable-list` with CSS, the height must reach its inner `vdnd-virtual-scroll` (global stylesheet or `::ng-deep`).
+4. **Give every virtual list a CSS height**, on the element that scrolls: `vdnd-sortable-list`, `vdnd-virtual-viewport`, `vdnd-virtual-scroll` or the `vdndScrollable` element. Virtual content is absolutely positioned, so a list without a height collapses to 0 px and renders nothing. For the same reason padding on the first three does not move the rows. Set no `overflow` on them: they scroll, and clip their rows at round corners too.
 
 5. **Put `[vdndDraggable]` on the root element of the item template, and keep that element for the row's life.** The draggable element is what gets hidden during drag; a wrapper around it would stay in the list and leave a gap. Virtual lists also measure (and `*vdndVirtualFor` positions) the element they rendered: put an `@if` inside the root element, not around it, or the element it swaps in isn't measured or positioned until the list renders again.
 
@@ -86,20 +86,20 @@ interface Task {
       </ng-template>
 
       <vdnd-sortable-list
+        style="height: 400px"
         droppableId="todo"
         [items]="todo()"
         [itemHeight]="50"
-        [containerHeight]="400"
         [itemIdFn]="getItemId"
         [itemTemplate]="itemTpl"
         (itemDrop)="onDrop($event)"
       />
 
       <vdnd-sortable-list
+        style="height: 400px"
         droppableId="done"
         [items]="done()"
         [itemHeight]="50"
-        [containerHeight]="400"
         [itemIdFn]="getItemId"
         [itemTemplate]="itemTpl"
         (itemDrop)="onDrop($event)"
@@ -123,7 +123,7 @@ export class BoardComponent {
 
 - `vdndGroup` lets the two lists exchange items. It can also go on each list: `<vdnd-sortable-list vdndGroup="board">`.
 - **Single list:** one `vdnd-sortable-list` without `vdndGroup`, and `reorderItems(event, this.items)` in the handler.
-- The item template receives `VirtualScrollItemContext`: `let-item` (the item), `let-index="index"` (index in the full list), `let-isSticky="isSticky"`.
+- The item template receives `VirtualForContext`: `let-item` (the item), `let-index="index"` (index in the full list), `let-count="count"`, `let-first="first"`, `let-last="last"`.
 - The library styles neither rows nor the placeholder: style `.vdnd-drag-placeholder` globally (see Drag preview and placeholder) and keep rows exactly `itemHeight` tall (rule 8).
 
 ## Handling drops
@@ -287,11 +287,11 @@ Set `[dynamicItemHeight]="true"`; `itemHeight` becomes the estimate for unmeasur
 
 ```html
 <vdnd-sortable-list
+  style="height: 500px"
   droppableId="notes"
   [items]="notes()"
   [itemHeight]="80"
   [dynamicItemHeight]="true"
-  [containerHeight]="500"
   [itemIdFn]="getItemId"
   [itemTemplate]="noteTpl"
   (itemDrop)="onDrop($event)"
@@ -531,7 +531,7 @@ On release, `(dragEnd)` fires first, then `(itemDrop)` on the destination, both 
 | `vdnd-dragging-touch` | `<body>` | While a touch drag is in progress |
 | `vdnd-sortable-list`, `vdnd-virtual-scroll`, `vdnd-virtual-viewport`, `vdnd-virtual-content`, `vdnd-scrollable`, `vdnd-placeholder` | Their host elements | Always |
 
-- Put these rules in a global stylesheet: the library renders the preview, the placeholder and the lists' inner elements, so component-scoped styles don't reach them. With `vdnd-sortable-list` the droppable is an inner element: target it as `.vdnd-sortable-list .vdnd-droppable-active`.
+- Put these rules in a global stylesheet: the library renders the preview, the placeholder and the lists' inner elements, so component-scoped styles don't reach them.
 - The only built-in style is a `grabbing` cursor on `vdnd-droppable` and `vdnd-draggable` elements during mouse and keyboard drags (not touch drags). Elements inside them that set their own `cursor` (handles, buttons) keep it; `body.vdnd-dragging .vdnd-draggable { pointer-events: none; }` covers those inside items. Its `<style>` element carries the app's CSP nonce (`ngCspNonce` / `CSP_NONCE`), so it works with a `style-src` policy without `'unsafe-inline'`.
 - For a page-wide cursor, add `body.vdnd-dragging:not(.vdnd-dragging-touch) { cursor: grabbing; }`. Never `body.vdnd-dragging *`, which restyles every element at drag start and drop.
 

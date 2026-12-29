@@ -53,10 +53,10 @@ onDrop(event: DropEvent): void {
     <section>
       <h3>{{ column.title }}</h3>
       <vdnd-sortable-list
+        style="height: 480px"
         [droppableId]="column.id"
         [items]="column.tasks()"
         [itemHeight]="48"
-        [containerHeight]="480"
         [itemIdFn]="taskId"
         [itemTemplate]="taskTpl"
         (itemDrop)="onDrop($event)"

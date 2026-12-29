@@ -63,9 +63,9 @@ Only the rows on screen are in the DOM. Drops arrive as events, and a helper app
 </ng-template>
 
 <vdnd-sortable-list
+  style="height: 336px"
   [items]="tasks()"
   [itemHeight]="48"
-  [containerHeight]="336"
   [itemIdFn]="taskId"
   [itemTemplate]="taskTpl"
   (itemDrop)="onDrop($event)"

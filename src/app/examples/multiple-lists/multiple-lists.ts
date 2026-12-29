@@ -34,32 +34,34 @@ const createTasks = (prefix: string, count: number): Task[] =>
         <h3>
           To do <span>{{ todo().length }}</span>
         </h3>
-        <vdnd-sortable-list
-          class="list"
-          droppableId="todo"
-          [items]="todo()"
-          [itemHeight]="48"
-          [containerHeight]="288"
-          [itemIdFn]="taskId"
-          [itemTemplate]="taskTpl"
-          (itemDrop)="onDrop($event)"
-        />
+        <div class="list-panel">
+          <vdnd-sortable-list
+            style="height: 288px"
+            droppableId="todo"
+            [items]="todo()"
+            [itemHeight]="48"
+            [itemIdFn]="taskId"
+            [itemTemplate]="taskTpl"
+            (itemDrop)="onDrop($event)"
+          />
+        </div>
       </section>
 
       <section class="column">
         <h3>
           Done <span>{{ done().length }}</span>
         </h3>
-        <vdnd-sortable-list
-          class="list"
-          droppableId="done"
-          [items]="done()"
-          [itemHeight]="48"
-          [containerHeight]="288"
-          [itemIdFn]="taskId"
-          [itemTemplate]="taskTpl"
-          (itemDrop)="onDrop($event)"
-        />
+        <div class="list-panel">
+          <vdnd-sortable-list
+            style="height: 288px"
+            droppableId="done"
+            [items]="done()"
+            [itemHeight]="48"
+            [itemIdFn]="taskId"
+            [itemTemplate]="taskTpl"
+            (itemDrop)="onDrop($event)"
+          />
+        </div>
       </section>
     </div>
 

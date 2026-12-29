@@ -35,13 +35,9 @@ app-examples-shell {
     max-width: 800px;
   }
 
-  // The list panel (Night's list card): a surface card with a line edge. The vertical padding
-  // sits outside the droppable, so its bounds stay those of the scroller; rows inset their cards.
-  // margin: 0 overrides the main demo's global .list margin.
-  .list {
-    display: block;
-    overflow: hidden;
-    margin: 0;
+  // The panel around a list (Night's list card): a surface card with a line edge. Its vertical
+  // padding sits outside the list, which clips its rows at its own edge; rows inset their cards.
+  .list-panel {
     padding: 6px 0;
     border: 1px solid var(--line);
     border-radius: var(--radius-lg);
@@ -53,7 +49,7 @@ app-examples-shell {
   }
 
   // Drop target: the panel's edge turns accent-line with a 3px accent-tint halo; the fill stays.
-  .list:has(.vdnd-droppable-active),
+  .list-panel:has(.vdnd-droppable-active),
   .page:has(.vdnd-droppable-active) {
     border-color: var(--accent-line);
     box-shadow:

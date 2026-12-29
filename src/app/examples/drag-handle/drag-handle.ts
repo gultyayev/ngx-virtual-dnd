@@ -34,16 +34,17 @@ interface Track {
       </div>
     </ng-template>
 
-    <vdnd-sortable-list
-      class="list"
-      droppableId="playlist"
-      [items]="tracks()"
-      [itemHeight]="48"
-      [containerHeight]="336"
-      [itemIdFn]="trackId"
-      [itemTemplate]="trackTpl"
-      (itemDrop)="onDrop($event)"
-    />
+    <div class="list-panel">
+      <vdnd-sortable-list
+        style="height: 336px"
+        droppableId="playlist"
+        [items]="tracks()"
+        [itemHeight]="48"
+        [itemIdFn]="trackId"
+        [itemTemplate]="trackTpl"
+        (itemDrop)="onDrop($event)"
+      />
+    </div>
 
     <vdnd-drag-preview />
   `,

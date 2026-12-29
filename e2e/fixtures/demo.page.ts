@@ -56,8 +56,14 @@ export class DemoPage {
     this.page = page;
     this.list1Container = page.locator('[data-droppable-id="list-1"]');
     this.list2Container = page.locator('[data-droppable-id="list-2"]');
-    this.list1VirtualScroll = this.list1Container.locator('[data-item-height]').first();
-    this.list2VirtualScroll = this.list2Container.locator('[data-item-height]').first();
+    // The verbose lists have their scroll element inside; a vdnd-sortable-list is it itself
+    const scroller = page.locator('[data-item-height]');
+    this.list1VirtualScroll = this.list1Container
+      .locator(scroller)
+      .or(this.list1Container.and(scroller));
+    this.list2VirtualScroll = this.list2Container
+      .locator(scroller)
+      .or(this.list2Container.and(scroller));
     this.list1Items = this.list1Container.locator('[data-draggable-id]');
     this.list2Items = this.list2Container.locator('[data-draggable-id]');
     // Use data-testid for library components (stable selectors)

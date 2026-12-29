@@ -90,11 +90,11 @@ if (typeof customElements !== 'undefined' && !customElements.get('demo-scroll-ar
           To do <span class="badge" data-testid="shadow-todo-count">{{ todo().length }}</span>
         </h2>
         <vdnd-sortable-list
+          style="height: 288px"
           class="list"
           droppableId="shadow-todo"
           [items]="todo()"
           [itemHeight]="48"
-          [containerHeight]="288"
           [itemIdFn]="taskId"
           [itemTemplate]="taskTpl"
           (itemDrop)="onDrop($event)"
@@ -106,11 +106,11 @@ if (typeof customElements !== 'undefined' && !customElements.get('demo-scroll-ar
           Done <span class="badge" data-testid="shadow-done-count">{{ done().length }}</span>
         </h2>
         <vdnd-sortable-list
+          style="height: 288px"
           class="list"
           droppableId="shadow-done"
           [items]="done()"
           [itemHeight]="48"
-          [containerHeight]="288"
           [itemIdFn]="taskId"
           [itemTemplate]="taskTpl"
           (itemDrop)="onDrop($event)"

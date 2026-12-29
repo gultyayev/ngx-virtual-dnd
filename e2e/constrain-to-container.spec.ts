@@ -250,8 +250,9 @@ for (const api of ['verbose', 'simplified'] as const) {
     ): Promise<{ placeholderIndex: number | null; scrollTop: number }> {
       return page.evaluate(() => {
         const raw = document.querySelector('[data-testid="drag-state-debug"]')?.textContent;
+        // The scroller of the simplified API's list is the droppable itself
         const list = document.querySelector(
-          '[data-droppable-id="list-1"] [data-item-height]',
+          '[data-droppable-id="list-1"][data-item-height], [data-droppable-id="list-1"] [data-item-height]',
         ) as HTMLElement | null;
         const state = raw ? (JSON.parse(raw) as { placeholderIndex: number | null }) : null;
         return {

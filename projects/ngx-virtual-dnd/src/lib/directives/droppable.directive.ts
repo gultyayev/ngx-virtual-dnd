@@ -214,12 +214,10 @@ export class VdndDroppable implements OnDestroy {
       return;
     }
     const element: HTMLElement = this.#elementRef.nativeElement;
-    const { parentElement } = element;
-    const host = parentElement?.localName === 'vdnd-sortable-list' ? parentElement : element;
-    let name = groupNamedOn(host);
+    let name = groupNamedOn(element);
     // Around a list that has a group, a bound [vdndGroup] can be nearer: it leaves no attribute. And
     // a list in the rows of another keeps to itself when its template is declared outside that one.
-    let around = this.#namedGroup ? null : parentAcrossShadow(host);
+    let around = this.#namedGroup ? null : parentAcrossShadow(element);
     while (!name && around && !around.hasAttribute('data-droppable-id')) {
       name = groupNamedOn(around);
       around = parentAcrossShadow(around);

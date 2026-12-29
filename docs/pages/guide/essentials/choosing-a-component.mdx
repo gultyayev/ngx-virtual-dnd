@@ -20,9 +20,9 @@ The default. One element combines the droppable, the virtual scroller and the pl
 
 ```angular-html
 <vdnd-sortable-list
+  style="height: 400px"
   [items]="tasks()"
   [itemHeight]="48"
-  [containerHeight]="400"
   [itemIdFn]="taskId"
   [itemTemplate]="taskTpl"
   (itemDrop)="onDrop($event)"

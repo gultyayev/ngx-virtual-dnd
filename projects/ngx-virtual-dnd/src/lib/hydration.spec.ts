@@ -102,7 +102,7 @@ class ViewportStickyRowHostComponent extends RowsHost {}
         vdndGroup="hydration"
         [items]="rows"
         [itemHeight]="50"
-        [containerHeight]="300"
+        style="height: 300px"
         [itemIdFn]="rowId"
         [itemTemplate]="row"
       />

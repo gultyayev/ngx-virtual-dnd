@@ -108,10 +108,10 @@ The library does not make announcements itself, so wording and translations stay
     </ng-template>
 
     <vdnd-sortable-list
+      style="height: 400px"
       droppableId="tasks"
       [items]="tasks()"
       [itemHeight]="48"
-      [containerHeight]="400"
       [itemIdFn]="taskId"
       [itemTemplate]="taskTpl"
       (itemDrop)="onDrop($event)"

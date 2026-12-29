@@ -74,12 +74,12 @@ const createRows = (prefix: string, name: string, count: number): Row[] =>
             </ng-container>
           </div>
           <vdnd-sortable-list
+            style="height: 360px"
             class="ns-inner"
             droppableId="inner"
             data-testid="nested-inner-list"
             [items]="inner()"
             [itemHeight]="50"
-            [containerHeight]="360"
             [itemIdFn]="rowId"
             [itemTemplate]="rowTpl"
             [constrainToContainer]="constrain"
@@ -91,11 +91,11 @@ const createRows = (prefix: string, name: string, count: number): Row[] =>
         <div class="ns-side">
           <div class="ns-overlay" data-testid="side-overlay">Overlaid header</div>
           <vdnd-sortable-list
+            style="height: 360px"
             droppableId="side"
             data-testid="side-list"
             [items]="side()"
             [itemHeight]="50"
-            [containerHeight]="360"
             [itemIdFn]="rowId"
             [itemTemplate]="rowTpl"
             [constrainToContainer]="constrain"

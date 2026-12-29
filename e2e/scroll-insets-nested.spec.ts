@@ -42,8 +42,8 @@ test.describe('Scroll insets (nested and overlaid)', () => {
     });
     pageScroller = page.getByTestId('nested-page');
     column = page.getByTestId('nested-column');
-    innerScroller = page.getByTestId('nested-inner-list').locator('[data-item-height]');
-    sideScroller = page.getByTestId('side-list').locator('[data-item-height]');
+    innerScroller = page.getByTestId('nested-inner-list');
+    sideScroller = page.getByTestId('side-list');
     preview = page.getByTestId('vdnd-drag-preview');
     await expect(column.locator('[data-draggable-id]').first()).toBeVisible();
     await expect(sideScroller.locator('[data-draggable-id]').first()).toBeVisible();
