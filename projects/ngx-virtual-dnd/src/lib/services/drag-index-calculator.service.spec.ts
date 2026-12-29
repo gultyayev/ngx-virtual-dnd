@@ -1,6 +1,12 @@
 import { onTestFinished, type Mock } from 'vitest';
-import { signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { VdndVirtualContent } from '../components/virtual-content.component';
+import { VdndContentHeader } from '../directives/content-header.directive';
+import { VdndDraggable } from '../directives/draggable.directive';
+import { VdndDroppable } from '../directives/droppable.directive';
+import { VdndScrollable } from '../directives/scrollable.directive';
+import { VdndVirtualFor } from '../directives/virtual-for.directive';
 import type { CursorPosition, GrabOffset } from '../models/drag-drop.models';
 import type { VirtualScrollStrategy } from '../models/virtual-scroll-strategy';
 import { DragIndexCalculatorService } from './drag-index-calculator.service';
@@ -2020,6 +2026,71 @@ describe('DragIndexCalculatorService (over each kind of virtual list)', () => {
       expect(slotsOnTheWayDown(40, 20).slice(-3)).toEqual([18, 19, 20]);
     },
   );
+});
+
+@Component({
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [
+    VdndContentHeader,
+    VdndDraggable,
+    VdndDroppable,
+    VdndScrollable,
+    VdndVirtualContent,
+    VdndVirtualFor,
+  ],
+  template: `
+    <div vdndScrollable style="height: 400px; overflow: auto">
+      <vdnd-virtual-content vdndDroppable="all" [itemHeight]="50">
+        <div vdndContentHeader>
+          <div vdndDroppable="pinned">
+            @for (id of ['a', 'b', 'c']; track id) {
+              <div [vdndDraggable]="id" style="height: 40px">{{ id }}</div>
+            }
+          </div>
+        </div>
+        <ng-container *vdndVirtualFor="let id of ids(); itemIdFn: idOf">
+          <div [vdndDraggable]="id" style="height: 50px">{{ id }}</div>
+        </ng-container>
+      </vdnd-virtual-content>
+    </div>
+  `,
+})
+class PinnedRowsComponent {
+  readonly ids = signal(Array.from({ length: 100 }, (_, i) => `${i}`));
+  readonly idOf = (id: string): string => id;
+}
+
+describe('DragIndexCalculatorService (over a plain list in the header of vdnd-virtual-content)', () => {
+  it('goes by the rows of that list, not by those below the header', async () => {
+    const fixture = TestBed.createComponent(PinnedRowsComponent);
+    await fixture.whenStable();
+    const service = TestBed.inject(DragIndexCalculatorService);
+    const root: HTMLElement = fixture.nativeElement;
+    const pinned = root.querySelector<HTMLElement>('[data-droppable-id="pinned"]')!;
+    const { top } = pinned.getBoundingClientRect();
+
+    // The middle of an item over the middle of each row
+    const slots = [20, 60, 100].map((y) =>
+      service.calculatePlaceholderIndex({
+        droppableElement: pinned,
+        position: { x: 10, y: top + y },
+        grabOffset: { x: 0, y: 20 },
+        draggedItemHeight: 40,
+        sourceDroppableId: 'all',
+        sourceIndex: 5,
+      }),
+    );
+
+    // The last row's is within a row of the end of the list
+    expect(slots).toEqual([0, 1, 3]);
+    expect(
+      service.getTotalItemCount({
+        droppableElement: pinned,
+        isSameList: false,
+        draggedItemHeight: 40,
+      }),
+    ).toBe(3);
+  });
 });
 
 /** Run `fn` as a production build does: isDevMode() is false while it runs */

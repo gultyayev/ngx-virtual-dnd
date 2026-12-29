@@ -860,7 +860,7 @@ export class DragIndexCalculatorService {
   /**
    * The `vdnd-virtual-content` that renders the droppable's rows (page-level scroll): the
    * droppable itself, or the nearest one around it with no list or row in between. None for a
-   * list nested in a row of a page-scroll list: its rows are its own.
+   * list nested in a row of a page-scroll list, or in its header: its rows are its own.
    */
   #findVirtualContent(droppableElement: HTMLElement): HTMLElement | null {
     if (droppableElement.matches('vdnd-virtual-content')) {
@@ -871,7 +871,7 @@ export class DragIndexCalculatorService {
       parent &&
       closestAcrossShadow<HTMLElement>(
         parent,
-        'vdnd-virtual-content, [data-droppable-id], [data-draggable-id]',
+        'vdnd-virtual-content, [data-content-header], [data-droppable-id], [data-draggable-id]',
       );
     return owner?.matches('vdnd-virtual-content') ? owner : null;
   }

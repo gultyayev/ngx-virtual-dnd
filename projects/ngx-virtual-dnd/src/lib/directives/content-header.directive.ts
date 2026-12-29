@@ -26,6 +26,10 @@ import { Directive, ElementRef, inject } from '@angular/core';
  */
 @Directive({
   selector: '[vdndContentHeader]',
+  host: {
+    // Read by the drag index calculator: a list in the header has rows of its own
+    'data-content-header': '',
+  },
 })
 export class VdndContentHeader {
   readonly elementRef = inject(ElementRef<HTMLElement>);
