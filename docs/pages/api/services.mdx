@@ -1,11 +1,11 @@
 ---
 title: Services
-description: DragStateService and the lower-level services exported for advanced use.
+description: DragStateService and AutoScrollService.
 ---
 
 # Services
 
-All services are root singletons (`providedIn: 'root'`).
+Both services are root singletons (`providedIn: 'root'`).
 
 ## DragStateService
 
@@ -53,14 +53,3 @@ Edge scrolling during drags. It is normally configured through component inputs.
 | `stopMonitoring`      | `() => void`                     | Stop watching                                                    |
 | `isScrolling`         | `() => boolean`                  | Whether auto-scroll is active                                    |
 | `getScrollDirection`  | `() => { x: number; y: number }` | Current scroll direction                                         |
-
-## Advanced services
-
-These are exported for advanced customization. Most apps never need them.
-
-| Service                     | Purpose                                                                                                                                          |
-| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `PositionCalculatorService` | Hit-testing and drop-index math over the lists rendered with `vdndDroppable`. `refreshCandidates()` re-reads the drop targets of an active drag. |
-| `ElementCloneService`       | Clones an element with its computed styles inlined, minus the root's placement and its focusability; used for the default preview.               |
-| `KeyboardDragService`       | Keyboard drag state.                                                                                                                             |
-| `OverlayContainerService`   | The body-level container that hosts the drag preview.                                                                                            |

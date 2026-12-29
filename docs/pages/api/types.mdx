@@ -1,9 +1,9 @@
 ---
-title: Types, tokens and strategies
-description: Configuration types, template contexts, virtual scroll strategies, injection tokens and constants.
+title: Types and tokens
+description: Configuration types, template contexts, provider functions and injection tokens.
 ---
 
-# Types, tokens and strategies
+# Types and tokens
 
 ## Configuration
 
@@ -90,31 +90,6 @@ interface DragState {
 }
 ```
 
-## Strategies
-
-Virtual scroll math is pluggable. The components pick a strategy from `dynamicItemHeight`, so you only need these to build your own container.
-
-```ts
-interface VirtualScrollStrategy {
-  readonly version: Signal<number>;
-  getTotalHeight(itemCount: number): number;
-  getFirstVisibleIndex(scrollTop: number): number;
-  getVisibleCount(startIndex: number, containerHeight: number): number;
-  getOffsetForIndex(index: number): number;
-  getItemHeight(index: number): number;
-  setMeasuredHeight(key: unknown, height: number): void;
-  setItemKeys(keys: unknown[]): void;
-  setExcludedIndex(index: number | null): void;
-  findIndexAtOffset(offset: number): number;
-  getItemCount(): number;
-}
-```
-
-| Class                   | Constructor                           | Behavior                                                           |
-| ----------------------- | ------------------------------------- | ------------------------------------------------------------------ |
-| `FixedHeightStrategy`   | `new FixedHeightStrategy(itemHeight)` | `index * itemHeight`; the default                                  |
-| `DynamicHeightStrategy` | `new DynamicHeightStrategy(estimate)` | Measured heights, prefix sums and binary search (O(log n) lookups) |
-
 ## provideVdndPreviewTopLayer
 
 ```ts
@@ -133,12 +108,10 @@ Sets the default of `recycleRows` for the lists of the app, or of the component 
 
 ## Injection tokens
 
-| Token                   | Provides                     | Provided by                                                   |
-| ----------------------- | ---------------------------- | ------------------------------------------------------------- |
-| `VDND_SCROLL_CONTAINER` | `VdndScrollContainer`        | `VdndVirtualViewport`, `VdndVirtualContent`, `VdndScrollable` |
-| `VDND_VIRTUAL_VIEWPORT` | `VdndVirtualViewportContext` | `VdndVirtualViewport`, `VdndVirtualContent`                   |
-| `VDND_GROUP_TOKEN`      | `VdndGroupContext`           | `VdndGroup`                                                   |
-| `VDND_ANIMATION_CONFIG` | `VdndAnimationConfig`        | You (opt-in), app-wide or in a component's `providers`        |
+| Token                   | Provides              | Provided by                                                   |
+| ----------------------- | --------------------- | ------------------------------------------------------------- |
+| `VDND_SCROLL_CONTAINER` | `VdndScrollContainer` | `VdndVirtualViewport`, `VdndVirtualContent`, `VdndScrollable` |
+| `VDND_ANIMATION_CONFIG` | `VdndAnimationConfig` | You (opt-in), app-wide or in a component's `providers`        |
 
 ```ts
 interface VdndScrollContainer {
@@ -147,29 +120,8 @@ interface VdndScrollContainer {
   containerHeight(): number;
   scrollTo(options: ScrollToOptions): void;
 }
-
-interface VdndVirtualViewportContext {
-  scrollTop(): number;
-  containerHeight(): number;
-  itemHeight(): number;
-  contentOffset(): number;
-  readonly nativeElement: HTMLElement;
-  setRenderStartIndex(index: number): void;
-  getOffsetForIndex(index: number): number;
-  readonly strategy: VirtualScrollStrategy | null;
-}
-
-interface VdndGroupContext {
-  readonly group: Signal<string>;
-}
 ```
 
 In a scroll container of your own, have `scrollTop()` give the new position before `scrollTo()` returns. `scrollToIndex()` then has the row there for your next `afterNextRender()`, to focus it. When `scrollTop()` only follows the `scroll` event, the row comes a frame later.
 
-`scrollTop()` on both interfaces is the rendered scroll position, a reactive value for computing what to render. The built-in containers commit it in the scroll event, after a move of 5px or more, so it can lag the scrolling element. To compute a position (for example a scroll target), read that element's `scrollTop`. For `VdndVirtualViewport` and `VdndScrollable` it is `nativeElement`. `VdndVirtualContent`'s host does not scroll, and its `scrollTop()` is relative to where its list starts: take the parent scroll container's element `scrollTop`, subtract the content offset, and clamp at 0.
-
-## Constants
-
-```ts
-const INITIAL_DRAG_STATE: DragState; // the idle state
-```
+`scrollTop()` is the rendered scroll position, a reactive value for computing what to render. The built-in containers commit it in the scroll event, after a move of 5px or more, so it can lag the scrolling element. To compute a position (for example a scroll target), read that element's `scrollTop`. For `VdndVirtualViewport` and `VdndScrollable` it is `nativeElement`. `VdndVirtualContent`'s host does not scroll, and its `scrollTop()` is relative to where its list starts: take the parent scroll container's element `scrollTop`, subtract the content offset, and clamp at 0.

@@ -569,5 +569,5 @@ On release, `(dragEnd)` fires first, then `(itemDrop)` on the destination, both 
 
 ## References
 
-- [references/api-reference.md](references/api-reference.md): complete input/output tables, event and context types, services, strategies, tokens and constants. Read it when you need an input not covered above, a type signature, or advanced APIs (custom `VirtualScrollStrategy`, injection tokens, `AutoScrollService`).
+- [references/api-reference.md](references/api-reference.md): complete input/output tables, event and context types, services and tokens. Read it when you need an input not covered above, a type signature, or advanced APIs (`VDND_SCROLL_CONTAINER`, `AutoScrollService`).
 - [references/guides.md](references/guides.md): sticky headers and scroll insets, row recycling, `animate.leave` on rows, screen reader announcements, moving items without dragging, shadow DOM, testing, and migrating from Angular CDK. Read the section a task touches.

@@ -8,11 +8,9 @@ All exports are from `'ngx-virtual-dnd'`. Setup rules, recipes, CSS classes, and
 - [Directives](#directives): VdndDraggable, VdndDroppable, VdndGroup, VdndScrollable, VdndVirtualFor, VdndContentHeader
 - [Events](#events): DragStartEvent, DropEvent, DragEndEvent, PlaceholderMoveEvent
 - [Utilities](#utilities)
-- [Services](#services): DragStateService, AutoScrollService, PositionCalculatorService, ElementCloneService, KeyboardDragService, OverlayContainerService
+- [Services](#services): DragStateService, AutoScrollService
 - [Configuration Types](#configuration-types)
-- [Strategies](#strategies)
 - [Tokens](#tokens)
-- [Constants](#constants)
 
 ## Components
 
@@ -63,7 +61,7 @@ High-level component combining droppable, virtual scroll, and placeholder in one
 
 **Selector:** `vdnd-virtual-viewport`
 
-Self-scrolling viewport for `*vdndVirtualFor` content, positioned with a single GPU-accelerated transform. Needs a height (CSS). Children using `*vdndVirtualFor` inherit its `itemHeight` and `dynamicItemHeight`. Provides `VDND_VIRTUAL_VIEWPORT` and `VDND_SCROLL_CONTAINER` tokens. For drag and drop, put `vdndDroppable` on the viewport element, or on an element around it to make all of that the drop target (one viewport per droppable).
+Self-scrolling viewport for `*vdndVirtualFor` content, positioned with a single GPU-accelerated transform. Needs a height (CSS). Children using `*vdndVirtualFor` inherit its `itemHeight` and `dynamicItemHeight`. Provides the `VDND_SCROLL_CONTAINER` token. For drag and drop, put `vdndDroppable` on the viewport element, or on an element around it to make all of that the drop target (one viewport per droppable).
 
 ```html
 <vdnd-virtual-viewport [itemHeight]="50" style="height: 400px">
@@ -101,7 +99,7 @@ Self-scrolling viewport for `*vdndVirtualFor` content, positioned with a single 
 
 **Selector:** `vdnd-virtual-content`
 
-Virtual content for external scroll containers (page-level scroll). Must be placed inside a `vdndScrollable` element. Projects an optional `[vdndContentHeader]` above the items. Put `vdndDroppable` on it, not on an element around it. Provides `VDND_VIRTUAL_VIEWPORT` and `VDND_SCROLL_CONTAINER` tokens.
+Virtual content for external scroll containers (page-level scroll). Must be placed inside a `vdndScrollable` element. Projects an optional `[vdndContentHeader]` above the items. Put `vdndDroppable` on it, not on an element around it. Provides the `VDND_SCROLL_CONTAINER` token.
 
 **Inputs:**
 
@@ -219,7 +217,7 @@ Marks an element as a drop target.
 
 **Selector:** `[vdndGroup]`
 
-Names the group (`VDND_GROUP_TOKEN`) of the lists inside it, or of the list it is on. Lists of the same group exchange items, also across components. A list with no `vdndGroup` on it or around it keeps its items to itself.
+Names the group of the lists inside it, or of the list it is on. Lists of the same group exchange items, also across components. A list with no `vdndGroup` on it or around it keeps its items to itself.
 
 An item belongs to the group of the list it is in, wherever its template is declared. An item in no list goes by the `vdndGroup` on it or around its template. On an item that is a list too, `vdndGroup` names the group of that list, and the item goes by the one around it.
 
@@ -467,46 +465,6 @@ Controls edge auto-scrolling during drag operations. Usually configured via comp
 | `isScrolling` | `() => boolean` | Whether auto-scroll is currently active |
 | `getScrollDirection` | `() => { x: number; y: number }` | Current scroll direction |
 
-### PositionCalculatorService
-
-**Injectable:** `providedIn: 'root'` (singleton)
-
-Internal service for DOM hit-testing and drop position calculation. Exported for advanced customization. Its droppable lookups (`findDroppableAtPoint`, `getDroppableById`, `findAdjacentDroppable`) only see droppables rendered with `vdndDroppable`, which register themselves; an element that merely carries `data-droppable-*` attributes is ignored. Droppables and draggables inside open shadow roots are found too: the lookups that walk up from an element continue from a shadow root to its host.
-
-**Key Methods:**
-
-| Method | Signature | Description |
-|--------|-----------|-------------|
-| `findDroppableAtPoint` | `(x, y, groupName) => HTMLElement \| null` | Find droppable element at cursor position |
-| `findDraggableAtPoint` | `(x, y, draggedElement) => HTMLElement \| null` | Find draggable element at cursor position, including one inside an open shadow root |
-| `getDroppableId` | `(element) => string \| null` | Get droppable ID from element's data attribute |
-| `calculateDropIndex` | `(scrollTop, cursorY, containerTop, itemHeight, totalItems) => number` | Fixed-height index math: `floor((cursorY - containerTop + scrollTop) / itemHeight)`, clamped to `[0, totalItems]` |
-| `refreshCandidates` | `() => void` | Re-read the active drag's candidate droppables (picks up droppables added/removed mid-drag). Runs automatically when a droppable registers or unregisters; exposed as a manual escape hatch |
-
-### ElementCloneService
-
-**Injectable:** `providedIn: 'root'` (singleton)
-
-Internal service for cloning DOM elements for drag previews. Exported for advanced customization.
-
-**Key Methods:**
-
-| Method | Signature | Description |
-|--------|-----------|-------------|
-| `cloneElement` | `(source: HTMLElement) => HTMLElement` | Deep-clone an element with its computed styles inlined, for use as drag preview. The clone root drops its own placement (margin, `top`/`right`/`bottom`/`left`, translation; `absolute`/`fixed`/`sticky` becomes `relative`) so it fills the preview box from its origin. The clone is presentation only: `tabindex` becomes `-1`, interactive elements (the root too) get `pointer-events: none` but stay enabled (no `:disabled` look), `form` attributes are removed, and the root gets `inert` and `aria-hidden="true"`. `id` attributes and Angular's style scoping attributes (`_nghost-*`, `_ngcontent-*`) are kept, so the item's component styles apply to the clone (not rules through its ancestors, such as `:host .card` in the list's component), and the document has duplicate IDs while it is shown |
-
-### KeyboardDragService
-
-**Injectable:** `providedIn: 'root'` (singleton)
-
-Internal service for keyboard drag state management. Exported for advanced customization.
-
-### OverlayContainerService
-
-**Injectable:** `providedIn: 'root'` (singleton)
-
-Internal service for managing the body-level overlay container used by `VdndDragPreview`. Exported for advanced customization.
-
 ---
 
 ## Configuration Types
@@ -606,48 +564,6 @@ interface DragState {
 
 ---
 
-## Strategies
-
-### VirtualScrollStrategy (Interface)
-
-```typescript
-interface VirtualScrollStrategy {
-  readonly version: Signal<number>;
-  getTotalHeight(itemCount: number): number;
-  getFirstVisibleIndex(scrollTop: number): number;
-  getVisibleCount(startIndex: number, containerHeight: number): number;
-  getOffsetForIndex(index: number): number;
-  getItemHeight(index: number): number;
-  setMeasuredHeight(key: unknown, height: number): void;
-  setItemKeys(keys: unknown[]): void;
-  setExcludedIndex(index: number | null): void;
-  findIndexAtOffset(offset: number): number;
-  getItemCount(): number;
-}
-```
-
-### FixedHeightStrategy
-
-```typescript
-class FixedHeightStrategy implements VirtualScrollStrategy {
-  constructor(itemHeight: number);
-}
-```
-
-Used by default when `dynamicItemHeight` is not set. Zero overhead — pure `index * itemHeight` math.
-
-### DynamicHeightStrategy
-
-```typescript
-class DynamicHeightStrategy implements VirtualScrollStrategy {
-  constructor(estimatedHeight: number);
-}
-```
-
-Used when `dynamicItemHeight` is `true`. Auto-measures items via ResizeObserver. Uses prefix sums and binary search for O(log N) lookups.
-
----
-
 ## Tokens
 
 ### VDND_SCROLL_CONTAINER
@@ -667,38 +583,7 @@ Provided by: `VdndVirtualViewport`, `VdndVirtualContent`, `VdndScrollable`
 
 In a scroll container of your own, `scrollTo()` must update `scrollTop()` before it returns (`el.scrollTo(options); this.scrollTop.set(el.scrollTop)`): then `scrollToIndex()` has the row there for the next `afterNextRender()`. When `scrollTop()` only follows the `scroll` event, the row comes a frame later.
 
-`scrollTop()` is the rendered scroll position (reactive): the built-in containers commit it in the scroll event, after a move of 5px or more, so it can lag the scrolling element. Read that element's `scrollTop` for a position to compute from: `nativeElement` for `VdndVirtualViewport` and `VdndScrollable`. `VdndVirtualContent`'s host does not scroll and its `scrollTop()` is relative to where its list starts: use the parent scroll container's element `scrollTop` minus the content offset, clamped at 0. The same holds for `VdndVirtualViewportContext.scrollTop()`.
-
-### VDND_VIRTUAL_VIEWPORT
-
-```typescript
-const VDND_VIRTUAL_VIEWPORT: InjectionToken<VdndVirtualViewportContext>;
-
-interface VdndVirtualViewportContext {
-  scrollTop(): number;
-  containerHeight(): number;
-  itemHeight(): number;
-  contentOffset(): number;
-  readonly nativeElement: HTMLElement;
-  setRenderStartIndex(index: number): void;
-  getOffsetForIndex(index: number): number;
-  readonly strategy: VirtualScrollStrategy | null;
-}
-```
-
-Provided by: `VdndVirtualViewport`, `VdndVirtualContent`
-
-### VDND_GROUP_TOKEN
-
-```typescript
-const VDND_GROUP_TOKEN: InjectionToken<VdndGroupContext>;
-
-interface VdndGroupContext {
-  readonly group: Signal<string>;
-}
-```
-
-Provided by: `VdndGroup`
+`scrollTop()` is the rendered scroll position (reactive): the built-in containers commit it in the scroll event, after a move of 5px or more, so it can lag the scrolling element. Read that element's `scrollTop` for a position to compute from: `nativeElement` for `VdndVirtualViewport` and `VdndScrollable`. `VdndVirtualContent`'s host does not scroll and its `scrollTop()` is relative to where its list starts: use the parent scroll container's element `scrollTop` minus the content offset, clamped at 0.
 
 ### provideVdndPreviewTopLayer
 
@@ -733,13 +618,3 @@ Provided by: the consumer (opt-in), app-wide or per component subtree (it is res
 
 - items displaced by the placeholder slide via a `translate` animation in `vdnd-sortable-list` and `*vdndVirtualFor` lists, including into the committed order when the drag ends (item `transform`s are preserved; an item's own `translate` makes the effect additive and main-thread);
 - on drop or cancel, `VdndDragPreview` keeps the preview up (class `vdnd-drag-preview-dropping`) and glides it onto the item's rendered position after the `itemDrop` handler ran (fading out in place if the item is not visible), hiding the real item until it lands. Events are not delayed, and a new drag cancels it.
-
----
-
-## Constants
-
-```typescript
-const INITIAL_DRAG_STATE: DragState;
-// All fields null/false — represents idle state
-```
-

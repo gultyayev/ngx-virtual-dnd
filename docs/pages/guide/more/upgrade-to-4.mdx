@@ -23,19 +23,16 @@ Directives and components are named after what you write in a template. Change y
 | `DragPreviewComponent`         | [`VdndDragPreview`](/api/components#vdnddragpreview)         | `<vdnd-drag-preview>`     |
 | `PlaceholderComponent`         | [`VdndPlaceholder`](/api/components#vdndplaceholder)         | `<vdnd-placeholder>`      |
 
-`VdndVirtualViewport` was the type of the `VDND_VIRTUAL_VIEWPORT` token in 3.x. That is now `VdndVirtualViewportContext`.
-
 ## Groups
 
 Only lists that exchange items need a group. A list with no `vdndGroup` on it or around it keeps its items to itself, and an item belongs to the group of the list it is in, wherever its template is declared.
 
-| Removed                                               | Use instead                                                             |
-| ----------------------------------------------------- | ----------------------------------------------------------------------- |
-| `vdndDroppableGroup="name"`                           | [`vdndGroup="name"`](/api/directives#vdndgroup) on the same element     |
-| `group="name"` on `<vdnd-sortable-list>`              | `vdndGroup="name"` on the same element                                  |
-| `vdndDraggableGroup="name"`                           | nothing. For an item in no list, `vdndGroup="name"` on the same element |
-| `effectiveGroup` of the droppable directive           | the `data-droppable-group` attribute of its element                     |
-| `getDroppableParent()` of `PositionCalculatorService` | `element.closest('[data-droppable-id]')`                                |
+| Removed                                     | Use instead                                                             |
+| ------------------------------------------- | ----------------------------------------------------------------------- |
+| `vdndDroppableGroup="name"`                 | [`vdndGroup="name"`](/api/directives#vdndgroup) on the same element     |
+| `group="name"` on `<vdnd-sortable-list>`    | `vdndGroup="name"` on the same element                                  |
+| `vdndDraggableGroup="name"`                 | nothing. For an item in no list, `vdndGroup="name"` on the same element |
+| `effectiveGroup` of the droppable directive | the `data-droppable-group` attribute of its element                     |
 
 Import `VdndGroup` where you write `vdndGroup`. Angular ignores attributes it does not know, so in development the console warns about a list with a group attribute that has no effect.
 
@@ -208,7 +205,16 @@ A position in a list is an index. The placeholder IDs that 3.x deprecated held `
 | `setPlaceholder()` of `DragStateService`                                                               | nothing                                                               |
 | the placeholder ID passed to `startDrag()`, `updateDragPosition()` and `updateScrollOnlyPlaceholder()` | nothing: they take the index only                                     |
 
-`findDroppableAtPoint(x, y, groupName)` of `PositionCalculatorService` no longer takes the dragged element.
+What only the library itself used is no longer exported:
+
+| Removed                                                                              | Use instead                                                                                                  |
+| ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------ |
+| `PositionCalculatorService`                                                          | `element.closest('[data-droppable-id]')` for the list that an element is in                                  |
+| `KeyboardDragService`                                                                | `isKeyboardDrag` and `keyboardTargetIndex` of [`DragStateService`](/api/services)                            |
+| `ElementCloneService`, `OverlayContainerService`                                     | a [custom preview](/guide/features/preview-and-placeholder#custom-preview), to change what the preview shows |
+| `FixedHeightStrategy`, `DynamicHeightStrategy`, `VirtualScrollStrategy`              | nothing: a list picks its own by [`dynamicItemHeight`](/guide/features/dynamic-heights)                      |
+| `VDND_VIRTUAL_VIEWPORT` and its type `VdndVirtualViewport`, which is a component now | [`VDND_SCROLL_CONTAINER`](/api/types#injection-tokens), which the same components provide                    |
+| `VDND_GROUP_TOKEN`, `VdndGroupContext`, `INITIAL_DRAG_STATE`                         | nothing                                                                                                      |
 
 Two ARIA attributes, which ARIA has deprecated and screen readers ignore:
 

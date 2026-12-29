@@ -1,16 +1,20 @@
 // Models
-export * from './models/drag-drop.models';
-export type { VirtualScrollStrategy } from './models/virtual-scroll-strategy';
-
-// Strategies
-export { FixedHeightStrategy } from './strategies/fixed-height.strategy';
-export { DynamicHeightStrategy } from './strategies/dynamic-height.strategy';
+export type {
+  CursorPosition,
+  DragEndEvent,
+  DraggedItem,
+  DragStartEvent,
+  DragState,
+  DropDestination,
+  DropEvent,
+  DropSource,
+  GrabOffset,
+  PlaceholderMoveEvent,
+} from './models/drag-drop.models';
 
 // Tokens
 export { VDND_SCROLL_CONTAINER } from './tokens/scroll-container.token';
 export type { VdndScrollContainer } from './tokens/scroll-container.token';
-export { VDND_VIRTUAL_VIEWPORT } from './tokens/virtual-viewport.token';
-export type { VdndVirtualViewportContext } from './tokens/virtual-viewport.token';
 export { provideVdndPreviewTopLayer } from './tokens/preview-top-layer.token';
 export { provideVdndRecycleRows } from './tokens/recycle-rows.token';
 export { VDND_ANIMATION_CONFIG } from './tokens/animation-config.token';
@@ -18,12 +22,8 @@ export type { VdndAnimationConfig } from './tokens/animation-config.token';
 
 // Services
 export { DragStateService } from './services/drag-state.service';
-export { PositionCalculatorService } from './services/position-calculator.service';
 export { AutoScrollService } from './services/auto-scroll.service';
 export type { AutoScrollConfig } from './services/auto-scroll.service';
-export { ElementCloneService } from './services/element-clone.service';
-export { KeyboardDragService } from './services/keyboard-drag.service';
-export { OverlayContainerService } from './services/overlay-container.service';
 
 // Components
 export { VdndDragPreview } from './components/drag-preview.component';
@@ -37,8 +37,7 @@ export { VdndVirtualContent } from './components/virtual-content.component';
 // Directives
 export { VdndDraggable } from './directives/draggable.directive';
 export { VdndDroppable } from './directives/droppable.directive';
-export { VdndGroup, VDND_GROUP_TOKEN } from './directives/droppable-group.directive';
-export type { VdndGroupContext } from './directives/droppable-group.directive';
+export { VdndGroup } from './directives/droppable-group.directive';
 export { VdndScrollable } from './directives/scrollable.directive';
 export { VdndVirtualFor } from './directives/virtual-for.directive';
 export type { VirtualForContext } from './directives/virtual-for.directive';
