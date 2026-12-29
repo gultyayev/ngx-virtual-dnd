@@ -1,0 +1,14 @@
+/* The migrations of `ng update`. The Angular CLI loads them as CommonJS. */
+{
+  "extends": "../../tsconfig.json",
+  "compilerOptions": {
+    "target": "ES2023",
+    "module": "nodenext",
+    "importHelpers": false,
+    "noUnusedLocals": true,
+    "types": ["node"],
+    "rootDir": "migrations",
+    "outDir": "../../dist/ngx-virtual-dnd/migrations"
+  },
+  "include": ["migrations/**/*.cts"]
+}

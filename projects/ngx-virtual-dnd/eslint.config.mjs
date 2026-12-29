@@ -4,6 +4,10 @@ import rootConfig from '../../eslint.config.mjs';
 
 export default defineConfig([
   ...rootConfig,
+  // The migrations of `ng update` are CommonJS modules
+  ...rootConfig
+    .filter(({ files }) => files?.includes('**/*.ts'))
+    .map((config) => ({ ...config, files: ['**/*.cts'] })),
   {
     files: ['**/*.ts'],
     rules: {

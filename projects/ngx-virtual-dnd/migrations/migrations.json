@@ -1,0 +1,10 @@
+{
+  "encapsulation": true,
+  "schematics": {
+    "v4": {
+      "version": "4.0.0-0",
+      "description": "Renames what 4.0 renames, and keeps the rows of *vdndVirtualFor recycled.",
+      "factory": "./v4/index.cjs"
+    }
+  }
+}

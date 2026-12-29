@@ -3,6 +3,7 @@
   "exclude": [
     "src/lib/server-render-application.spec.ts",
     "src/lib/server-teardown.spec.ts",
-    "src/lib/hydration.spec.ts"
+    "src/lib/hydration.spec.ts",
+    "migrations"
   ]
 }

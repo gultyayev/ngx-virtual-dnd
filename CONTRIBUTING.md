@@ -17,6 +17,6 @@ Angular CLI runs the library and demo specs in headless Chromium with Vitest and
 For a focused run, use `npm run test:lib -- --include='**/keyboard-drag.session.spec.ts'`.
 Use `npx ng test ngx-virtual-dnd --watch --no-headless` to debug in a visible browser.
 After building the library, `npm run test:demo` runs the demo specs and `npm run test:ssr`
-runs the server and hydration specs in Node. The hydration client uses jsdom.
+runs the server, hydration and migration specs in Node. The hydration client uses jsdom.
 
 Commits follow [Conventional Commits](https://www.conventionalcommits.org/) (`type(scope): description`); a commit-msg hook checks them.

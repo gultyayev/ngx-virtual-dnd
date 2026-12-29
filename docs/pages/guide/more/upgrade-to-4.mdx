@@ -5,6 +5,22 @@ description: What 4.0 removes and renames, and what to use instead.
 
 # Upgrade to 4.0
 
+Commit your work, then run:
+
+```bash
+ng update ngx-virtual-dnd@4
+```
+
+This changes your templates and TypeScript to the names on this page: [classes](#class-names), [groups](#groups), [item IDs](#item-ids) with the functions that return them, [events](#events) and the [height of a sortable list](#sortable-list). Lists that recycled their rows [go on doing so](#recycled-rows). It prints the places you have to change yourself: some of those functions, and templates that it can't read, such as one in a constant.
+
+What is left for you:
+
+- Replace `<vdnd-virtual-scroll>`, as shown in [Low-level scroller](#low-level-scroller).
+- Give the lists inside another list a `vdndGroup`, if they are in a component of their own and have none: see [Groups](#groups).
+- Check the styles of your [sortable lists](#sortable-list): one with `overflow: hidden` doesn't scroll now. Tests that look for the elements that were inside the list need a change too.
+- Read what works in another way: the [first and last row](#first-and-last-row), [touch](#touch), [focus](#focus) and [controls in rows](#controls-in-rows).
+- Look up in [Removed](#removed) what your build reports as missing.
+
 ## Class names
 
 Directives and components are named after what you write in a template. Change your imports and queries, such as `viewChild(VdndVirtualFor)`:
@@ -54,7 +70,7 @@ An item can't have another group than the list it is in:
 </div>
 ```
 
-`vdndGroup` also counts for the lists nested in its element, if their templates are declared there. Give those a `vdndGroup` of their own to keep them apart.
+`vdndGroup` also counts for the lists nested in its element, if their templates are declared there, and in the components in it. `vdndDroppableGroup` was for its own list only. So a list inside another one needs a `vdndGroup` of its own to keep its items apart. `ng update` adds it to those it finds in the same template, but can't tell for a component in the list, such as a column with a list of cards.
 
 ## Item IDs
 
@@ -99,6 +115,8 @@ If two items of a list have the same ID, only the first one renders, with a warn
 Rows with Ionic components need it: they draw themselves a moment after Angular creates them, so [new rows would first show without them](/guide/features/page-scroll#ionic).
 
 `provideVdndRecycleRows(true)` in the app's providers turns recycling on for every list. `<vdnd-sortable-list>` did not recycle by default in 3.x either, so set `[recycleRows]="false"` on those whose rows have state of their own.
+
+`ng update` adds this provider to an app that uses `*vdndVirtualFor`, and `[recycleRows]="false"` to its sortable lists. In a library, and in an app whose `providers` are not an array it can add to, it sets `recycleRows: true` on each `*vdndVirtualFor`. Remove what you don't need.
 
 ## Sortable list
 

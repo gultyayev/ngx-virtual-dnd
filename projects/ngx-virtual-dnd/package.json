@@ -32,5 +32,8 @@
   "dependencies": {
     "tslib": "^2.3.0"
   },
+  "ng-update": {
+    "migrations": "./migrations/migrations.json"
+  },
   "sideEffects": false
 }

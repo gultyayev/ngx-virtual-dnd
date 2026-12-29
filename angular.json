@@ -133,6 +133,7 @@
           "options": {
             "lintFilePatterns": [
               "projects/ngx-virtual-dnd/**/*.ts",
+              "projects/ngx-virtual-dnd/**/*.cts",
               "projects/ngx-virtual-dnd/**/*.html"
             ],
             "eslintConfig": "projects/ngx-virtual-dnd/eslint.config.mjs"

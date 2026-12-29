@@ -26,12 +26,13 @@ These rules prevent common mistakes that cause hard-to-debug issues:
 
 10. **Never use `expect(true).toBe(true)` or similar no-op assertions:** Every test assertion must verify actual behavior. Tests that always pass regardless of code behavior provide false confidence and zero coverage. If you can't write a meaningful assertion, the test shouldn't exist.
 
-11. **Keep skills and docs in sync with public API:** Any change to the consumer-facing API (new/changed/removed component, directive, input, output, event, utility, token, CSS class, or keyboard shortcut) must update the skill (`skills/ngx-virtual-dnd/SKILL.md`, plus `references/api-reference.md` or `references/guides.md` where they cover it) **and** the docs site (`docs/pages/api/*.mdx` plus any guide page that covers it) in the same commit. Internal-only changes (bug fixes, refactoring, performance) do not require skill or docs updates unless they change observable consumer behavior. Describe the current version only: no "Added in x.y.z" notes, "new" badges, announcements or release highlights. Releases are a script (nobody edits the docs then), so the generated `CHANGELOG.md` is the record of what changed when.
+11. **Keep skills and docs in sync with public API:** Any change to the consumer-facing API (new/changed/removed component, directive, input, output, event, utility, token, CSS class, or keyboard shortcut) must update the skill (`skills/ngx-virtual-dnd/SKILL.md`, plus `references/api-reference.md` or `references/guides.md` where they cover it) **and** the docs site (`docs/pages/api/*.mdx` plus any guide page that covers it) in the same commit. A rename also goes into the migration for the next major version, so that `ng update` does it. Internal-only changes (bug fixes, refactoring, performance) do not require skill or docs updates unless they change observable consumer behavior. Describe the current version only: no "Added in x.y.z" notes, "new" badges, announcements or release highlights. Releases are a script (nobody edits the docs then), so the generated `CHANGELOG.md` is the record of what changed when.
 
 ## Project Structure
 
 - **Main app** (`/src`) - Demo application showcasing the library, plus the docs live examples (`src/app/examples/`)
 - **ngx-virtual-dnd** (`/projects/ngx-virtual-dnd`) - Reusable drag-and-drop library
+- **Migrations** (`/projects/ngx-virtual-dnd/migrations`) - What `ng update` changes in an app: CommonJS (`.cts`) that the Angular CLI runs on a tree of the app's files. `npm run build:lib` builds them into the package, `ng build ngx-virtual-dnd` doesn't. The version of one ends in `-0` (`4.0.0-0`): so it runs for the pre-releases of a major version too, and not again for the release after them
 - **Docs site** (`/docs`) - Rspress 2 documentation site. GitHub Pages serves the docs at `/ngx-virtual-dnd/` and the demo at `/ngx-virtual-dnd/demo/` (see `.claude/DOCS_SITE.md`)
 
 Both follow the Night design system: its tokens live in `src/styles/tokens.css` (demo) and `docs/theme/index.css` (docs).
@@ -213,7 +214,7 @@ Lazy-load when: specialized (one subsystem), debugging/troubleshooting, or histo
 
 ## Testing
 
-- **Unit tests:** Vitest in headless Chromium through Angular CLI, zoneless by default. Server rendering, teardown and hydration run separately in Node (`vitest.ssr.config.ts`).
+- **Unit tests:** Vitest in headless Chromium through Angular CLI, zoneless by default. Server rendering, teardown, hydration and the migrations of `ng update` run separately in Node (`vitest.ssr.config.ts`).
 - **E2E tests:** Playwright - **ALWAYS run after code changes**
 - Use Page Object Model pattern for E2E tests
 
@@ -224,7 +225,7 @@ Lazy-load when: specialized (one subsystem), debugging/troubleshooting, or histo
 npm test                  # Builds the library, then runs all three suites
 npm run test:lib          # Angular library source in Chromium
 npm run test:demo         # Demo in Chromium, needs the built library
-npm run test:ssr          # Node, needs the built library
+npm run test:ssr          # Node, needs the library built with npm run build:lib
 
 # Type-check specs, E2E tests and perf tooling (no build covers them; CI runs it).
 # Needs the built library: the demo's specs import ngx-virtual-dnd from dist.

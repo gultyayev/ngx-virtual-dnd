@@ -11,6 +11,7 @@ export default defineConfig({
     environment: 'node',
     include: [
       'projects/ngx-virtual-dnd/src/lib/{server-render-application,server-teardown,hydration}.spec.ts',
+      'projects/ngx-virtual-dnd/migrations/**/*.spec.ts',
     ],
   },
 });
