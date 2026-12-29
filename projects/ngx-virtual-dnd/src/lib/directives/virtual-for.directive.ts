@@ -378,6 +378,7 @@ export class VdndVirtualFor<T> implements OnInit, DoCheck, AfterContentChecked, 
     commit: () => this.#commitViewport(),
     isRendered: () => this.#isRendered(),
     rendered: () => this.#rendered,
+    heightsVersion: () => this.#strategy().version(),
     measure: () => this.#rowMeasurer.measure(),
     scrollUntilMeasured: (scroll) => this.#scrollUntilMeasured(scroll),
   });

@@ -24,8 +24,10 @@ export interface ScrollRequestSource {
   commit: () => void;
   /** Whether the list has rendered the inputs it has now: before that, its rows are old ones */
   isRendered: () => boolean;
-  /** What its rows are rendered from: another object whenever that changes */
+  /** What it rendered its rows from last: another object whenever that changes */
   rendered: () => object;
+  /** The version of the heights it goes by now (see `VirtualScrollStrategy.version`) */
+  heightsVersion: () => number;
   /** Go by the heights those rows have now (see `RowMeasurer`) */
   measure: () => void;
   /** Run `scroll` and render the rows there, until they are measured (see `RowMeasurer`) */
@@ -83,7 +85,7 @@ export function createScrollRequest(source: ScrollRequestSource): (index: number
 
   let last: RowCall | null = null;
   /** Where the list was once it had shown the row of a call, and what it had rendered there */
-  let shown: { position: number; rendered: WeakRef<object> } | null = null;
+  let shown: { position: number; rendered: WeakRef<object>; heightsVersion: number } | null = null;
   /** Whether Angular runs the render hooks between the first and the last of the list */
   let isInHooks = false;
   let request: RenderRequest | null = null;
@@ -147,7 +149,11 @@ export function createScrollRequest(source: ScrollRequestSource): (index: number
     });
     call.isPending = false;
     // Weakly: it has the items, which the app can replace
-    shown = { position: position(), rendered: new WeakRef(source.rendered()) };
+    shown = {
+      position: position(),
+      rendered: new WeakRef(source.rendered()),
+      heightsVersion: source.heightsVersion(),
+    };
   };
 
   /** Have Angular render, and run its hooks, even if there is nothing to render. */
@@ -176,8 +182,12 @@ export function createScrollRequest(source: ScrollRequestSource): (index: number
     source.commit();
     if (!call.isPending) return;
     source.measure();
-    if (shown?.position === position() && shown.rendered.deref() === source.rendered()) {
-      // If that found a change, or the hook made one, Angular renders again before the microtask
+    if (
+      shown?.position === position() &&
+      shown.rendered.deref() === source.rendered() &&
+      shown.heightsVersion === source.heightsVersion()
+    ) {
+      // If the hook made a change, Angular renders again before the microtask
       queueMicrotask(() => (call.isPending = false));
       return;
     }

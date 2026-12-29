@@ -1178,10 +1178,13 @@ describe('scrollToIndex', () => {
   );
 
   // Nothing else has Angular render the list again there
-  it.each(['rowHeight', 'offset'] as const)(
-    'shows the row again when a hook asks for it as the %s changes, checked by hand',
-    async (what) => {
-      await render('vdnd-virtual-content', { rowHeight: 70 });
+  it.each([
+    ...LISTS.map((kind) => [kind, 'rowHeight'] as const),
+    ...OFFSET_LISTS.map((kind) => [kind, 'offset'] as const),
+  ])(
+    'shows the row of %s again when a hook asks for it as the %s changes, checked by hand',
+    async (kind, what) => {
+      await render(kind, { rowHeight: 70 });
       show(30);
       await settle();
       const page = fixture.componentInstance;
@@ -1195,6 +1198,30 @@ describe('scrollToIndex', () => {
       expect(topOf(30)).toBe(0);
       await settle();
       expect(topOf(30)).toBe(0);
+    },
+  );
+
+  // As above, but the browser has told the list the new heights before the hook asks. The end of
+  // the list is further down by them
+  it.each(LISTS.flatMap((kind) => [30, 59].map((index) => [index, kind] as const)))(
+    'shows row %i of %s again by the heights reported since, checked by hand',
+    async (index, kind) => {
+      await render(kind, { rowHeight: 70 });
+      show(index);
+      await settle();
+      const page = fixture.componentInstance;
+      page.changeDetector.detach();
+      const top = index === 59 ? 100 : 0;
+
+      page.rowHeight.set(100);
+      page.changeDetector.detectChanges();
+      await settle();
+      afterNextRender(() => scrollToIndex(index), { injector: fixture.debugElement.injector });
+      TestBed.tick();
+
+      expect(topOf(index)).toBe(top);
+      await settle();
+      expect(topOf(index)).toBe(top);
     },
   );
 
