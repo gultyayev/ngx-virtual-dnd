@@ -25,10 +25,10 @@ const createRows = (list: string, count: number, height: (index: number) => numb
 
 /**
  * E2E fixture for a card several rows tall dragged into lists of short rows, one of each kind:
- * `fixed`, `dynamic` and `footer` (a `vdnd-virtual-scroll`, the last with a footer below it inside
- * the droppable), `viewport`, and `page` (page scroll, with content below the list). `?rows=3`
- * makes them short enough not to scroll. In a fixed-height list, a card becomes a row like the
- * others.
+ * `fixed` and `dynamic` (a `vdnd-virtual-scroll`), `viewport`, `footer` (a viewport with a footer
+ * below it, both inside the droppable), and `page` (page scroll, with content below the list).
+ * `?rows=3` makes them short enough not to scroll. In a fixed-height list, a card becomes a row
+ * like the others.
  */
 @Component({
   selector: 'app-tall-card-demo',
@@ -68,15 +68,11 @@ const createRows = (list: string, count: number, height: (index: number) => numb
       </div>
 
       <div class="tc-list" vdndDroppable="footer" (itemDrop)="onDrop($event)">
-        <vdnd-virtual-scroll
-          data-scroller="footer"
-          droppableId="footer"
-          [items]="footer()"
-          [itemHeight]="50"
-          [containerHeight]="300"
-          [itemIdFn]="idOf"
-          [itemTemplate]="fixedRow"
-        />
+        <vdnd-virtual-viewport class="tc-viewport" data-scroller="footer" [itemHeight]="50">
+          <ng-container *vdndVirtualFor="let row of footer(); itemIdFn: idOf">
+            <div class="tc-row tc-row-fixed" [vdndDraggable]="row.id">{{ row.id }}</div>
+          </ng-container>
+        </vdnd-virtual-viewport>
         <div class="tc-footer">Add a row</div>
       </div>
 

@@ -22,7 +22,7 @@ interface Drag {
   thenDo?: () => void;
 }
 
-describe.each(['vdnd-sortable-list', 'vdnd-virtual-viewport'])(
+describe.each(['vdnd-sortable-list', 'vdnd-virtual-viewport', 'vdnd-virtual-viewport in a panel'])(
   'How far %s is scrolled after a drop into it (#117)',
   (kind) => {
     const { nextFrame, render, scroller, settle } = useListOfRows();

@@ -1,5 +1,5 @@
 import { closestAcrossShadow, parentAcrossShadow } from './composed-dom';
-import { listVirtualScroll } from './list-draggables';
+import { listViewport, listVirtualScroll } from './list-draggables';
 import { scrollAtOnce } from './scroll-at-once';
 
 /**
@@ -128,11 +128,10 @@ export function clipToScrollContainers(
 
 /**
  * The part of `element` the space covered in it leaves: its rect (`rect`, read when not given)
- * minus its own scroll insets and those of the `vdnd-virtual-scroll` that scrolls its rows when it
- * is a list (see `listVirtualScroll`: the droppable of `vdnd-sortable-list` wraps it). That
- * scroller's insets move only the edges they cover: a header over its rows covers the list down
- * to its lower edge, and leaves what the list shows below the rows. The rect itself without any,
- * null when they cover all of it.
+ * minus its own scroll insets and those of the element inside it that scrolls its rows when it is a
+ * list (see `listViewport`). That scroller's insets move only the edges they cover: a header over
+ * its rows covers the list down to its lower edge, and leaves what the list shows below the rows.
+ * The rect itself without any, null when they cover all of it.
  */
 export function ownUncoveredRect(
   element: Element,
@@ -140,8 +139,8 @@ export function ownUncoveredRect(
   read: RectReader = readRect,
 ): DOMRect | null {
   const uncovered = uncoveredRect(element, rect ?? read(element));
-  const scroller = listVirtualScroll(element);
-  if (!uncovered || !scroller || !hasScrollInsets(scroller)) {
+  const scroller = listViewport(element) ?? listVirtualScroll(element);
+  if (!uncovered || !scroller || scroller === element || !hasScrollInsets(scroller)) {
     return uncovered;
   }
   const scrollerRect = read(scroller);

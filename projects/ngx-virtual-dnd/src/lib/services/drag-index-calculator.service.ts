@@ -4,7 +4,12 @@ import { PositionCalculatorService } from './position-calculator.service';
 import { FixedHeightStrategy } from '../strategies/fixed-height.strategy';
 import type { VirtualScrollStrategy } from '../models/virtual-scroll-strategy';
 import { closestAcrossShadow, parentAcrossShadow } from '../utils/composed-dom';
-import { listItems, listPlaceholder, listVirtualScroll } from '../utils/list-draggables';
+import {
+  listItems,
+  listPlaceholder,
+  listViewport,
+  listVirtualScroll,
+} from '../utils/list-draggables';
 import { constraintElementOf, constraintRectOf } from '../utils/constraint-rect';
 import { probePlaceholderIndex } from '../utils/placeholder-probe';
 import {
@@ -204,7 +209,7 @@ export class DragIndexCalculatorService {
     const cached = this.#droppableCache.get(droppableElement);
     if (cached) return cached;
 
-    const isViewport = droppableElement.hasAttribute('data-virtual-viewport');
+    const viewport = listViewport(droppableElement);
     const virtualScrollElement = listVirtualScroll(droppableElement);
     const virtualContentElement = this.#findVirtualContent(droppableElement);
 
@@ -212,11 +217,9 @@ export class DragIndexCalculatorService {
     let scrollContainer: HTMLElement;
     let scrollableParent: HTMLElement | null = null;
 
-    if (isViewport) {
-      // The viewport scrolls its own rows. Checked first so a list nested in a row is not
-      // mistaken for this one.
+    if (viewport) {
       containerType = 'viewport';
-      scrollContainer = droppableElement;
+      scrollContainer = viewport;
     } else if (virtualScrollElement) {
       containerType = 'virtualScroll';
       scrollContainer = virtualScrollElement;
@@ -233,11 +236,9 @@ export class DragIndexCalculatorService {
     }
 
     const droppableId = this.#positionCalculator.getDroppableId(droppableElement);
-    const itemHeightElement = [
-      isViewport ? droppableElement : null,
-      virtualScrollElement,
-      virtualContentElement,
-    ].find((element) => element?.hasAttribute('data-item-height'));
+    const itemHeightElement = [viewport, virtualScrollElement, virtualContentElement].find(
+      (element) => element?.hasAttribute('data-item-height'),
+    );
 
     const isConstrainedToContainer = droppableElement.hasAttribute('data-constrain-to-container');
 

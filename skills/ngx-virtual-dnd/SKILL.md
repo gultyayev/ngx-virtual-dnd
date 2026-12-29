@@ -178,7 +178,7 @@ onDrop(event: DropEvent): void {
 | Low-level | `vdndDroppable` + `<vdnd-virtual-scroll>` | Your own markup around the scroller, or options the sortable list doesn't expose (`stickyItemIds`, `scrollContainerId`, programmatic scrolling). |
 | Page / external scroll | `vdndScrollable` + `<vdnd-virtual-content>` + `*vdndVirtualFor` | The list scrolls with the page or a shared container (e.g. Ionic `ion-content`) together with headers and footers. |
 
-All of them support dynamic heights, auto-scroll, keyboard dragging and cross-list drag. `<vdnd-virtual-viewport>` is a lower-level building block: a self-scrolling viewport for `*vdndVirtualFor`; put `vdndDroppable` on the viewport itself (see the API reference).
+All of them support dynamic heights, auto-scroll, keyboard dragging and cross-list drag. `<vdnd-virtual-viewport>` is a lower-level building block: a self-scrolling viewport for `*vdndVirtualFor`; put `vdndDroppable` on the viewport, or on an element around it (a board column with its header) to make all of that the drop target (see the API reference).
 
 ### Low-level
 

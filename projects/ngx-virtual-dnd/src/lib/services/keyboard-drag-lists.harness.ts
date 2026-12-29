@@ -34,6 +34,7 @@ interface Row {
 export const VIRTUAL_LISTS = [
   'vdnd-sortable-list',
   'vdnd-virtual-viewport',
+  'vdnd-virtual-viewport in a panel',
   'vdnd-virtual-content',
   'vdndScrollable',
 ];
@@ -104,6 +105,23 @@ class OwnScrollDirective implements VdndScrollContainer {
               <div [vdndDraggable]="row.id" [style.height.px]="row.height"></div>
             </ng-container>
           </vdnd-virtual-viewport>
+        }
+        @case ('vdnd-virtual-viewport in a panel') {
+          <!-- The whole panel takes the drops, as the column of a board -->
+          <div vdndDroppable="list" (itemDrop)="onDrop($event)">
+            <div style="height: 30px"></div>
+            <vdnd-virtual-viewport
+              [style.height.px]="height()"
+              [itemHeight]="estimate()"
+              [dynamicItemHeight]="measured()"
+              [scrollInsetTop]="covered()"
+            >
+              <ng-container *vdndVirtualFor="let row of rows(); itemIdFn: idOf">
+                <div [vdndDraggable]="row.id" [style.height.px]="row.height"></div>
+              </ng-container>
+            </vdnd-virtual-viewport>
+            <div style="height: 30px"></div>
+          </div>
         }
         @case ('vdnd-virtual-content') {
           <div
@@ -269,7 +287,7 @@ export function useListOfRows() {
 
   /** The element its rows scroll in. */
   const scroller = (): HTMLElement =>
-    list().querySelector<HTMLElement>('.vdnd-virtual-scroll') ??
+    list().querySelector<HTMLElement>('.vdnd-virtual-viewport') ??
     list().closest<HTMLElement>('.vdnd-scrollable') ??
     list();
 

@@ -57,7 +57,7 @@ When the list scrolls together with the page, headers and footers, the scroll co
 
 ## Virtual viewport
 
-`<vdnd-virtual-viewport>` is a lower-level building block: a self-scrolling container for `*vdndVirtualFor` that positions all rows with a single transform. Children inherit `itemHeight` and `dynamicItemHeight` from it. For drag and drop, put `vdndDroppable` on the viewport itself; `*vdndVirtualFor` inherits its ID.
+`<vdnd-virtual-viewport>` is a lower-level building block: a self-scrolling container for `*vdndVirtualFor` that positions all rows with a single transform. Children inherit `itemHeight` and `dynamicItemHeight` from it. For drag and drop, put `vdndDroppable` on the viewport, or on an element around it that takes the drops too, such as a board column with its header; `*vdndVirtualFor` inherits its ID.
 
 ```angular-html
 <vdnd-virtual-viewport class="viewport" vdndDroppable [itemHeight]="48" (itemDrop)="onDrop($event)">
