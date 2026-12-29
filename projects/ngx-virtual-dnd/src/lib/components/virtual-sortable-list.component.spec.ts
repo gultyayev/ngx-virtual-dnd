@@ -589,6 +589,27 @@ describe('VdndSortableList', () => {
     fixture.destroy();
   });
 
+  it.each([false, true])(
+    'checks each row once when it first renders and when its items change (measured: %s)',
+    (measured) => {
+      const fixture = TestBed.createComponent(DraggableRowsHostComponent);
+      const { items, rowRenders } = fixture.componentInstance;
+      fixture.componentInstance.measured.set(measured);
+
+      fixture.detectChanges();
+
+      const shown = Array.from({ length: 8 }, (_, i) => `item-${i}`);
+      expect([...rowRenders].sort()).toEqual(shown);
+
+      rowRenders.length = 0;
+      items.update(([first, second, ...others]) => [second, { id: 'new' }, first, ...others]);
+      fixture.detectChanges();
+
+      expect([...rowRenders].sort()).toEqual([...shown.slice(0, 7), 'new']);
+      fixture.destroy();
+    },
+  );
+
   it('checks only the rows that scroll in when it recycles draggable rows', async () => {
     const fixture = TestBed.createComponent(DraggableRowsHostComponent);
     fixture.componentInstance.recycled.set(true);

@@ -1,7 +1,9 @@
 import {
+  AfterContentChecked,
   afterEveryRender,
   computed,
   Directive,
+  DoCheck,
   effect,
   ElementRef,
   EmbeddedViewRef,
@@ -116,7 +118,7 @@ function isPositioned(element: Element): boolean {
 @Directive({
   selector: '[vdndVirtualFor][vdndVirtualForOf]',
 })
-export class VdndVirtualFor<T> implements OnInit, OnDestroy {
+export class VdndVirtualFor<T> implements OnInit, DoCheck, AfterContentChecked, OnDestroy {
   readonly #ownTemplate = inject(TemplateRef<VirtualForContext<T>>);
   /** The template of the rows: the directive's own, or that of `vdnd-sortable-list` */
   readonly #rowTemplate: () => TemplateRef<VirtualForContext<T>> =
@@ -186,6 +188,15 @@ export class VdndVirtualFor<T> implements OnInit, OnDestroy {
 
   /** What the last #updateViews rendered from (see there): nothing before the first one */
   #rendered: readonly unknown[] = [];
+
+  /**
+   * Whether Angular is checking the view the rows are in and has yet to come to the rows: it runs
+   * this directive's ngDoCheck, then its effects, then checks every row, then ngAfterContentChecked
+   */
+  #isViewCheckPending = false;
+
+  /** Whether rows rendered before such a check are still to be laid out */
+  #isLayoutPending = false;
 
   // ========== Inputs ==========
 
@@ -449,7 +460,7 @@ export class VdndVirtualFor<T> implements OnInit, OnDestroy {
 
     // React to changes and update views
     effect(() => {
-      this.#updateViews();
+      this.#updateViews(this.#isViewCheckPending);
     });
 
     // The viewport's scroll range (and its rows' box in the page's flow) grows by the room the
@@ -543,6 +554,15 @@ export class VdndVirtualFor<T> implements OnInit, OnDestroy {
     if (hasViewportChanges(scrollContainer)) {
       this.#viewportChangeCleanup = scrollContainer.onViewportChange(this.#frameRender);
     }
+  }
+
+  ngDoCheck(): void {
+    this.#isViewCheckPending = true;
+  }
+
+  ngAfterContentChecked(): void {
+    this.#isViewCheckPending = false;
+    if (this.#isLayoutPending) this.#layOutRows();
   }
 
   ngOnDestroy(): void {
@@ -659,8 +679,11 @@ export class VdndVirtualFor<T> implements OnInit, OnDestroy {
     if (this.#spacer) this.#spacer.style.height = `${this.#rowWindow.rowsHeight()}px`;
   }
 
-  /** Render the rows and the placeholder, once something they are rendered from has changed. */
-  #updateViews(): void {
+  /**
+   * Render the rows and the placeholder, once something they are rendered from has changed. With
+   * `viewCheckPending`, Angular checks the rows right after this.
+   */
+  #updateViews(viewCheckPending = false): void {
     const items = this.vdndVirtualForOf();
     const { start, end } = this.#rowWindow.range();
     const strategy = this.#strategy();
@@ -718,23 +741,30 @@ export class VdndVirtualFor<T> implements OnInit, OnDestroy {
       end,
       shouldKeepDragged ? [...stickyIndices, draggedIndex] : stickyIndices,
     );
-    this.#rowRenderer.render(this.#viewContainer, template, rows, {
-      recycle,
-      viewCheckPending: false,
-    });
+    this.#rowRenderer.render(this.#viewContainer, template, rows, { recycle, viewCheckPending });
+    this.#isLayoutPending = viewCheckPending;
+    if (!viewCheckPending) this.#layOutRows();
+  }
+
+  /**
+   * Place and measure the rendered rows, and put the placeholder among them. Once the rows are
+   * checked: that creates the root nodes of a row whose root is in a control flow block (`@if`), or
+   * replaces them.
+   */
+  #layOutRows(): void {
+    this.#isLayoutPending = false;
     if (this.#useViewportPositioning) {
       this.#placeStickyRows();
     } else {
       this.#positionRows();
     }
     this.#rowMeasurer.update();
-    this.#renderPlaceholder(placeholderSlot, gap);
+    this.#renderPlaceholder(this.#rowWindow.placeholderSlot(), this.#rowWindow.gap());
   }
 
   /**
    * Without a viewport, position each row absolutely at its offset (with one, the rows are in the
-   * flow, where the placeholder pushes them). Run after the rows are checked: that creates the root
-   * nodes of a row whose root is in a control flow block (`@if`), or replaces them.
+   * flow, where the placeholder pushes them).
    */
   #positionRows(): void {
     for (const { view } of this.#rowRenderer.rows) {
