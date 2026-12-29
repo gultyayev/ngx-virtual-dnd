@@ -23,6 +23,7 @@ const LISTS = ['vdndScrollable', 'vdnd-virtual-viewport', 'vdnd-virtual-content'
               dynamicItemHeight: estimate() !== null;
               itemIdFn: idOf;
               stickyItemIds: stickyIds();
+              recycleRows: recycleRows();
               droppableId: 'list'
             "
             class="row"
@@ -44,6 +45,7 @@ const LISTS = ['vdndScrollable', 'vdnd-virtual-viewport', 'vdnd-virtual-content'
               let id of ids();
               itemIdFn: idOf;
               stickyItemIds: stickyIds();
+              recycleRows: recycleRows();
               droppableId: 'list'
             "
           >
@@ -67,6 +69,7 @@ const LISTS = ['vdndScrollable', 'vdnd-virtual-viewport', 'vdnd-virtual-content'
                 let id of ids();
                 itemIdFn: idOf;
                 stickyItemIds: stickyIds();
+                recycleRows: recycleRows();
                 droppableId: 'list'
               "
               class="row"
@@ -95,6 +98,7 @@ class StickyRowsHostComponent {
   readonly ids = signal(Array.from({ length: 100 }, (_, i) => `${i}`));
   readonly idOf = (id: string): string => id;
   readonly stickyIds = signal(['22']);
+  readonly recycleRows = signal(false);
   /** The list measures its rows, and counts those it has not rendered yet at this height */
   readonly estimate = signal<number | null>(null);
 }
@@ -162,16 +166,21 @@ describe.each(LISTS)('sticky rows (%s)', (list) => {
     expect(document.activeElement).toBe(field);
   });
 
-  it('leave with the rows around them once they are sticky no more', async () => {
-    await scrollTo(20);
-    await scrollTo(40, 22);
+  // Recycled, its element shows the row that a taller list has room for
+  it.each([false, true])(
+    'leave with the rows around them once they are sticky no more (recycled: %s)',
+    async (recycle) => {
+      fixture.componentInstance.recycleRows.set(recycle);
+      await scrollTo(20);
+      await scrollTo(40, 22);
 
-    fixture.componentInstance.stickyIds.set([]);
+      fixture.componentInstance.stickyIds.set([]);
 
-    await expect.poll(rows).toEqual(inPlace(...range(37, 49)));
-    // Another item's row may have its element now
-    await scrollTo(42);
-  });
+      await expect.poll(rows).toEqual(inPlace(...range(37, 49)));
+      scroller.style.height = '350px';
+      await expect.poll(rows).toEqual(inPlace(...range(37, 50)));
+    },
+  );
 
   it('come in at their own places, clear of the rows in view', async () => {
     await scrollTo(40, 22);
@@ -188,6 +197,23 @@ describe.each(LISTS)('sticky rows (%s)', (list) => {
     // Rows 0-9 render, and 12 more are before it
     await expect.poll(() => topOf(row('22')!)).toBe(10 * 50 + 12 * 52);
   });
+
+  // Here the rows are in the flow, so an app can have a use for its own
+  if (list !== 'vdndScrollable') {
+    it('keep a style the app sets on them while they are kept', async () => {
+      await scrollTo(20);
+      await scrollTo(40, 22);
+
+      row('22')!.style.top = '7px';
+      scroller.scrollTop = 60 * 50;
+      await expect.poll(() => row('60')).not.toBeNull();
+      expect(row('22')!.style.top).toBe('7px');
+
+      scroller.scrollTop = 20 * 50;
+      await expect.poll(() => row('20')).not.toBeNull();
+      expect(row('22')!.getAttribute('style')).toBe('top: 7px;');
+    });
+  }
 
   if (list === 'vdndScrollable') {
     it('are `first` or `last` as the first or last item of the list, as other rows', async () => {

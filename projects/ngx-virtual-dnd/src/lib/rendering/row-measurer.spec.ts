@@ -98,6 +98,36 @@ describe('createRowMeasurer', () => {
     expect(heights()).toEqual([30, 80, 30]);
   });
 
+  it('measures a row that comes back in the element it had', async () => {
+    create();
+    await sizesReported();
+    const [a, b] = rows;
+
+    rows = [b];
+    measurer.update();
+    rows = [a, b];
+    measurer.update();
+    a[1].style.height = '60px';
+    await sizesReported();
+
+    expect(heights()).toEqual([60, 80, 50]);
+  });
+
+  it('scrolls until the rows that brings in are measured, and no more', () => {
+    create();
+    const c = addRow(20);
+    const scroll = vi.fn(() => {
+      rows = [['c', c]];
+      measurer.update();
+    });
+
+    measurer.scrollUntilMeasured(scroll);
+
+    // Once by the heights of a and b, and once more by that of c
+    expect(scroll).toHaveBeenCalledTimes(2);
+    expect(heights()).toEqual([30, 80, 20]);
+  });
+
   it('keeps the height of a hidden row', async () => {
     create();
     await sizesReported();

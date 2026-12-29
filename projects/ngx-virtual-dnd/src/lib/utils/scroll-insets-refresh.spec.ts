@@ -2,6 +2,7 @@ import type { Mock } from 'vitest';
 import { Component, provideZonelessChangeDetection, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { AutoScrollService } from '../services/auto-scroll.service';
+import { DragSchedulerService } from '../services/drag-scheduler.service';
 import { PositionCalculatorService } from '../services/position-calculator.service';
 import { refreshDragOnScrollInsetChange } from './scroll-insets-refresh';
 
@@ -18,11 +19,13 @@ class InsetHostComponent {
 describe('refreshDragOnScrollInsetChange', () => {
   let invalidate: Mock;
   let refreshAutoScroll: Mock;
+  let requestUpdate: Mock;
 
   beforeEach(() => {
     TestBed.configureTestingModule({ providers: [provideZonelessChangeDetection()] });
     invalidate = vi.spyOn(TestBed.inject(PositionCalculatorService), 'invalidateDroppableRects');
     refreshAutoScroll = vi.spyOn(TestBed.inject(AutoScrollService), 'refresh');
+    requestUpdate = vi.spyOn(TestBed.inject(DragSchedulerService), 'requestUpdate');
   });
 
   /** Create the host with the given insets */
@@ -57,6 +60,18 @@ describe('refreshDragOnScrollInsetChange', () => {
 
     expect(invalidate).toHaveBeenCalledTimes(1);
     expect(refreshAutoScroll).toHaveBeenCalledTimes(1);
+    // The pointer can rest while a header collapses
+    expect(requestUpdate).toHaveBeenCalledTimes(1);
+  });
+
+  it('should measure again once nothing is covered any more', () => {
+    const fixture = create(40);
+    invalidate.mockClear();
+
+    fixture.componentInstance.top.set(0);
+    fixture.detectChanges();
+
+    expect(invalidate).toHaveBeenCalledTimes(1);
   });
 
   it('should not measure again for a change the drag reads as nothing covered', () => {

@@ -4,13 +4,14 @@ import { bindScrollTopSignal, bindResizeObserverHeightSignal } from './dom-signa
 
 // Controlled ResizeObserver — captures callback so tests can simulate resize events
 let lastResizeCallback: ResizeObserverCallback | null = null;
+const observe = vi.fn();
 
 class MockResizeObserver {
   constructor(callback: ResizeObserverCallback) {
     lastResizeCallback = callback;
   }
 
-  observe = vi.fn();
+  observe = observe;
   unobserve = vi.fn();
   disconnect = vi.fn();
 }
@@ -184,6 +185,24 @@ describe('DOM signal bindings', () => {
       resize(300);
 
       expect(onCommit).toHaveBeenCalledTimes(1);
+    });
+
+    it('should observe the element anew only after it committed a new height', async () => {
+      // Back at the height the observer reported last, the element would not be reported again
+      const nextFrame = () => new Promise((resolve) => requestAnimationFrame(resolve));
+      const timesObserved = () =>
+        observe.mock.calls.filter(([target]) => target === element).length;
+      const height = signal(0);
+      const binding = bindResizeObserverHeightSignal({ element, ngZone, height });
+
+      binding.commit();
+      await nextFrame();
+      expect(timesObserved()).toBe(1);
+
+      shownHeight = 300;
+      binding.commit();
+      await nextFrame();
+      expect(timesObserved()).toBe(2);
     });
 
     it('should not touch a scroll offset it was not given', () => {

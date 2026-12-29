@@ -1,4 +1,10 @@
-import { Component, TemplateRef, viewChild, ViewContainerRef } from '@angular/core';
+import {
+  type AnimationCallbackEvent,
+  Component,
+  TemplateRef,
+  viewChild,
+  ViewContainerRef,
+} from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { RowRenderer } from './row-renderer';
 
@@ -17,12 +23,18 @@ interface LabelContext {
         <div class="row">{{ label }}</div>
       }
     </ng-template>
+    <ng-template #leavingRow let-label>
+      <div class="row" (animate.leave)="leaving.push($event)">{{ label }}</div>
+    </ng-template>
     <ng-container #outlet />
   `,
 })
 class RowsHostComponent {
   readonly template = viewChild.required<TemplateRef<LabelContext>>('row');
   readonly conditionalTemplate = viewChild.required<TemplateRef<LabelContext>>('conditionalRow');
+  readonly leavingTemplate = viewChild.required<TemplateRef<LabelContext>>('leavingRow');
+  /** The leave animations that play */
+  readonly leaving: AnimationCallbackEvent[] = [];
   readonly outlet = viewChild.required('outlet', { read: ViewContainerRef });
 }
 
@@ -49,6 +61,7 @@ describe('RowRenderer', () => {
   };
 
   beforeEach(() => {
+    TestBed.configureTestingModule({ animationsEnabled: true });
     const fixture = TestBed.createComponent(RowsHostComponent);
     fixture.detectChanges();
     host = fixture.componentInstance;
@@ -114,6 +127,35 @@ describe('RowRenderer', () => {
       expect(rows()[3] === b).toBe(recycle);
     },
   );
+
+  it('moves only the row out of order, with another that comes in among those that stay', () => {
+    render(['a', 'b', 'c']);
+    const [a] = rows();
+    const changes = new MutationObserver(() => undefined);
+    changes.observe(root, { childList: true, subtree: true });
+
+    render(['b', 'new', 'c', 'a']);
+
+    const removed = changes.takeRecords().flatMap(({ removedNodes }) => [...removedNodes]);
+    expect(removed).toEqual([a]);
+    expect(labels()).toEqual(['b', 'new', 'c', 'a']);
+  });
+
+  // Angular takes its element out when that ends: from the row of another item, if it were spare
+  it('spares no row that a leave animation still shows', () => {
+    const template = host.leavingTemplate();
+    render(['a', 'b'], { template });
+    const leaving = renderer.rows[1].view;
+
+    render(['a'], { template });
+    TestBed.tick();
+    expect(labels()).toEqual(['a', 'b']);
+    expect(leaving.destroyed).toBe(true);
+
+    render(['a', 'c'], { template });
+    host.leaving[0].animationComplete();
+    expect(labels()).toEqual(['a', 'c']);
+  });
 
   it('renders every row anew from a new template, spare ones too', () => {
     render(['a', 'b', 'c']);

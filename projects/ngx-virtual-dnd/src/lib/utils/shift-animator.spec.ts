@@ -139,6 +139,31 @@ describe('ShiftAnimator', () => {
     );
   });
 
+  it('slides the rows back when the placeholder leaves the list', () => {
+    const b = createElement(50);
+    entries = [['b', b]];
+    const animator = createAnimator();
+    render(animator, true, 1);
+    render(animator, true, 0, () => tops.set(b, 100));
+    lastAnimation(b)!.progress = null;
+
+    render(animator, true, -1, () => tops.set(b, 50));
+
+    expect(animations.get(b)?.map(fromY)).toEqual([-50, 50]);
+  });
+
+  // Rows above it measured at other heights, say
+  it('leaves a move to the layout while the placeholder stays where it is', () => {
+    const b = createElement(50);
+    entries = [['b', b]];
+    const animator = createAnimator();
+    render(animator, true, 1);
+
+    render(animator, true, 1, () => tops.set(b, 60));
+
+    expect(animations.size).toBe(0);
+  });
+
   // An easing the browser doesn't support (a consumer's shiftEasing) makes animate() throw
   it('leaves the rows in place, warning once, when the browser rejects the animation', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
