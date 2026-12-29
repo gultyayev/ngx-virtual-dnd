@@ -210,23 +210,17 @@ describe('PointerDragHandler', () => {
       expect(preventSpy).toHaveBeenCalled();
     });
 
-    it('should NOT prevent default for touch events with delay', () => {
-      mockContext.dragDelay = 200;
+    it.each([
+      [200, false],
+      [0, true],
+    ])('should take a touch with a delay of %d from the page: %s', (delay, isTaken) => {
+      // Taken, the touch neither scrolls nor clicks
+      mockContext.dragDelay = delay;
       const event = createTouchStart(150, 220);
-      const preventSpy = vi.spyOn(event, 'preventDefault');
 
       handler.onPointerDown(event, true);
 
-      expect(preventSpy).not.toHaveBeenCalled();
-    });
-
-    it('should prevent default for touch events without delay', () => {
-      const event = createTouchStart(150, 220);
-      const preventSpy = vi.spyOn(event, 'preventDefault');
-
-      handler.onPointerDown(event, true);
-
-      expect(preventSpy).toHaveBeenCalled();
+      expect(event.defaultPrevented).toBe(isTaken);
     });
 
     it('should store start position', () => {
@@ -487,16 +481,28 @@ describe('PointerDragHandler', () => {
     });
 
     it('should cancel drag if moved before delay fires', () => {
-      handler.onPointerDown(createMouseDown(150, 220), false);
+      handler.onPointerDown(createTouchStart(150, 220), true);
 
       // Move past threshold before delay fires
-      document.dispatchEvent(createMouseEvent('mousemove', 160, 220));
+      const swipe = createTouchEvent('touchmove', 160, 220);
+      document.dispatchEvent(swipe);
+      expect(swipe.defaultPrevented).toBe(false);
 
       // The attempt is abandoned: neither the delay nor later moves revive it
       vi.advanceTimersByTime(200);
-      document.dispatchEvent(createMouseEvent('mousemove', 170, 220));
+      document.dispatchEvent(createTouchEvent('touchmove', 170, 220));
 
       expect(mockCallbacks.onDragStart).not.toHaveBeenCalled();
+      expect(host.setPending).not.toHaveBeenCalledWith(true);
+    });
+
+    it('should not hold a mouse drag', () => {
+      handler.onPointerDown(createMouseDown(150, 220), false);
+
+      document.dispatchEvent(createMouseEvent('mousemove', 160, 220));
+
+      expect(mockCallbacks.onDragStart).toHaveBeenCalledWith({ x: 160, y: 220 });
+      vi.advanceTimersByTime(200);
       expect(host.setPending).not.toHaveBeenCalledWith(true);
     });
 
@@ -514,22 +520,213 @@ describe('PointerDragHandler', () => {
     });
 
     it('should emit pending change when delay fires', () => {
-      handler.onPointerDown(createMouseDown(150, 220), false);
+      handler.onPointerDown(createTouchStart(150, 220), true);
 
       vi.advanceTimersByTime(200);
 
       expect(host.setPending).toHaveBeenCalledWith(true);
     });
 
+    it('should keep a finger that has held the item from scrolling the page', () => {
+      // The browser scrolls once a finger has moved about 15px
+      mockContext.dragThreshold = 30;
+      handler.onPointerDown(createTouchStart(150, 220), true);
+      vi.advanceTimersByTime(200);
+
+      const move = createTouchEvent('touchmove', 150, 240);
+      document.dispatchEvent(move);
+
+      expect(move.defaultPrevented).toBe(true);
+      expect(isDragging).toBe(false);
+    });
+
+    it('should let a finger scroll the page that has not held the item long enough', () => {
+      mockContext.dragThreshold = 30;
+      handler.onPointerDown(createTouchStart(150, 220), true);
+      vi.advanceTimersByTime(199);
+
+      const move = createTouchEvent('touchmove', 150, 240);
+      document.dispatchEvent(move);
+      expect(move.defaultPrevented).toBe(false);
+
+      // It goes on scrolling, so nothing may drag with it later
+      vi.advanceTimersByTime(200);
+      document.dispatchEvent(createTouchEvent('touchmove', 150, 270));
+      expect(mockCallbacks.onDragStart).not.toHaveBeenCalled();
+    });
+
+    it('should drag with a finger that trembles while it holds the item', () => {
+      mockContext.dragThreshold = 30;
+      handler.onPointerDown(createTouchStart(150, 220), true);
+      document.dispatchEvent(createTouchEvent('touchmove', 150, 227));
+
+      vi.advanceTimersByTime(200);
+      document.dispatchEvent(createTouchEvent('touchmove', 150, 250));
+
+      expect(mockCallbacks.onDragStart).toHaveBeenCalledWith({ x: 150, y: 250 });
+    });
+
     it('should start drag after delay fires and movement exceeds threshold', () => {
-      handler.onPointerDown(createMouseDown(150, 220), false);
+      handler.onPointerDown(createTouchStart(150, 220), true);
 
       vi.advanceTimersByTime(200);
 
       // Move past threshold after delay
-      document.dispatchEvent(createMouseEvent('mousemove', 160, 220));
+      document.dispatchEvent(createTouchEvent('touchmove', 160, 220));
 
       expect(mockCallbacks.onDragStart).toHaveBeenCalledWith({ x: 160, y: 220 });
+    });
+  });
+
+  describe("the browser's own long press", () => {
+    // Half a second into a touch it selects the text under the finger, or opens the menu of a link
+    // or an image, or drags it, and takes the touch from the page
+
+    /** Which of the events it asks the page with go through */
+    const longPress = (target: Element = mockContext.element): string[] =>
+      ['selectstart', 'contextmenu', 'dragstart'].filter((type) =>
+        // As the browser's: only the text selection's stays in its shadow tree
+        target.dispatchEvent(
+          new Event(type, { bubbles: true, cancelable: true, composed: type !== 'selectstart' }),
+        ),
+      );
+
+    const userSelect = (): string =>
+      getComputedStyle(mockContext.element).getPropertyValue('-webkit-user-select');
+
+    beforeEach(() => {
+      mockContext.dragDelay = 200;
+    });
+
+    it('should not come while a finger holds the item', () => {
+      handler.onPointerDown(createTouchStart(150, 220), true);
+
+      expect(longPress()).toEqual([]);
+      expect(userSelect()).toBe('none');
+    });
+
+    it('should not come while a finger holds an item in a shadow root', () => {
+      const root = document.body.appendChild(document.createElement('div'));
+      root.attachShadow({ mode: 'open' }).append(mockContext.element);
+
+      handler.onPointerDown(createTouchStart(150, 220), true);
+
+      expect(longPress()).toEqual([]);
+      root.remove();
+    });
+
+    it('should not come over another item once the drag has started', () => {
+      mockContext.dragDelay = 0;
+      const other = document.body.appendChild(createElement());
+      handler.onPointerDown(createTouchStart(150, 220), true);
+      document.dispatchEvent(createTouchEvent('touchmove', 150, 230));
+
+      expect(isDragging).toBe(true);
+      expect(longPress(other)).toEqual([]);
+      other.remove();
+    });
+
+    it.each<[string, () => void]>([
+      ['the finger is up', () => document.dispatchEvent(createTouchEvent('touchend', 150, 220))],
+      ['the finger scrolls', () => document.dispatchEvent(createTouchEvent('touchmove', 150, 260))],
+      ['the item is destroyed', () => handler.destroy()],
+    ])('should come again once %s', (_name, end) => {
+      mockContext.element.style.userSelect = 'all';
+      handler.onPointerDown(createTouchStart(150, 220), true);
+
+      end();
+
+      expect(longPress()).toEqual(['selectstart', 'contextmenu', 'dragstart']);
+      expect(userSelect()).toBe('all');
+    });
+
+    it('should leave the item a style the app sets while the finger is down', () => {
+      mockContext.element.style.userSelect = 'none';
+      handler.onPointerDown(createTouchStart(150, 220), true);
+
+      mockContext.element.style.userSelect = 'text';
+      document.dispatchEvent(createTouchEvent('touchend', 150, 220));
+
+      expect(userSelect()).toBe('text');
+    });
+
+    it('should give the item back a style that is !important', () => {
+      mockContext.element.style.setProperty('user-select', 'text', 'important');
+      handler.onPointerDown(createTouchStart(150, 220), true);
+      expect(userSelect()).toBe('none');
+
+      document.dispatchEvent(createTouchEvent('touchend', 150, 220));
+
+      expect(mockContext.element.style.getPropertyPriority('user-select')).toBe('important');
+      expect(userSelect()).toBe('text');
+    });
+
+    it('should leave a mouse press its menu and the item its style', () => {
+      handler.onPointerDown(createMouseDown(150, 220), false);
+
+      expect(longPress()).toEqual(['selectstart', 'contextmenu', 'dragstart']);
+      expect(userSelect()).not.toBe('none');
+    });
+  });
+
+  // A live update can render what is under the finger anew. The events of a touch go to the element
+  // it began on until it ends: they don't reach the document once that is out of the page.
+  describe('a touch on an element that leaves the page', () => {
+    let touched: HTMLElement;
+
+    const touchOn = (target: HTMLElement): void => {
+      const onTouchStart = (press: Event) => handler.onPointerDown(press as TouchEvent, true);
+      mockContext.element.addEventListener('touchstart', onTouchStart, { once: true });
+      target.dispatchEvent(createTouchEvent('touchstart', 150, 220));
+    };
+
+    beforeEach(() => {
+      touched = mockContext.element.appendChild(document.createElement('i'));
+    });
+
+    it('should still drag the item, and drop it', () => {
+      touchOn(touched);
+      touched.remove();
+
+      const move = createTouchEvent('touchmove', 150, 240);
+      touched.dispatchEvent(move);
+      expect(move.defaultPrevented).toBe(true);
+      expect(mockCallbacks.onDragStart).toHaveBeenCalledWith({ x: 150, y: 240 });
+
+      touched.dispatchEvent(createTouchEvent('touchend', 150, 240));
+      expect(mockCallbacks.onDragEnd).toHaveBeenCalledExactlyOnceWith(false);
+    });
+
+    it.each(['touchend', 'touchcancel'])('should let go of the item on %s', (type) => {
+      mockContext.dragDelay = 200;
+      touchOn(touched);
+      touched.remove();
+
+      touched.dispatchEvent(createTouchEvent(type, 150, 220));
+
+      expect(handler.getStartPosition()).toBeNull();
+      const menu = new Event('contextmenu', { bubbles: true, cancelable: true });
+      expect(document.body.dispatchEvent(menu)).toBe(true);
+    });
+
+    it('should not be listened to once the finger is up', () => {
+      const addSpy = vi.spyOn(touched, 'addEventListener');
+      touchOn(touched);
+
+      touched.dispatchEvent(createTouchEvent('touchend', 150, 220));
+
+      for (const type of ['touchmove', 'touchend', 'touchcancel']) {
+        expect(isRemoved(addSpy, type)).toBe(true);
+      }
+    });
+
+    it('should hear of each event once while it is in the page', () => {
+      touchOn(touched);
+
+      touched.dispatchEvent(createTouchEvent('touchmove', 150, 240));
+      touched.dispatchEvent(createTouchEvent('touchmove', 150, 250));
+
+      expect(mockCallbacks.onDragMove).toHaveBeenCalledTimes(2);
     });
   });
 
@@ -566,12 +763,12 @@ describe('PointerDragHandler', () => {
     it('should drop a press that is ready to drag instead of starting the drag', () => {
       vi.useFakeTimers();
       mockContext.dragDelay = 200;
-      handler.onPointerDown(createMouseDown(150, 220), false);
+      handler.onPointerDown(createTouchStart(150, 220), true);
       vi.advanceTimersByTime(200);
       expect(host.setPending).toHaveBeenLastCalledWith(true);
       mockContext.disabled = true;
 
-      document.dispatchEvent(createMouseEvent('mousemove', 160, 220));
+      document.dispatchEvent(createTouchEvent('touchmove', 160, 220));
 
       expect(mockCallbacks.onDragStart).not.toHaveBeenCalled();
       expect(host.setPending).toHaveBeenLastCalledWith(false);
@@ -1210,7 +1407,7 @@ describe('PointerDragHandler', () => {
       vi.useFakeTimers();
       try {
         mockContext.dragDelay = 200;
-        handler.onPointerDown(createMouseDown(150, 220), false);
+        handler.onPointerDown(createTouchStart(150, 220), true);
         mockContext.draggableId = 'item-2';
 
         vi.advanceTimersByTime(200);
@@ -1237,7 +1434,7 @@ describe('PointerDragHandler', () => {
       vi.useFakeTimers();
       try {
         mockContext.dragDelay = 200;
-        handler.onPointerDown(createMouseDown(150, 220), false);
+        handler.onPointerDown(createTouchStart(150, 220), true);
         mockContext.element.remove();
 
         vi.advanceTimersByTime(200);

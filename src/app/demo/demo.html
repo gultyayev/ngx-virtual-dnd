@@ -112,13 +112,14 @@
                 </select>
               </label>
               <label class="field">
-                <span class="field-lbl">Delay (ms)</span>
+                <span class="field-lbl">Touch delay (ms)</span>
                 <input
                   type="number"
                   class="input"
                   min="0"
                   step="50"
-                  [value]="dragDelay()"
+                  placeholder="Default"
+                  [value]="dragDelay() ?? ''"
                   (input)="updateDragDelay($event)"
                   data-testid="drag-delay-input"
                 />
@@ -286,7 +287,7 @@
               [vdndDraggableData]="item"
               [lockAxis]="lockAxis()"
               [disabled]="!dragEnabled()"
-              [dragDelay]="dragDelay()"
+              [dragDelay]="dragDelay() ?? undefined"
               [dragHandle]="useDragHandle() ? '.item-handle' : undefined"
               (dragEnd)="onDragEnd($event)"
             >
@@ -358,7 +359,7 @@
             [vdndDraggableData]="item"
             [lockAxis]="lockAxis()"
             [disabled]="!dragEnabled()"
-            [dragDelay]="dragDelay()"
+            [dragDelay]="dragDelay() ?? undefined"
             [dragHandle]="useDragHandle() ? '.item-handle' : undefined"
             (dragEnd)="onDragEnd($event)"
           >

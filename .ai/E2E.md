@@ -201,7 +201,11 @@ Preferred assertions:
 - After delay: pending class appears; moving starts drag and touchmove becomes `defaultPrevented`
 
 This directly targets `VdndDraggable` touch-delay logic. Dispatch touches with `dispatchTouch`
-(`e2e/fixtures/touch.ts`), which returns whether a listener called `preventDefault()`.
+(`e2e/fixtures/touch.ts`), which returns whether a listener called `preventDefault()`. A touch waits
+for the delay by default: pass `dragDelay: 0` to `DemoPage.goto()` where the delay is beside the point.
+
+Scripted touch events scroll nothing and never become the browser's own long press. For those, touch
+the screen through CDP (Chromium only), as "with a real finger" in `touch-scroll.mobile.spec.ts` does.
 
 ---
 

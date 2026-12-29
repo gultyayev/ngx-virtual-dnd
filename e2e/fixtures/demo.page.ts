@@ -20,6 +20,7 @@ export interface DemoSettings {
   itemCount?: number;
   lockAxis?: 'x' | 'y';
   dragEnabled?: boolean;
+  /** How long (ms) a touch must hold an item before it drags it (default: the library's) */
   dragDelay?: number;
   dragHandle?: boolean;
   api?: 'simplified' | 'verbose';

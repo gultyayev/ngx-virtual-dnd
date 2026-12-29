@@ -134,7 +134,7 @@ class TestHostComponent {
   disabled = signal(false);
   dragHandle = signal<string | undefined>(undefined);
   dragThreshold = signal(5);
-  dragDelay = signal(0);
+  dragDelay = signal<number | undefined>(undefined);
   lockAxis = signal<'x' | 'y' | null>(null);
 
   dragStartEvents: DragStartEvent[] = [];
@@ -582,6 +582,31 @@ describe('VdndDraggable', () => {
       }),
     );
     document.dispatchEvent(new MouseEvent('mousemove', { clientX: 100, clientY: 120 }));
+  }
+
+  /** A touch event of one finger on `target`, `y` px down the page */
+  function touchEvent(type: 'touchstart' | 'touchmove', y: number, target: Element): TouchEvent {
+    const touch = new Touch({ identifier: 0, target, clientX: 100, clientY: y });
+    return new TouchEvent(type, {
+      touches: [touch],
+      changedTouches: [touch],
+      bubbles: true,
+      cancelable: true,
+    });
+  }
+
+  /** Put a finger on `target`, 100px down the page */
+  function touchDown(target: Element = draggableNative): TouchEvent {
+    const press = touchEvent('touchstart', 100, target);
+    target.dispatchEvent(press);
+    return press;
+  }
+
+  /** Move that finger to 120px down the page, past the threshold */
+  function touchMove(): TouchEvent {
+    const move = touchEvent('touchmove', 120, draggableNative);
+    document.dispatchEvent(move);
+    return move;
   }
 
   /** Press Space on `target`, as the browser does: the event leaves a web component it is in */
@@ -1064,21 +1089,6 @@ describe('VdndDraggable', () => {
     // A swipe that starts on a row with a non-passive touchstart listener can't scroll until the
     // main thread has run the listener. With a drag delay the press never cancels the scroll, so
     // the listener must be passive; without one it must stay able to cancel it.
-    const touchStart = (): TouchEvent => {
-      const touch = new Touch({
-        identifier: 0,
-        target: draggableNative,
-        clientX: 100,
-        clientY: 100,
-      });
-      return new TouchEvent('touchstart', {
-        touches: [touch],
-        changedTouches: [touch],
-        bubbles: true,
-        cancelable: true,
-      });
-    };
-
     interface Registration {
       element: unknown;
       listener: unknown;
@@ -1132,7 +1142,7 @@ describe('VdndDraggable', () => {
       delayed.destroy();
     });
 
-    it('should listen on an item without a drag delay with a listener that can cancel the scroll', () => {
+    it('should listen passively on an item with the default delay', () => {
       let other!: ComponentFixture<BoundIdHostComponent>;
       const { added } = recordTouchStartListeners(() => {
         other = TestBed.createComponent(BoundIdHostComponent);
@@ -1141,11 +1151,30 @@ describe('VdndDraggable', () => {
       const item = other.debugElement.query(By.directive(VdndDraggable)).nativeElement;
 
       const onItem = added.filter(({ element }) => element === item);
-      expect(onItem.map(({ passive }) => passive)).toEqual([false]);
+      expect(onItem.map(({ passive }) => passive)).toEqual([true]);
       other.destroy();
     });
 
+    it.each<[string, () => void]>([
+      ['without a drag delay', () => component.dragDelay.set(0)],
+      ['with a drag handle', () => component.dragHandle.set('.handle')],
+    ])('should listen %s with a listener that can cancel the scroll', (_name, set) => {
+      const { added, removed } = recordTouchStartListeners(() => {
+        set();
+        fixture.detectChanges();
+      });
+
+      expect(added.filter(({ element }) => element === draggableNative)).toEqual([
+        expect.objectContaining({ passive: false }),
+      ]);
+      // In place of the passive one
+      expect(removed.filter(({ element }) => element === draggableNative).length).toBe(1);
+    });
+
     it('should switch to a passive listener when a drag delay is set', () => {
+      component.dragDelay.set(0);
+      fixture.detectChanges();
+
       const { added, removed } = recordTouchStartListeners(() => {
         component.dragDelay.set(300);
         fixture.detectChanges();
@@ -1154,7 +1183,6 @@ describe('VdndDraggable', () => {
       expect(added.filter(({ element }) => element === draggableNative)).toEqual([
         expect.objectContaining({ passive: true }),
       ]);
-      // The listener that could cancel the scroll is gone
       expect(removed.filter(({ element }) => element === draggableNative).length).toBe(1);
     });
 
@@ -1171,85 +1199,115 @@ describe('VdndDraggable', () => {
       expect(removed).toEqual([]);
     });
 
-    it('should not let a touch press without a drag delay scroll the page', () => {
-      const press = touchStart();
-      draggableNative.dispatchEvent(press);
+    it.each([undefined, 300])('should let a tap click with a delay of %s', (delay) => {
+      component.dragDelay.set(delay);
+      fixture.detectChanges();
 
-      expect(press.defaultPrevented).toBe(true);
+      expect(touchDown().defaultPrevented).toBe(false);
     });
 
-    it('should again stop the page scrolling when the drag delay is removed', () => {
-      component.dragDelay.set(300);
-      fixture.detectChanges();
+    it('should not let a touch press without a drag delay scroll the page', () => {
       component.dragDelay.set(0);
       fixture.detectChanges();
 
-      const press = touchStart();
-      draggableNative.dispatchEvent(press);
-
-      expect(press.defaultPrevented).toBe(true);
+      expect(touchDown().defaultPrevented).toBe(true);
     });
 
-    it('should leave a touch press with a drag delay free to scroll the page', () => {
-      component.dragDelay.set(300);
+    it.each<[string, number, number | undefined, string | undefined]>([
+      ['200 ms by default', 200, undefined, undefined],
+      ['its drag delay', 100, 100, undefined],
+      ['the drag delay of an item with a handle', 100, 100, '.handle'],
+    ])('should drag with a touch held for %s', (_name, held, delay, handle) => {
+      component.dragDelay.set(delay);
+      component.dragHandle.set(handle);
       fixture.detectChanges();
-
-      const press = touchStart();
-      draggableNative.dispatchEvent(press);
-
-      expect(press.defaultPrevented).toBe(false);
-    });
-
-    it('should start a touch drag once the delay has passed', () => {
-      component.dragDelay.set(100);
-      fixture.detectChanges();
+      const target = draggableNative.querySelector('.handle')!;
       vi.useFakeTimers();
       try {
-        draggableNative.dispatchEvent(touchStart());
-        vi.advanceTimersByTime(100);
+        // Not held long enough: the finger scrolls the page
+        touchDown(target);
+        vi.advanceTimersByTime(held - 1);
+        expect(touchMove().defaultPrevented).toBe(false);
+        expect(dragStateService.isDragging()).toBe(false);
+
+        touchDown(target);
+        vi.advanceTimersByTime(held);
         fixture.detectChanges();
         expect(draggableNative.classList.contains('vdnd-drag-pending')).toBe(true);
-
-        const touch = new Touch({
-          identifier: 0,
-          target: draggableNative,
-          clientX: 100,
-          clientY: 120,
-        });
-        const move = new TouchEvent('touchmove', {
-          touches: [touch],
-          changedTouches: [touch],
-          bubbles: true,
-          cancelable: true,
-        });
-        document.dispatchEvent(move);
-
+        expect(touchMove().defaultPrevented).toBe(true);
         expect(dragStateService.isDragging()).toBe(true);
-        expect(move.defaultPrevented).toBe(true);
       } finally {
         vi.useRealTimers();
       }
+    });
+
+    it.each([
+      '<i class="grip"></i>',
+      '<button><i class="grip"></i></button>',
+      '<details><summary><i class="grip"></i></summary></details>',
+    ])('should drag at once with a touch on the handle: %s', (html) => {
+      draggableNative.insertAdjacentHTML('beforeend', html);
+      component.dragHandle.set('.grip');
+      fixture.detectChanges();
+
+      expect(touchDown(draggableNative.querySelector('.grip')!).defaultPrevented).toBe(true);
+      expect(touchMove().defaultPrevented).toBe(true);
+      expect(dragStateService.isDragging()).toBe(true);
+    });
+
+    it.each([
+      '<button class="grip"><i></i></button>',
+      '<a class="grip" href="#"><i></i></a>',
+      '<p class="grip"><a href="#"><i></i></a></p>',
+      '<p class="grip" role="button"><i></i></p>',
+      '<details><summary class="grip"><i></i></summary></details>',
+      '<test-shadow-button class="grip"><i></i></test-shadow-button>',
+    ])('should let a tap click a handle that does more than drag: %s', (html) => {
+      draggableNative.insertAdjacentHTML('beforeend', html);
+      component.dragHandle.set('.grip');
+      fixture.detectChanges();
+      const target = draggableNative.querySelector('.grip i')!;
+      vi.useFakeTimers();
+      try {
+        // A swipe scrolls: a list of such headers has nothing else to scroll by
+        expect(touchDown(target).defaultPrevented).toBe(false);
+        expect(touchMove().defaultPrevented).toBe(false);
+        expect(dragStateService.isDragging()).toBe(false);
+
+        touchDown(target);
+        vi.advanceTimersByTime(200);
+        touchMove();
+        expect(dragStateService.isDragging()).toBe(true);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('should drag at once with a touch on a button that is the handle when told to', () => {
+      component.dragHandle.set('button');
+      component.dragDelay.set(0);
+      fixture.detectChanges();
+
+      expect(touchDown(draggableNative.querySelector('button')!).defaultPrevented).toBe(true);
+      expect(touchMove().defaultPrevented).toBe(true);
+      expect(dragStateService.isDragging()).toBe(true);
+    });
+
+    it('should drag at once with the mouse', () => {
+      component.dragDelay.set(300);
+      fixture.detectChanges();
+
+      attemptPointerDrag(draggableNative);
+
+      expect(dragStateService.isDragging()).toBe(true);
     });
 
     it('should mark a touch drag on the body, which shows no grabbing cursor', () => {
       component.dragDelay.set(0);
       fixture.detectChanges();
 
-      draggableNative.dispatchEvent(touchStart());
-      const touch = new Touch({
-        identifier: 0,
-        target: draggableNative,
-        clientX: 100,
-        clientY: 120,
-      });
-      document.dispatchEvent(
-        new TouchEvent('touchmove', {
-          touches: [touch],
-          changedTouches: [touch],
-          bubbles: true,
-          cancelable: true,
-        }),
-      );
+      touchDown();
+      touchMove();
       fixture.detectChanges();
 
       expect(dragStateService.isDragging()).toBe(true);
@@ -1257,23 +1315,9 @@ describe('VdndDraggable', () => {
       expect(document.body.classList.contains('vdnd-dragging-touch')).toBe(true);
     });
 
-    it('should listen passively with a negative delay, which never cancels the scroll', () => {
-      const { added } = recordTouchStartListeners(() => {
-        component.dragDelay.set(-1);
-        fixture.detectChanges();
-      });
-
-      expect(added.filter(({ element }) => element === draggableNative)).toEqual([
-        expect.objectContaining({ passive: true }),
-      ]);
-      const press = touchStart();
-      draggableNative.dispatchEvent(press);
-      expect(press.defaultPrevented).toBe(false);
-    });
-
     it('should remove its listener when destroyed', () => {
       const { added } = recordTouchStartListeners(() => {
-        component.dragDelay.set(300);
+        component.dragDelay.set(0);
         fixture.detectChanges();
       });
       const listener = added.find(({ element }) => element === draggableNative)?.listener;
@@ -1312,15 +1356,7 @@ describe('VdndDraggable', () => {
 
     /** Press the row and hold it until the delay has passed */
     function pressPastDelay(): void {
-      draggableNative.dispatchEvent(
-        new MouseEvent('mousedown', {
-          clientX: 100,
-          clientY: 100,
-          button: 0,
-          bubbles: true,
-          cancelable: true,
-        }),
-      );
+      touchDown();
       vi.advanceTimersByTime(100);
       fixture.detectChanges();
       expect(draggableNative.classList.contains('vdnd-drag-pending')).toBe(true);
@@ -1328,7 +1364,7 @@ describe('VdndDraggable', () => {
 
     it('should clone the row without its pending class on pointer pickup', () => {
       pressPastDelay();
-      document.dispatchEvent(new MouseEvent('mousemove', { clientX: 100, clientY: 120 }));
+      touchMove();
 
       expect(dragStateService.isDragging()).toBe(true);
       expect(pendingWhenCloned).toBe(false);
@@ -1705,21 +1741,13 @@ describe('VdndDraggable', () => {
       fixture.detectChanges();
       vi.useFakeTimers();
       try {
-        draggableNative.dispatchEvent(
-          new MouseEvent('mousedown', {
-            clientX: 100,
-            clientY: 100,
-            button: 0,
-            bubbles: true,
-            cancelable: true,
-          }),
-        );
+        touchDown();
         vi.advanceTimersByTime(100);
         fixture.detectChanges();
         expect(draggableNative.classList.contains('vdnd-drag-pending')).toBe(true);
 
         startOtherDrag();
-        document.dispatchEvent(new MouseEvent('mousemove', { clientX: 100, clientY: 120 }));
+        touchMove();
         fixture.detectChanges();
 
         expect(draggableNative.classList.contains('vdnd-drag-pending')).toBe(false);
@@ -2841,7 +2869,7 @@ describe('VdndDraggable', () => {
       fixture.detectChanges();
       vi.useFakeTimers();
       try {
-        press();
+        touchDown();
         component.draggableId.set('other-item');
         fixture.detectChanges();
 
@@ -2859,7 +2887,7 @@ describe('VdndDraggable', () => {
       fixture.detectChanges();
       vi.useFakeTimers();
       try {
-        press();
+        touchDown();
         vi.advanceTimersByTime(100);
         fixture.detectChanges();
         expect(draggableNative.classList.contains('vdnd-drag-pending')).toBe(true);

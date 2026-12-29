@@ -45,7 +45,8 @@ interface DemoSettings {
   itemCount: number;
   lockAxis: 'x' | 'y' | null;
   dragEnabled: boolean;
-  dragDelay: number;
+  /** Null for the library's default */
+  dragDelay: number | null;
   useDragHandle: boolean;
   useSimplifiedApi: boolean;
   constrainToContainer: boolean;
@@ -288,9 +289,7 @@ export class DemoComponent {
   updateDragDelay(event: Event): void {
     const input = event.target as HTMLInputElement;
     const value = parseInt(input.value, 10);
-    if (!isNaN(value) && value >= 0) {
-      this.dragDelay.set(value);
-    }
+    this.dragDelay.set(value >= 0 ? value : null);
   }
 
   /** Toggle drag handle setting */
@@ -370,7 +369,7 @@ export class DemoComponent {
 }
 
 function readDemoSettings(params: ParamMap): DemoSettings {
-  const count = (name: string, fallback: number): number => {
+  const count = <T>(name: string, fallback: T): number | T => {
     const value = Number(params.get(name) ?? Number.NaN);
     return Number.isInteger(value) && value >= 0 ? value : fallback;
   };
@@ -384,7 +383,7 @@ function readDemoSettings(params: ParamMap): DemoSettings {
     itemCount: count('itemCount', 100),
     lockAxis: lockAxis === 'x' || lockAxis === 'y' ? lockAxis : null,
     dragEnabled: flag('dragEnabled', true),
-    dragDelay: count('dragDelay', 0),
+    dragDelay: count('dragDelay', null),
     useDragHandle: flag('dragHandle', false),
     useSimplifiedApi: params.get('api') === 'simplified',
     constrainToContainer: flag('constrainToContainer', false),

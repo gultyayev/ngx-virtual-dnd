@@ -337,7 +337,7 @@ Measurement relies on rule 5: the list measures the root element of the item tem
 
 - **`dragHandle`** — CSS selector; only presses inside a matching element within the item start a drag (a matching ancestor of the item doesn't count). The handle can be a control such as a `<button>`, or be inside one (a grip in a `<summary>`); controls in its content keep their presses. Keyboard dragging is unaffected.
 - **`dragThreshold`** (default `5`) — pixels the pointer must move before the drag starts.
-- **`dragDelay`** (default `0`) — ms the pointer must be held first. Moving past the threshold before the delay ends aborts the drag, so touch users can still scroll the list. When the delay has passed the element gets `vdnd-drag-pending` — use a shadow or outline to show the item is ready. Keep the row’s size and position stable through pickup. Apply transforms to an inner element or to the contents of a custom preview. 150–250 ms suits touch lists. Without a delay (or a `dragHandle`, beside it), a touch belongs to the drag from the start: a swipe on the row doesn't scroll the list, and a tap gives it no `click` and no focus. A long press also selects text (and opens the iOS callout on links and images): set `user-select: none; -webkit-touch-callout: none;` on rows that drag after a delay, or on their handle, and `user-select: text` back on editable content inside them.
+- **`dragDelay`** (default `200`, or `0` on a plain `dragHandle`) — ms a finger must hold the item before it can drag it; the mouse never waits. Moving earlier scrolls the page, and a tap clicks the item. With `0`, a finger drags as soon as it moves: a swipe on the item doesn't scroll, and a tap gives it no `click`. A `dragHandle` that is a link or a control (`<button>`, `<summary>`) waits the 200 ms, so a tap still works it; set `dragDelay` for any other handle with a `(click)` of its own. When the delay has passed the element gets `vdnd-drag-pending` — use a shadow or outline to show the item is ready. Keep the row’s size and position stable through pickup. Apply transforms to an inner element or to the contents of a custom preview. While a finger holds the item, the browser's own long press (text selection, the menu of a link or an image) is off: it needs no CSS.
 - **`lockAxis`** — names the axis that is **frozen**: `'x'` → vertical-only movement, `'y'` → horizontal-only. The opposite of Angular CDK's `cdkDragLockAxis`.
 - **`disabled`** — the item cannot be dragged and gets `tabindex="-1"` and `vdnd-draggable-disabled`.
 - **One drag at a time** — while an item is being dragged (pointer or keyboard), presses and `Space` on other items do not start a second drag, so a second finger cannot take over.
@@ -525,7 +525,7 @@ On release, `(dragEnd)` fires first, then `(itemDrop)` on the destination, both 
 | `vdnd-draggable` | `[vdndDraggable]` | Always |
 | `vdnd-draggable-dragging` | `[vdndDraggable]` | While dragged (element is `display: none`) |
 | `vdnd-draggable-disabled` | `[vdndDraggable]` | `disabled` is true |
-| `vdnd-drag-pending` | `[vdndDraggable]` | `dragDelay` has elapsed, drag not started yet |
+| `vdnd-drag-pending` | `[vdndDraggable]` | A finger held it for its `dragDelay`, no drag yet |
 | `vdnd-droppable` | `[vdndDroppable]` | Always |
 | `vdnd-droppable-active` | `[vdndDroppable]` | Pointer or keyboard target is this droppable |
 | `vdnd-droppable-disabled` | `[vdndDroppable]` | `disabled` is true |

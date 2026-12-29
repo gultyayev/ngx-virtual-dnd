@@ -46,6 +46,9 @@ const KEY_NAMES: Record<string, string> = {
 /** Whether the event is a keydown that a held key repeats */
 const isRepeat = (event: Event): boolean => event instanceof KeyboardEvent && event.repeat;
 
+/** How long (ms) a finger must hold an item without a handle before it drags it, unless told */
+const DEFAULT_TOUCH_DELAY = 200;
+
 /** The keys an item handles */
 const HANDLED_KEYS = new Set([
   'space',
@@ -108,11 +111,11 @@ export class VdndDraggable<T = unknown> implements OnChanges, OnInit, OnDestroy 
   dragThreshold = input<number>(5);
 
   /**
-   * Delay in milliseconds before drag starts after pointer down.
-   * User must hold without moving for this duration.
-   * Set to 0 for immediate drag (default behavior).
+   * How long (ms) a finger must hold the item before it drags it: moving earlier scrolls the page,
+   * and a tap clicks. With 0 a touch drags as soon as it moves, as the mouse always does.
+   * Default: 200, or 0 on a `dragHandle` that is no link, button or other control.
    */
-  dragDelay = input<number>(0);
+  dragDelay = input<number>();
 
   /**
    * Lock dragging by freezing one axis. The value names the axis that stays
@@ -202,7 +205,7 @@ export class VdndDraggable<T = unknown> implements OnChanges, OnInit, OnDestroy 
       disabled: this.disabled,
       dragHandle: this.dragHandle,
       dragThreshold: this.dragThreshold,
-      dragDelay: this.dragDelay,
+      dragDelay: (hasTapAction) => this.#touchDelay(hasTapAction),
       lockAxis: this.lockAxis,
       setPending: (pending) => this.#pendingId.set(pending ? this.vdndDraggable() : null),
       // The gestures don't know the type of the data they carry: it is this draggable's own
@@ -314,13 +317,13 @@ export class VdndDraggable<T = unknown> implements OnChanges, OnInit, OnDestroy 
   }
 
   /**
-   * Add the touchstart listener, or re-add it when the drag delay changes whether it can be
+   * Add the touchstart listener, or re-add it when the delay of a touch changes whether it can be
    * passive. Lifecycle hooks, not an effect: creating a view effect schedules a change detection
    * that visits every ancestor, and a virtual list creates rows on each scroll step.
    */
   #listenForTouchStart(): void {
     // A touch press cancels the scroll only when there is no delay (see PointerDragHandler)
-    const passive = this.dragDelay() !== 0;
+    const passive = this.#touchDelay(false) !== 0;
     if (passive === this.#touchStartPassive) {
       return;
     }
@@ -330,6 +333,13 @@ export class VdndDraggable<T = unknown> implements OnChanges, OnInit, OnDestroy 
       element.addEventListener('touchstart', this.#onTouchStart, { passive }),
     );
     this.#touchStartPassive = passive;
+  }
+
+  /** How long a touch must hold the item before it drags it (see `DragHost.dragDelay`) */
+  #touchDelay(hasTapAction: boolean): number {
+    // A handle is there to drag by, and the rest of the item to scroll by. One that a tap works, as
+    // the header of a panel, does both: without a delay its press would be cancelled, and the tap.
+    return this.dragDelay() ?? (this.dragHandle() && !hasTapAction ? 0 : DEFAULT_TOUCH_DELAY);
   }
 
   /** Run the handler of a key the item handles (see HANDLED_KEYS), returning what it returns. */

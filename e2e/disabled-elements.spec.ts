@@ -120,27 +120,4 @@ test.describe('Disabled Elements', () => {
       expect(await demoPage.getItemId('list1', 1)).toBe(draggedId);
     });
   });
-
-  test('should not start a drag after the drag delay when disabled', async ({ page }) => {
-    // Fake timers (time still flows) let the test step past the delay instead of sleeping
-    await page.clock.install();
-    await demoPage.goto({ dragDelay: 200, dragEnabled: false });
-
-    const sourceItem = demoPage.list1Items.first();
-    const sourceBox = await sourceItem.boundingBox();
-    if (!sourceBox) throw new Error('Could not get source item bounding box');
-
-    await page.mouse.move(sourceBox.x + sourceBox.width / 2, sourceBox.y + sourceBox.height / 2);
-    await page.mouse.down();
-    // Past the 200ms drag delay: a disabled item must not have armed a drag
-    await page.clock.runFor(250);
-    await afterInputHandled(page, 'mousemove', () =>
-      page.mouse.move(sourceBox.x + 100, sourceBox.y + 100),
-    );
-
-    await expect(demoPage.dragPreview).not.toBeVisible();
-    await expect(sourceItem).not.toHaveClass(/vdnd-drag-pending/);
-
-    await page.mouse.up();
-  });
 });

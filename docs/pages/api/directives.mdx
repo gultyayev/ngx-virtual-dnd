@@ -11,15 +11,15 @@ description: Inputs and outputs of every ngx-virtual-dnd directive.
 
 Makes an element draggable with mouse, touch and keyboard. See [Drag behavior](/guide/features/drag-behavior).
 
-| Input               | Type                 | Default      | Description                                                                                                                                 |
-| ------------------- | -------------------- | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| `vdndDraggable`     | `string`             | **required** | Unique ID across all lists; must equal the list's item ID                                                                                   |
-| `vdndDraggableData` | `T`                  | —            | Arbitrary data, delivered in drag events, `DropEvent.source.data` and the preview template. Its type is that of `data` in the outputs below |
-| `disabled`          | `boolean`            | `false`      | Prevent dragging                                                                                                                            |
-| `dragHandle`        | `string`             | —            | CSS selector; only presses inside a match within the item start a drag                                                                      |
-| `dragThreshold`     | `number`             | `5`          | Distance in px before a drag starts                                                                                                         |
-| `dragDelay`         | `number`             | `0`          | [Hold time](/guide/features/drag-behavior#threshold-and-delay) in ms before pickup                                                          |
-| `lockAxis`          | `'x' \| 'y' \| null` | `null`       | Axis to freeze: `'x'` moves vertically only, `'y'` horizontally only                                                                        |
+| Input               | Type                 | Default                               | Description                                                                                                                                 |
+| ------------------- | -------------------- | ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `vdndDraggable`     | `string`             | **required**                          | Unique ID across all lists; must equal the list's item ID                                                                                   |
+| `vdndDraggableData` | `T`                  | —                                     | Arbitrary data, delivered in drag events, `DropEvent.source.data` and the preview template. Its type is that of `data` in the outputs below |
+| `disabled`          | `boolean`            | `false`                               | Prevent dragging                                                                                                                            |
+| `dragHandle`        | `string`             | —                                     | CSS selector; only presses inside a match within the item start a drag                                                                      |
+| `dragThreshold`     | `number`             | `5`                                   | Distance in px before a drag starts                                                                                                         |
+| `dragDelay`         | `number`             | `200`, or `0` on a plain `dragHandle` | How long (ms) a finger must [hold the item](/guide/features/drag-behavior#threshold-and-delay) before it can drag it. The mouse never waits |
+| `lockAxis`          | `'x' \| 'y' \| null` | `null`                                | Axis to freeze: `'x'` moves vertically only, `'y'` horizontally only                                                                        |
 
 | Output      | Type                | Description                                           |
 | ----------- | ------------------- | ----------------------------------------------------- |

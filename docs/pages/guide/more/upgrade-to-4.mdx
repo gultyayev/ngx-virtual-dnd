@@ -171,6 +171,13 @@ If the droppable holds more than the scroller, such as the header of a board col
 
 `first` and `last` in the template of `*vdndVirtualFor` are true for the first and last item of the list, as `$first` and `$last` of `@for`. In 3.x they were true for the first and last row the list had rendered at the moment, somewhere above and below the visible ones.
 
+## Touch
+
+A finger has to hold a row for 200 ms before it can drag it. One that moves earlier scrolls the page, and a tap clicks the row. In 3.x a finger dragged the row as soon as it moved, so a swipe on it did not scroll and a tap did not click.
+
+- For the behavior of 3.x, set `[dragDelay]="0"`. A plain `dragHandle`, such as a grip, has it already. One that is a link or a control, such as a `<button>`, waits too, so that a tap works it.
+- `dragDelay` is for touch only. In 3.x the mouse waited too.
+
 ## Controls in rows
 
 A row leaves presses and <kbd>Space</kbd> to more of the controls in it: a `<summary>`, elements with the role of a control, such as `role="button"` or `role="switch"`, and controls in the shadow DOM of a web component. [Interactive children](/guide/features/drag-behavior#interactive-children) lists them all. A `no-drag` class that did this for them can go.

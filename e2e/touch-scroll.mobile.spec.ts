@@ -1,4 +1,4 @@
-import { expect, type Locator, test } from '@playwright/test';
+import { expect, type Locator, type Page, test } from '@playwright/test';
 import { DemoPage } from './fixtures/demo.page';
 import { dispatchTouch, type TouchEventType } from './fixtures/touch';
 
@@ -39,7 +39,7 @@ async function centerOf(locator: Locator): Promise<{ x: number; y: number }> {
   return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
 }
 
-test.describe('Touch Scroll with Drag Delay (Mobile)', () => {
+test.describe('Touch (Mobile)', () => {
   let demoPage: DemoPage;
 
   test.beforeEach(({ page }) => {
@@ -70,8 +70,8 @@ test.describe('Touch Scroll with Drag Delay (Mobile)', () => {
     await expect(demoPage.dragPreview).not.toBeVisible();
   });
 
-  test('should start drag after holding for delay duration then preventDefault on touchmove', async () => {
-    await demoPage.goto({ dragDelay: 200 });
+  test('should start drag after holding for the default delay then preventDefault on touchmove', async () => {
+    await demoPage.goto();
 
     const firstItem = demoPage.list1Items.first();
     const start = await centerOf(firstItem);
@@ -91,8 +91,131 @@ test.describe('Touch Scroll with Drag Delay (Mobile)', () => {
     await expect(demoPage.dragPreview).not.toBeVisible();
   });
 
+  for (const [name, settings] of [
+    ['an item', {}],
+    ['a drag handle with a delay', { dragHandle: true, dragDelay: 200 }],
+  ] as const) {
+    test(`a tap on ${name} clicks it`, async () => {
+      await demoPage.goto(settings);
+      const item = demoPage.list1Items.nth(1);
+      const target = 'dragHandle' in settings ? item.getByTestId('demo-item-handle') : item;
+      const clicked = await target.evaluateHandle((element) => {
+        const clicks = { count: 0 };
+        element.addEventListener('click', () => clicks.count++);
+        return clicks;
+      });
+
+      await target.tap();
+
+      await expect.poll(() => clicked.evaluate(({ count }) => count)).toBe(1);
+      await expect(demoPage.dragPreview).toBeHidden();
+    });
+  }
+
+  test.describe('with a real finger', () => {
+    // Scripted touch events never scroll. Only Chromium lets a test touch the screen.
+    test.skip(({ browserName }) => browserName !== 'chromium');
+
+    /** Put a finger on the center of `target`. Returns what moves it by a distance and lifts it. */
+    async function touchScreen(page: Page, target: Locator) {
+      const { x, y } = await centerOf(target);
+      const session = await page.context().newCDPSession(page);
+      const send = (type: 'touchStart' | 'touchMove' | 'touchEnd', touchPoints: { y: number }[]) =>
+        session.send('Input.dispatchTouchEvent', {
+          type,
+          touchPoints: touchPoints.map((point) => ({ x, ...point })),
+        });
+      await send('touchStart', [{ y }]);
+      return {
+        move: async (distance: number) => {
+          for (let step = 1; step <= 8; step++) {
+            await send('touchMove', [{ y: y + (distance * step) / 8 }]);
+          }
+        },
+        lift: () => send('touchEnd', []),
+      };
+    }
+
+    test('a swipe on an item scrolls the list', async ({ page }) => {
+      await demoPage.goto();
+
+      const finger = await touchScreen(page, demoPage.list1Items.nth(4));
+      await finger.move(-120);
+      await finger.lift();
+
+      await expect.poll(() => demoPage.getScrollTop('list1')).toBeGreaterThan(50);
+      await expect(demoPage.dragPreview).toBeHidden();
+    });
+
+    test("holding an item keeps the browser's own long press from taking the touch", async ({
+      page,
+    }) => {
+      await demoPage.goto();
+      const label = demoPage.list1Items.nth(4).getByText('Item').first();
+      const { x, y } = await centerOf(label);
+      const menus = await page.evaluateHandle(() => {
+        const cancelled: boolean[] = [];
+        window.addEventListener('contextmenu', (event) => cancelled.push(event.defaultPrevented));
+        return cancelled;
+      });
+      const session = await page.context().newCDPSession(page);
+
+      // Chromium's long press comes after half a second
+      await session.send('Input.synthesizeTapGesture', { x, y, duration: 900 });
+
+      expect(await menus.jsonValue()).toEqual([true]);
+      expect(await page.evaluate(() => getSelection()?.toString())).toBe('');
+    });
+
+    for (const { name, settings, target, ready } of [
+      {
+        name: 'an item that is held first',
+        settings: {},
+        target: (item: Locator) => item,
+        ready: (item: Locator) => expect(item).toContainClass('vdnd-drag-pending'),
+      },
+      {
+        name: 'a drag handle at once',
+        settings: { dragHandle: true },
+        target: (item: Locator) => item.getByTestId('demo-item-handle'),
+        ready: () => undefined,
+      },
+    ]) {
+      test(`a finger drags ${name}, and scrolls nothing`, async ({ page }) => {
+        await demoPage.goto(settings);
+        await demoPage.scrollList('list1', 200);
+        const item = demoPage.list1Items.nth(6);
+
+        const finger = await touchScreen(page, target(item));
+        await ready(item);
+        const scrollTop = await demoPage.getScrollTop('list1');
+        await finger.move(-60);
+
+        await expect(demoPage.dragPreview).toBeVisible();
+        expect(await demoPage.getScrollTop('list1')).toBe(scrollTop);
+        await finger.lift();
+        await expect(demoPage.dragPreview).toBeHidden();
+      });
+    }
+  });
+
+  test('a disabled item shows no sign of being held', async ({ page }) => {
+    // Fake timers (time still flows) let the test step past the delay instead of sleeping
+    await page.clock.install();
+    await demoPage.goto({ dragEnabled: false });
+    const firstItem = demoPage.list1Items.first();
+    const start = await centerOf(firstItem);
+
+    await dispatchTouch(firstItem, 'touchstart', start.x, start.y);
+    await page.clock.runFor(250);
+    expect(await dispatchTouch(firstItem, 'touchmove', start.x, start.y + 120)).toBe(false);
+
+    await expect(firstItem).not.toHaveClass(/vdnd-drag-pending/);
+    await expect(demoPage.dragPreview).not.toBeVisible();
+  });
+
   test('a second touch that lands before the drag starts does not replace it', async ({ page }) => {
-    await demoPage.goto();
+    await demoPage.goto({ dragDelay: 0 });
 
     const firstId = await demoPage.getItemId('list1', 0);
     const thirdId = await demoPage.getItemId('list1', 2);
@@ -120,7 +243,7 @@ test.describe('Touch Scroll with Drag Delay (Mobile)', () => {
   });
 
   test('a touch the system cancels mid-drag cancels the drag instead of dropping', async () => {
-    await demoPage.goto();
+    await demoPage.goto({ dragDelay: 0 });
 
     const firstId = await demoPage.getItemId('list1', 0);
     const firstItem = demoPage.list1Items.first();
@@ -142,7 +265,7 @@ test.describe('Touch Scroll with Drag Delay (Mobile)', () => {
   });
 
   test('a touch drag follows the finger that started it, not another finger', async () => {
-    await demoPage.goto();
+    await demoPage.goto({ dragDelay: 0 });
 
     const firstItem = demoPage.list1Items.first();
     const start = await centerOf(firstItem);
@@ -205,7 +328,7 @@ test.describe('Touch Scroll with Drag Delay (Mobile)', () => {
   test('a touch drag marks the body as a touch drag and gets no grabbing cursor', async ({
     page,
   }) => {
-    await demoPage.goto();
+    await demoPage.goto({ dragDelay: 0 });
 
     const firstItem = demoPage.list1Items.first();
     const start = await centerOf(firstItem);

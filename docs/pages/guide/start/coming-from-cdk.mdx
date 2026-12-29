@@ -75,7 +75,7 @@ The differences that matter:
 | `cdkDropListData`                               | `droppableData` (`vdndDroppableData` on `vdndDroppable`). Lists are usually told apart by `droppableId`                              |
 | `cdkDragHandle`                                 | `dragHandle="<CSS selector>"` on the draggable. See [Drag handles](/guide/features/drag-behavior#drag-handles)                       |
 | `cdkDragDisabled`, `cdkDropListDisabled`        | `disabled`                                                                                                                           |
-| `cdkDragStartDelay`                             | `dragDelay`                                                                                                                          |
+| `cdkDragStartDelay`                             | `dragDelay`, for touch only: 200 ms unless you set it. The mouse never waits                                                         |
 | `dragStartThreshold` (`CDK_DRAG_CONFIG`)        | `dragThreshold`                                                                                                                      |
 | `cdkDragLockAxis`                               | `lockAxis`, but **inverted**: it names the frozen axis. See [Axis locking](/guide/features/drag-behavior#axis-locking)               |
 | `cdkDragBoundary`                               | `constrainToContainer` on the list. See [Constraining to the container](/guide/features/drag-behavior#constraining-to-the-container) |

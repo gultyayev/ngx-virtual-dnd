@@ -39,6 +39,9 @@ const TEXT_ENTRY_SELECTOR =
   'input:not([type="button" i], [type="submit" i], [type="reset" i], [type="image" i]), ' +
   `textarea, select, ${EDITABLE_SELECTOR}`;
 
+/** Elements a tap works */
+const TAP_SELECTOR = `a, ${INTERACTIVE_ELEMENT_SELECTOR}`;
+
 /** Class that excludes the element carrying it, and everything inside it, from starting a drag. */
 export const NO_DRAG_CLASS = 'no-drag';
 
@@ -87,6 +90,18 @@ export function isFromNestedControl(
 ): boolean {
   const control = findNestedControl(event, draggable);
   return control !== null && !(handle !== null && control.contains(handle));
+}
+
+/**
+ * Whether a tap does something on the drag `handle` that a press comes from: the handle is a
+ * control or a link, or renders one in its shadow DOM, or the press is on a link in it. For a press
+ * on no control in the content of the handle (see `isFromNestedControl`).
+ */
+export function hasTapAction(press: Event, handle: Element): boolean {
+  const path = press.composedPath();
+  return path
+    .slice(0, path.indexOf(handle) + 1)
+    .some((node) => node instanceof Element && node.matches(TAP_SELECTOR));
 }
 
 /**

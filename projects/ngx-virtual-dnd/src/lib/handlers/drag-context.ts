@@ -23,7 +23,11 @@ export interface DragHost {
   readonly disabled: () => boolean;
   readonly dragHandle: () => string | undefined;
   readonly dragThreshold: () => number;
-  readonly dragDelay: () => number;
+  /**
+   * How long a touch must hold the item before it drags it (ms); the mouse never waits.
+   * `hasTapAction`: whether it is on a drag handle that a tap works, such as a button.
+   */
+  readonly dragDelay: (hasTapAction: boolean) => number;
   readonly lockAxis: () => 'x' | 'y' | null;
   /** Show the item as ready to drag, or not */
   readonly setPending: (pending: boolean) => void;

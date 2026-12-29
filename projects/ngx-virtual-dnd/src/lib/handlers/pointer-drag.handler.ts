@@ -3,10 +3,15 @@ import { CursorPosition } from '../models/drag-drop.models';
 import {
   findDragHandle,
   findNoDragElement,
+  hasTapAction,
   isFromNestedControl,
   isInTextEntryDraggable,
 } from '../utils/interactive-elements';
+import { blockLongPress } from '../utils/long-press';
 import type { DragHost } from './drag-context';
+
+/** How far (px) a finger moves before the browser scrolls with it: from 8 to 15 by the browser */
+const SCROLL_SLOP = 8;
 
 /** The phase of an event that Angular replays after hydration (its `EventPhase.REPLAY`) */
 const REPLAY_PHASE = 101;
@@ -31,7 +36,7 @@ export interface PointerDragDeps {
 /**
  * Follows a press on a draggable, by mouse or touch, until its release:
  * - Which presses count: the button, the handle, the controls inside the draggable
- * - The drag threshold and the drag delay, after which it starts the drag
+ * - The drag threshold, and for a touch the drag delay, after which it starts the drag
  * - The pointer's moves during the drag, and the release that drops
  * - A release that can't arrive any more, which cancels: the window loses focus, the page is
  *   hidden, a mouse move arrives with the button already up (the release was missed) or the system
@@ -63,7 +68,7 @@ export class PointerDragHandler {
   /** Whether the tracked press is a touch (which shows no cursor) */
   #isTouch = false;
 
-  /** Timer ID for drag delay */
+  /** Timer ID of the drag delay of a touch */
   #delayTimerId: ReturnType<typeof setTimeout> | null = null;
 
   /** Whether the delay has been satisfied (user held long enough) */
@@ -133,13 +138,11 @@ export class PointerDragHandler {
       return;
     }
 
-    const delay = host.dragDelay();
-
-    // For touch events with a delay configured, DON'T call preventDefault() on touchstart.
-    // This allows native scrolling to work if the user swipes before the delay fires.
-    // For mouse events or touch without delay, prevent default immediately to avoid
-    // text selection and other default behaviors.
-    if (!isTouch || delay === 0) {
+    // Only a touch waits for the delay. Until it has passed, the touch is the browser's: a tap
+    // clicks, and a swipe scrolls. Without one the press is the drag's: a mouse would select text,
+    // and iOS may scroll before the first move, which starts the drag, is cancelled.
+    const delay = isTouch ? host.dragDelay(handle !== null && hasTapAction(event, handle)) : 0;
+    if (delay === 0) {
       event.preventDefault();
     }
     event.stopPropagation();
@@ -167,8 +170,8 @@ export class PointerDragHandler {
       this.#startPosition = { x: mouse.clientX, y: mouse.clientY };
     }
 
-    // Handle drag delay. A repeated press (e.g. after a release the page never saw) restarts the
-    // delay; the previous timer must not survive, or it fires after the gesture has ended.
+    // A repeated press (e.g. after a release the page never saw) restarts the delay; the previous
+    // timer must not survive, or it fires after the gesture has ended.
     this.#cancelDelayTimer();
     if (delay > 0) {
       this.#delayTimerId = setTimeout(() => {
@@ -196,6 +199,8 @@ export class PointerDragHandler {
         document.addEventListener('touchmove', this.#onPointerMove, { passive: false, signal });
         document.addEventListener('touchend', this.#onPointerUp, { signal });
         document.addEventListener('touchcancel', this.#onPointerUp, { signal });
+        this.#followOutOfPage(event.composedPath()[0] as HTMLElement | undefined, signal);
+        blockLongPress(element, signal);
       } else {
         document.addEventListener('mousemove', this.#onPointerMove, { signal });
         document.addEventListener('mouseup', this.#onPointerUp, { signal });
@@ -205,6 +210,27 @@ export class PointerDragHandler {
       window.addEventListener('blur', this.#onFocusLost, { signal });
       document.addEventListener('visibilitychange', this.#onVisibilityChange, { signal });
     });
+  }
+
+  /**
+   * Follow the touch that began on `touched` also once that is out of the page, as when a live
+   * update renders what is under the finger anew. The events of a touch go to the element it began
+   * on until it ends: from there they don't reach the document any more.
+   */
+  #followOutOfPage(touched: HTMLElement | undefined, signal: AbortSignal): void {
+    const onTouch = (event: TouchEvent): void => {
+      if (touched?.isConnected) {
+        return;
+      }
+      if (event.type === 'touchmove') {
+        this.#onPointerMove(event);
+      } else {
+        this.#onPointerUp(event);
+      }
+    };
+    touched?.addEventListener('touchmove', onTouch, { passive: false, signal });
+    touched?.addEventListener('touchend', onTouch, { signal });
+    touched?.addEventListener('touchcancel', onTouch, { signal });
   }
 
   /**
@@ -278,7 +304,13 @@ export class PointerDragHandler {
         position.y - this.#startPosition.y,
       );
 
-      if (distance < this.#deps.host.dragThreshold()) {
+      // Until the delay has passed, a finger that moves scrolls the page, also below the threshold.
+      // Once it has, the touch is the drag's, and must not scroll the page there either.
+      const threshold = this.#deps.host.dragThreshold();
+      if (distance < (this.#delayReady ? threshold : Math.min(threshold, SCROLL_SLOP))) {
+        if (this.#delayReady) {
+          event.preventDefault();
+        }
         return;
       }
 

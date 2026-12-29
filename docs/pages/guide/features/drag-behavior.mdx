@@ -79,14 +79,20 @@ What starts a drag depends on where the pointer press lands, or on which element
 
 ## Threshold and delay
 
+The mouse drags a row once it has moved a few pixels. A finger has to hold the row first: one that moves earlier scrolls the page, and a tap clicks the row.
+
 ```angular-html
-<div [vdndDraggable]="task.id" [dragThreshold]="10" [dragDelay]="200">{{ task.title }}</div>
+<div [vdndDraggable]="task.id" [dragThreshold]="10" [dragDelay]="300">{{ task.title }}</div>
 ```
 
-| Input           | Default | Effect                                                                                                                                                   |
-| --------------- | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `dragThreshold` | `5`     | How far (px) the pointer must move before the drag starts. Stops clicks from turning into drags.                                                         |
-| `dragDelay`     | `0`     | How long (ms) the pointer must be held first. Moving past the threshold before the delay ends cancels the drag attempt, so touch users can still scroll. |
+| Input           | Default                              | Effect                                                                                           |
+| --------------- | ------------------------------------ | ------------------------------------------------------------------------------------------------ |
+| `dragThreshold` | `5`                                  | How far (px) the pointer must move before the drag starts. Stops clicks from turning into drags. |
+| `dragDelay`     | `200`, or `0` on a plain drag handle | How long (ms) a finger must hold the row before it can drag it. The mouse never waits.           |
+
+With `[dragDelay]="0"` a finger drags the row as soon as it moves. A swipe on the row then doesn't scroll the page, and a tap gives it no `click`. A plain [drag handle](#drag-handles), such as a grip, works this way by default, and leaves the rest of the row to swipes and taps.
+
+A handle that is a link or a [control](#interactive-children), such as a `<button>` or a `<summary>`, waits the 200 ms, so that a tap still works it. When the handle is another element with a `(click)` of its own, set `dragDelay`.
 
 When the delay passes, the row gets the `vdnd-drag-pending` class. A shadow or outline can show that the row is ready to move without changing its size or position.
 
@@ -98,20 +104,7 @@ When the delay passes, the row gets the `vdnd-drag-pending` class. A shadow or o
 
 The library removes the class before measuring the row. A transition that still moves or scales the row can affect the preview size and the source index in a virtual list. Apply those effects to an inner element or the contents of a [custom preview](/guide/features/preview-and-placeholder#custom-preview).
 
-A delay of 150–250 ms works well on touch devices.
-
-Without a delay, a touch on the row belongs to the drag from the start: a swipe doesn't scroll the list, and a tap gives the row no `click` and no focus. With a delay both work, as they do beside a drag handle.
-
-A long press also selects text on touch devices, and iOS opens its callout menu on links and images. Turn both off on rows that drag after a delay (with a drag handle, on the handle, so the rest of the row stays selectable):
-
-```css
-.task {
-  user-select: none;
-  -webkit-touch-callout: none; /* iOS */
-}
-```
-
-Give editable content inside such a row `user-select: text` back, so it can still be edited.
+While a finger holds the row, the browser's own long press is off: it selects no text, and opens no menu for a link or an image.
 
 ## Axis locking
 

@@ -301,7 +301,7 @@ export class TasksComponent {
 ```
 
 - Every virtual list has `scrollToIndex()`. It scrolls only the list, by the order it renders next. `scrollIntoView()` on the row can scroll the page too, and take the buttons from under the pointer.
-- Select with a button in the row (or a `click` on a row with a `dragHandle` or a `dragDelay`: one that drags as soon as the finger moves gets no `click` from a tap), not on `focus`: the keyboard focus passes the rows on its way back to the buttons.
+- Select with a button in the row or a `click` on the row (with `[dragDelay]="0"` a tap gives none), not on `focus`: the keyboard focus passes the rows on its way back to the buttons.
 - `aria-disabled`, not `disabled`, which would take the keyboard focus away.
 - Buttons in the rows work too, as a press on them never starts a drag. They move away with their row and can lose the focus: after `scrollToIndex()`, find the row by its `data-draggable-id` in `afterNextRender()` and focus the button again.
 
@@ -358,7 +358,7 @@ The CDK finds drop positions by measuring rendered siblings, so it does not work
 | `cdkDragData`, `cdkDropListData` | `[vdndDraggableData]`, `droppableData` (`vdndDroppableData` on `vdndDroppable`) |
 | `cdkDragHandle` | `dragHandle="<CSS selector>"` on the draggable |
 | `cdkDragDisabled`, `cdkDropListDisabled` | `disabled` |
-| `cdkDragStartDelay`, `dragStartThreshold` (`CDK_DRAG_CONFIG`) | `dragDelay`, `dragThreshold` |
+| `cdkDragStartDelay`, `dragStartThreshold` (`CDK_DRAG_CONFIG`) | `dragDelay` (touch only, 200 ms unless set), `dragThreshold` |
 | `cdkDragLockAxis="x"` | `lockAxis="y"`: **inverted**, it names the frozen axis |
 | `cdkDragBoundary` | `constrainToContainer` on the list |
 | `*cdkDragPreview` | `<vdnd-drag-preview [previewTemplate]>` |

@@ -192,16 +192,15 @@ test.describe('Drag UX Features - Preview destination', () => {
   });
 });
 
-test.describe('Drag UX Features - Drag delay', () => {
+test.describe('Drag UX Features - Pickup', () => {
   test('pickup leaves an unrelated child transition to the browser', async ({ page }) => {
     const demoPage = new DemoPage(page);
-    await demoPage.goto({ dragDelay: 200 });
+    await demoPage.goto();
     const row = demoPage.list1Items.nth(1);
     await row.scrollIntoViewIfNeeded();
     const box = (await row.boundingBox())!;
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
     await page.mouse.down();
-    await expect(row).toHaveClass(/vdnd-drag-pending/);
 
     // Hiding the source cancels the transition. Finishing it would signal completion to the app.
     const child = await row.evaluateHandle((element) => {

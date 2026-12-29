@@ -55,6 +55,7 @@ test.describe('Scroll insets (Mobile)', () => {
 
     const item = page.locator(`[data-draggable-id="${id}"]`);
     await dispatchTouch(item, 'touchstart', x, y);
+    await expect(item).toContainClass('vdnd-drag-pending');
     // The move that starts the drag is already over the header
     await dispatchTouch(item, 'touchmove', x, (containerTop + headerBottom) / 2);
     await expect(taskDemo.dragPreview).toBeVisible();

@@ -32,7 +32,3 @@ The controls are yours to add, since only your app knows which moves make sense.
 | A dialog that asks for the list and the position             | Long lists                               |
 
 Controls in a row keep working: [a press on a button there never starts a drag](/guide/features/drag-behavior#interactive-children). They move away with the row and can lose the focus: after step 2, find the row by its `data-draggable-id` in `afterNextRender()` and focus its button again.
-
-:::warning Rows that select or open on tap
-On a touch screen, a row that drags as soon as the finger moves gets no `click` from a tap. Put a button in it, as in the example, or give it a [drag handle](/guide/features/drag-behavior#drag-handles) or a [`dragDelay`](/guide/features/drag-behavior#threshold-and-delay).
-:::
