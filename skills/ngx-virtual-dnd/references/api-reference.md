@@ -182,7 +182,7 @@ Makes an element draggable via mouse, touch, or keyboard.
 
 **Selector:** `[vdndDroppable]`
 
-Marks an element as a drop target.
+Marks an element as a drop target. Its rows belong in a virtual list: `*vdndVirtualFor` or `<vdnd-sortable-list>`. In a plain `@for` list, a drop can land next to the slot under the pointer, as the slots are counted by the height of the dragged row.
 
 **Inputs:**
 
