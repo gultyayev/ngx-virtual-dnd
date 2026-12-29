@@ -3,7 +3,7 @@ import type { CursorPosition, GrabOffset } from '../models/drag-drop.models';
 import { PositionCalculatorService } from './position-calculator.service';
 import { FixedHeightStrategy } from '../strategies/fixed-height.strategy';
 import type { VirtualScrollStrategy } from '../models/virtual-scroll-strategy';
-import { closestAcrossShadow, parentAcrossShadow } from '../utils/composed-dom';
+import { closestAcrossShadow } from '../utils/composed-dom';
 import { listItems, listPlaceholder, listViewport } from '../utils/list-draggables';
 import { constraintElementOf, constraintRectOf } from '../utils/constraint-rect';
 import { probePlaceholderIndex } from '../utils/placeholder-probe';
@@ -191,8 +191,9 @@ export class DragIndexCalculatorService {
     const cached = this.#droppableCache.get(droppableElement);
     if (cached) return cached;
 
+    const droppableId = this.#positionCalculator.getDroppableId(droppableElement);
     const viewport = listViewport(droppableElement);
-    const virtualContentElement = this.#findVirtualContent(droppableElement);
+    const virtualContentElement = this.#findVirtualContent(droppableElement, droppableId);
 
     let containerType: DroppableCache['containerType'];
     let scrollContainer: HTMLElement;
@@ -213,7 +214,6 @@ export class DragIndexCalculatorService {
       scrollContainer = droppableElement;
     }
 
-    const droppableId = this.#positionCalculator.getDroppableId(droppableElement);
     const isConstrainedToContainer = droppableElement.hasAttribute('data-constrain-to-container');
 
     const entry: DroppableCache = {
@@ -714,21 +714,22 @@ export class DragIndexCalculatorService {
 
   /**
    * The `vdnd-virtual-content` that renders the droppable's rows (page-level scroll): the
-   * droppable itself, or the nearest one around it with no list or row in between. None for a
-   * list nested in a row of a page-scroll list, or in its header: its rows are its own.
+   * droppable itself, or the one around it when it has a virtual list with no scroll container of
+   * its own. The rows of a plain list in there, in a row or the header, are its own.
    */
-  #findVirtualContent(droppableElement: HTMLElement): HTMLElement | null {
+  #findVirtualContent(
+    droppableElement: HTMLElement,
+    droppableId: string | null,
+  ): HTMLElement | null {
     if (droppableElement.matches('vdnd-virtual-content')) {
       return droppableElement;
     }
-    const parent = parentAcrossShadow(droppableElement);
-    const owner =
-      parent &&
-      closestAcrossShadow<HTMLElement>(
-        parent,
-        'vdnd-virtual-content, [data-content-header], [data-droppable-id], [data-draggable-id]',
-      );
-    return owner?.matches('vdnd-virtual-content') ? owner : null;
+    if (!this.#virtualListOf(droppableId)) {
+      return null;
+    }
+    const scrollsRows = 'vdnd-virtual-content, .vdnd-scrollable';
+    const scroller = closestAcrossShadow<HTMLElement>(droppableElement, scrollsRows);
+    return scroller?.matches('vdnd-virtual-content') ? scroller : null;
   }
 
   #getDraggedItemHeightFallback(height: number, fallback: number): number {

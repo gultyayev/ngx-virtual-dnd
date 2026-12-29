@@ -1,5 +1,5 @@
 import { onTestFinished, type Mock } from 'vitest';
-import { ChangeDetectionStrategy, Component, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, signal, type Type } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { VdndVirtualContent } from '../components/virtual-content.component';
 import { VdndContentHeader } from '../directives/content-header.directive';
@@ -1621,7 +1621,7 @@ describe('DragIndexCalculatorService', () => {
     });
   });
 
-  describe('a plain list in a row of a vdnd-virtual-content list', () => {
+  describe('a list inside a vdnd-virtual-content', () => {
     /** A page-scroll list; its rendered row holds a plain list of 3 cards */
     function createNestedList(): HTMLElement {
       const content = document.createElement('vdnd-virtual-content');
@@ -1641,17 +1641,31 @@ describe('DragIndexCalculatorService', () => {
       expect(service.getScrollElement(list)).toBe(list);
     });
 
-    it('still measures a list wrapped in layout markup inside the vdnd-virtual-content as its rows', () => {
+    /** A page-scroll list, and in it a droppable with a virtual list, wrapped in layout markup */
+    function createWrappedList(): { list: HTMLElement; scrollable: HTMLElement } {
       const scrollable = document.createElement('div');
       scrollable.className = 'vdnd-scrollable';
       const content = document.createElement('vdnd-virtual-content');
       const wrapper = document.createElement('div');
       const list = createDroppable('wrapped-list', 3);
+      service.registerStrategy('wrapped-list', new MockStrategy([0, 50, 100, 150], () => 0, 3));
       wrapper.appendChild(list);
       content.appendChild(wrapper);
       scrollable.appendChild(content);
+      return { list, scrollable };
+    }
+
+    it('still measures a list wrapped in layout markup inside the vdnd-virtual-content as its rows', () => {
+      const { list, scrollable } = createWrappedList();
 
       expect(service.getScrollElement(list)).toBe(scrollable);
+    });
+
+    it('measures a virtual list in it that is a vdndScrollable of its own by that', () => {
+      const { list } = createWrappedList();
+      list.classList.add('vdnd-scrollable');
+
+      expect(service.getScrollElement(list)).toBe(list);
     });
   });
 
@@ -1698,6 +1712,7 @@ describe('DragIndexCalculatorService', () => {
     droppable.setAttribute('data-droppable-id', 'shadow-list');
     droppable.setAttribute('data-droppable-group', 'test-group');
     host.attachShadow({ mode: 'open' }).appendChild(droppable);
+    service.registerStrategy('shadow-list', new MockStrategy([0, 50], () => 0, 1));
     document.body.appendChild(scrollable);
 
     try {
@@ -1941,12 +1956,122 @@ class PinnedRowsComponent {
   readonly idOf = (id: string): string => id;
 }
 
-describe('DragIndexCalculatorService (over a plain list in the header of vdnd-virtual-content)', () => {
-  it('goes by the rows of that list, not by those below the header', async () => {
-    const fixture = TestBed.createComponent(PinnedRowsComponent);
+@Component({
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [
+    VdndContentHeader,
+    VdndDraggable,
+    VdndDroppable,
+    VdndScrollable,
+    VdndVirtualContent,
+    VdndVirtualFor,
+  ],
+  template: `
+    <div vdndScrollable style="height: 400px; overflow: auto">
+      <vdnd-virtual-content vdndDroppable="all" [itemHeight]="50">
+        <div vdndContentHeader vdndDroppable="pinned">
+          @for (id of ['a', 'b', 'c']; track id) {
+            <div [vdndDraggable]="id" style="height: 40px">{{ id }}</div>
+          }
+        </div>
+        <ng-container *vdndVirtualFor="let id of ids(); itemIdFn: idOf">
+          <div [vdndDraggable]="id" style="height: 50px">{{ id }}</div>
+        </ng-container>
+      </vdnd-virtual-content>
+    </div>
+  `,
+})
+class PinnedRowsHeaderComponent extends PinnedRowsComponent {}
+
+@Component({
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [VdndDraggable, VdndDroppable, VdndScrollable, VdndVirtualContent, VdndVirtualFor],
+  template: `
+    <div vdndScrollable style="height: 400px; overflow: auto">
+      <vdnd-virtual-content vdndDroppable="all" [itemHeight]="120">
+        <ng-container *vdndVirtualFor="let folder of folders; itemIdFn: idOf">
+          <div [vdndDraggable]="folder" [vdndDroppable]="folder">
+            @for (id of ['a', 'b', 'c']; track id) {
+              <div [vdndDraggable]="folder + id" style="height: 40px">{{ id }}</div>
+            }
+          </div>
+        </ng-container>
+      </vdnd-virtual-content>
+    </div>
+  `,
+})
+class FoldersComponent {
+  readonly folders = ['first', 'pinned', 'last'];
+  readonly idOf = (id: string): string => id;
+}
+
+@Component({
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [VdndDraggable, VdndDroppable, VdndScrollable, VdndVirtualContent, VdndVirtualFor],
+  template: `
+    <div vdndScrollable style="height: 400px; overflow: auto">
+      <vdnd-virtual-content [itemHeight]="150">
+        <ng-container *vdndVirtualFor="let day of days; itemIdFn: idOf">
+          <section>
+            <h2 style="height: 30px; margin: 0">{{ day }}</h2>
+            <div [vdndDroppable]="day">
+              @for (id of ['a', 'b', 'c']; track id) {
+                <div [vdndDraggable]="day + id" style="height: 40px">{{ id }}</div>
+              }
+            </div>
+          </section>
+        </ng-container>
+      </vdnd-virtual-content>
+    </div>
+  `,
+})
+class DaysComponent {
+  readonly days = ['first', 'pinned', 'last'];
+  readonly idOf = (id: string): string => id;
+}
+
+@Component({
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [VdndDraggable, VdndDroppable, VdndScrollable, VdndVirtualContent, VdndVirtualFor],
+  template: `
+    <div vdndScrollable style="height: 400px; overflow: auto">
+      <vdnd-virtual-content [itemHeight]="150">
+        <ng-container *vdndVirtualFor="let day of days; itemIdFn: idOf">
+          <section>
+            <h2 style="height: 30px; margin: 0">{{ day }}</h2>
+            <div vdndScrollable style="height: 120px; overflow: auto">
+              <div [vdndDroppable]="day" style="position: relative; height: 120px">
+                <ng-container *vdndVirtualFor="let id of ids[day]; itemHeight: 40; itemIdFn: idOf">
+                  <div [vdndDraggable]="id" style="height: 40px">{{ id }}</div>
+                </ng-container>
+              </div>
+            </div>
+          </section>
+        </ng-container>
+      </vdnd-virtual-content>
+    </div>
+  `,
+})
+class ScrolledDaysComponent extends DaysComponent {
+  readonly ids: Record<string, string[]> = {
+    first: ['1a', '1b', '1c'],
+    pinned: ['2a', '2b', '2c'],
+    last: ['3a', '3b', '3c'],
+  };
+}
+
+describe('DragIndexCalculatorService (over a list of its own in vdnd-virtual-content)', () => {
+  it.each<[string, Type<unknown>]>([
+    ['in the header', PinnedRowsComponent],
+    ['that is the header', PinnedRowsHeaderComponent],
+    ['that is a row', FoldersComponent],
+    ['in a row that is no item', DaysComponent],
+    ['in a scroll container in a row', ScrolledDaysComponent],
+  ])('goes by the rows of a list %s, not by those around it', async (_, component) => {
+    const fixture = TestBed.createComponent(component);
     await fixture.whenStable();
     const service = TestBed.inject(DragIndexCalculatorService);
-    const root: HTMLElement = fixture.nativeElement;
+    const root = fixture.nativeElement as HTMLElement;
     const pinned = root.querySelector<HTMLElement>('[data-droppable-id="pinned"]')!;
     const { top } = pinned.getBoundingClientRect();
 
