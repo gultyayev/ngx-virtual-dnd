@@ -407,7 +407,9 @@ export class VirtualScrollContainerComponent<T>
   readonly #frameRender = createFrameRender({
     rowWindow: this.#rowWindow,
     strategy: this.#strategy,
+    measure: () => this.#rowMeasurer.measure(),
     render: () => this.#render(),
+    updateScrollRange: () => this.#writeSpacerHeight(),
   });
 
   /** Measures the rows in dynamic height mode */
@@ -711,7 +713,10 @@ export class VirtualScrollContainerComponent<T>
       minDeltaPx: 1,
       scrollTop: this.#scrollTop,
       onMove: this.#frameRender.follow,
-      onCommit: this.#frameRender.render,
+      onCommit: () => {
+        this.#frameRender.measure();
+        this.#frameRender.render(true);
+      },
     });
 
     // Scroll listener outside Angular zone: a template event binding would mark the component
@@ -722,7 +727,7 @@ export class VirtualScrollContainerComponent<T>
       scrollTop: this.#scrollTop,
       thresholdPx: 5,
       onMove: this.#frameRender.follow,
-      onCommit: this.#frameRender.render,
+      onCommit: () => this.#frameRender.render(false),
     });
   }
 

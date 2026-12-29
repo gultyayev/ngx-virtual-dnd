@@ -5,8 +5,13 @@ import type { VdndScrollContainer } from '../tokens/scroll-container.token';
 export interface ViewportListener {
   /** Go by the scroll position there is now: change detection then renders the rows there. */
   follow(): void;
-  /** Render the rows in view right away, before the browser paints them. */
-  render(): void;
+  /** Go by the heights the rows have now that the browser has laid out the frame. */
+  measure(): void;
+  /**
+   * Render the rows in view right away, before the browser paints them. `isLaidOut` when it has laid
+   * out the frame already, as it has when it tells a new size.
+   */
+  render(isLaidOut: boolean): void;
 }
 
 /**
@@ -80,9 +85,12 @@ export class ViewportChangeListeners {
 
   /**
    * Have every list render the rows in view. After `follow()`: with zone.js, the first one to
-   * render has Angular check the app, which then renders the others too.
+   * render has Angular check the app, which then renders the others too. For the same reason all
+   * measure their rows before that: the others would find new rows to measure after it, and each
+   * have Angular check the app again.
    */
-  render(): void {
-    for (const listener of this.#listeners) listener.render();
+  render(isLaidOut: boolean): void {
+    if (isLaidOut) for (const listener of this.#listeners) listener.measure();
+    for (const listener of this.#listeners) listener.render(isLaidOut);
   }
 }

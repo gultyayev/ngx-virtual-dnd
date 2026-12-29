@@ -73,7 +73,6 @@ export function createScrollArea<T extends ScrollAreaHost>(
   const scrollTopForRows = untrackedInZone(scrollTop);
   const viewportChanges = new ViewportChangeListeners();
   const onMove = (): void => viewportChanges.follow();
-  const onCommit = (): void => viewportChanges.render();
   const generatedId = `${idPrefix}-${Math.random().toString(36).slice(2, 9)}`;
   let heightBinding: HeightBinding | undefined;
 
@@ -107,14 +106,22 @@ export function createScrollArea<T extends ScrollAreaHost>(
     viewportChanges,
     follow: () => {
       const element = host.nativeElement;
-      destroyRef.onDestroy(bindScrollTopSignal({ element, ngZone, scrollTop, onMove, onCommit }));
+      destroyRef.onDestroy(
+        bindScrollTopSignal({
+          element,
+          ngZone,
+          scrollTop,
+          onMove,
+          onCommit: () => viewportChanges.render(false),
+        }),
+      );
       heightBinding = bindResizeObserverHeightSignal({
         element,
         ngZone,
         height: containerHeight,
         scrollTop,
         onMove,
-        onCommit,
+        onCommit: () => viewportChanges.render(true),
       });
       destroyRef.onDestroy(heightBinding.stop);
     },

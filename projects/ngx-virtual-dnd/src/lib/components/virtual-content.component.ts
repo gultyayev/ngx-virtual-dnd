@@ -414,7 +414,7 @@ export class VdndVirtualContent implements VdndInFlowViewport, VdndScrollContain
       this.#ngZone.runOutsideAngular(() => {
         observer = new ResizeObserver(() => {
           if (this.#updateRowsOffset()) {
-            this.#headerChanges.render();
+            this.#headerChanges.render(true);
           }
         });
         observer.observe(dir.elementRef.nativeElement, { box: 'border-box' });

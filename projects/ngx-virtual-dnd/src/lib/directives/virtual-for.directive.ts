@@ -330,7 +330,9 @@ export class VdndVirtualFor<T> implements OnInit, OnDestroy {
   readonly #frameRender = createFrameRender({
     rowWindow: this.#rowWindow,
     strategy: this.#strategy,
+    measure: () => this.#rowMeasurer.measure(),
     render: () => this.#updateViews(),
+    updateScrollRange: () => this.#updateScrollRange(),
   });
 
   /** Measures the rows in dynamic height mode: the directive's own, or that of its viewport */
@@ -339,10 +341,7 @@ export class VdndVirtualFor<T> implements OnInit, OnDestroy {
     enabled: () =>
       this.vdndVirtualForDynamicItemHeight() || this.#strategy() instanceof DynamicHeightStrategy,
     rows: () => this.#rowRenderer.measurableRows(({ key }) => key),
-    updateScrollRange: () => {
-      this.#writeSpacerHeight();
-      this.#roomyViewport?.updateScrollRange();
-    },
+    updateScrollRange: () => this.#updateScrollRange(),
   });
 
   /** Scrolls to a row, which the next render brings in (see `createScrollRequest`) */
@@ -646,6 +645,12 @@ export class VdndVirtualFor<T> implements OnInit, OnDestroy {
   }
 
   /** Give the browser the scroll range of all the rows, by the heights measured so far. */
+  #updateScrollRange(): void {
+    this.#writeSpacerHeight();
+    this.#roomyViewport?.updateScrollRange();
+  }
+
+  /** As #updateScrollRange(), but only of the directive's own spacer. */
   #writeSpacerHeight(): void {
     if (this.#spacer) this.#spacer.style.height = `${this.#rowWindow.rowsHeight()}px`;
   }

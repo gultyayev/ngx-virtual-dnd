@@ -7,8 +7,12 @@ import type { RowWindow } from './row-window';
 export interface FrameRenderSource {
   readonly rowWindow: RowWindow;
   readonly strategy: () => VirtualScrollStrategy;
+  /** Give the strategy the heights the rendered rows have now */
+  readonly measure: () => void;
   /** Render the rows in view, as the list's effect does */
   readonly render: () => void;
+  /** Give the browser the scroll range of all the rows now, by the strategy's heights */
+  readonly updateScrollRange: () => void;
 }
 
 /**
@@ -22,8 +26,12 @@ export interface FrameRenderSource {
  * It renders in Angular's zone, as change detection does: the listeners of the rows it creates run
  * there. With zone.js, that has Angular check the whole app. So it does nothing for a scroll that
  * leaves the rows in view as they are, as most do, nor for rows that change detection came to the
- * list with before the browser told it: after a scroll of the library's own. Unless rows were
- * measured since: a window made larger both ways, where the text of the rows wraps less.
+ * list with before the browser told it: after a scroll of the library's own.
+ *
+ * With a new size of the list, its rows can have other heights: in a window made larger both ways,
+ * their text wraps less. So `measure()` comes first. Their own ResizeObserver can tell their heights
+ * after the list's, and nothing would render before the paint then. A list at its end has no other
+ * rows to bring in, only its scroll range to shorten.
  *
  * Call it in the injection context of the list.
  * @internal
@@ -43,9 +51,11 @@ export function createFrameRender(source: FrameRenderSource): ViewportListener {
 
   return {
     follow: followScroll,
-    render: () => {
+    measure: source.measure,
+    render: (isLaidOut) => {
       if (untracked(view) === checked) return;
       ngZone.run(() => untracked(source.render));
+      if (isLaidOut) source.updateScrollRange();
     },
   };
 }

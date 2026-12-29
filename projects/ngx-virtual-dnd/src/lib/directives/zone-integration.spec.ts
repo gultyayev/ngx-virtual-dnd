@@ -17,6 +17,7 @@ import {
 import { ComponentFixtureAutoDetect, TestBed } from '@angular/core/testing';
 import { VdndDraggable } from './draggable.directive';
 import { VdndDroppable } from './droppable.directive';
+import { VdndContentHeader } from './content-header.directive';
 import { VdndScrollable } from './scrollable.directive';
 import { VdndVirtualFor } from './virtual-for.directive';
 import { VdndVirtualContent } from '../components/virtual-content.component';
@@ -289,39 +290,90 @@ class BelowHeaderContentHostComponent {
   readonly headerHeight = signal(400);
 }
 
-/** Lists in a window made larger both ways: the text of their rows wraps less often */
+/** A list in a window made larger both ways: the text of its rows wraps less often */
 @Component({
   template: `
     <ng-template #row><div class="row" [style.height.px]="rowHeight()"></div></ng-template>
-    <vdnd-virtual-scroll
-      class="scroller"
-      [items]="rows"
-      [itemHeight]="50"
-      [dynamicItemHeight]="true"
-      [containerHeight]="height()"
-      [itemIdFn]="idOf"
-      [itemTemplate]="row"
-    />
-    <vdnd-virtual-viewport
-      class="scroller"
-      [itemHeight]="50"
-      [dynamicItemHeight]="true"
-      [style.height.px]="height()"
-    >
-      <div
-        *vdndVirtualFor="let row of rows; itemIdFn: idOf"
-        class="row"
-        [style.height.px]="rowHeight()"
-      ></div>
-    </vdnd-virtual-viewport>
+    @if (kind() === 'vdnd-virtual-scroll') {
+      <vdnd-virtual-scroll
+        class="scroller"
+        [items]="rows"
+        [itemHeight]="50"
+        [dynamicItemHeight]="true"
+        [containerHeight]="height()"
+        [itemIdFn]="idOf"
+        [itemTemplate]="row"
+      />
+    } @else {
+      <vdnd-virtual-viewport
+        class="scroller"
+        [itemHeight]="50"
+        [dynamicItemHeight]="true"
+        [style.height.px]="height()"
+      >
+        <div
+          *vdndVirtualFor="let row of rows; itemIdFn: idOf"
+          class="row"
+          [style.height.px]="rowHeight()"
+        ></div>
+      </vdnd-virtual-viewport>
+    }
   `,
   imports: [VdndVirtualFor, VirtualScrollContainerComponent, VdndVirtualViewport],
 })
-class GrowingListsHostComponent {
+class GrowingListHostComponent {
+  readonly kind = signal('');
   readonly rows = CLICK_ROWS;
   readonly idOf = (row: ClickRow): string => row.id;
   readonly height = signal(300);
   readonly rowHeight = signal(52);
+}
+
+/**
+ * A page that is made larger both ways: the text of its rows wraps less often, and that of the
+ * header above them. Its styles alone change, so nothing tells Angular but the lists.
+ */
+@Component({
+  template: `
+    <div class="page scroller" vdndScrollable>
+      @for (column of columns(); track column) {
+        <vdnd-virtual-content [itemHeight]="50" [dynamicItemHeight]="true">
+          <div vdndContentHeader class="header"></div>
+          <div *vdndVirtualFor="let row of rows; itemIdFn: idOf" class="row"></div>
+        </vdnd-virtual-content>
+      }
+    </div>
+  `,
+  styles: `
+    .page {
+      display: flex;
+      height: 300px;
+      overflow: auto;
+      overflow-anchor: none;
+      --header: 200px;
+      --row: 52px;
+    }
+    vdnd-virtual-content {
+      flex: 1;
+    }
+    .header {
+      height: var(--header);
+    }
+    .row {
+      height: var(--row);
+    }
+  `,
+  imports: [VdndContentHeader, VdndScrollable, VdndVirtualContent, VdndVirtualFor],
+})
+class GrowingPageHostComponent implements DoCheck {
+  readonly columns = signal(['a']);
+  readonly rows = CLICK_ROWS;
+  readonly idOf = (row: ClickRow): string => row.id;
+  checks = 0;
+
+  ngDoCheck(): void {
+    this.checks++;
+  }
 }
 
 interface ScrollHost {
@@ -500,41 +552,112 @@ describe('rows rendered by a scroll in a zone.js app', () => {
 });
 
 // Scrolled to its end, a list has no other rows to bring in, only its scroll range to shorten
-it('ends a taller list where its last row does once the rows are lower, in the same frame', async () => {
-  TestBed.configureTestingModule({ providers: [provideZoneChangeDetection()] });
-  const fixture = TestBed.createComponent(GrowingListsHostComponent);
-  fixture.autoDetectChanges();
-  const element: HTMLElement = fixture.nativeElement;
-  const scrollers = Array.from(element.querySelectorAll('.scroller'));
-  /** How far above the bottom of its list the last row ends */
-  const blank = (scroller: Element): number => {
-    const row = Array.from(scroller.querySelectorAll('.row')).at(-1)!;
-    return scroller.getBoundingClientRect().bottom - row.getBoundingClientRect().bottom;
-  };
-  const blankInNextFrame = (): Promise<number[]> =>
-    new Promise((resolve) => {
-      // Created last, it reports after the observers of the lists, and before the paint
-      const observer = new ResizeObserver(() => {
-        observer.disconnect();
-        const painted = scrollers.map(blank);
-        // Go on after the frame
-        setTimeout(() => resolve(painted));
+it.each(
+  ['vdnd-virtual-scroll', 'vdnd-virtual-viewport'].flatMap((kind) =>
+    [true, false].map((hasZone) => [kind, hasZone] as const),
+  ),
+)(
+  'ends a taller %s where its last row does once the rows are lower, in the same frame (zone.js: %s)',
+  async (kind, hasZone) => {
+    TestBed.configureTestingModule({ providers: hasZone ? [provideZoneChangeDetection()] : [] });
+    const fixture = TestBed.createComponent(GrowingListHostComponent);
+    fixture.componentInstance.kind.set(kind);
+    fixture.autoDetectChanges();
+    const element: HTMLElement = fixture.nativeElement;
+    const scroller = element.querySelector('.scroller')!;
+    /** How far above the bottom of the list the last row ends */
+    const blank = (): number => {
+      const row = Array.from(scroller.querySelectorAll('.row')).at(-1)!;
+      return scroller.getBoundingClientRect().bottom - row.getBoundingClientRect().bottom;
+    };
+    const blankInNextFrame = (): Promise<number> =>
+      new Promise((resolve) => {
+        // Created last, it reports after the observers of the list, and before the paint
+        const observer = new ResizeObserver(() => {
+          observer.disconnect();
+          const painted = blank();
+          // Go on after the frame
+          setTimeout(() => resolve(painted));
+        });
+        observer.observe(element);
       });
-      observer.observe(element);
-    });
-  for (let i = 0; i < 5; i++) {
-    for (const scroller of scrollers) scroller.scrollTop = scroller.scrollHeight;
-    await blankInNextFrame();
-  }
-  expect(await blankInNextFrame()).toEqual([0, 0]);
+    for (let i = 0; i < 5; i++) {
+      scroller.scrollTop = scroller.scrollHeight;
+      await blankInNextFrame();
+    }
+    expect(await blankInNextFrame()).toBe(0);
 
-  fixture.ngZone!.run(() => {
-    fixture.componentInstance.height.set(400);
-    fixture.componentInstance.rowHeight.set(50);
+    fixture.ngZone!.run(() => {
+      fixture.componentInstance.height.set(400);
+      fixture.componentInstance.rowHeight.set(50);
+    });
+    TestBed.tick();
+
+    expect(await blankInNextFrame()).toBe(0);
+    fixture.destroy();
+  },
+);
+
+describe('a page of lists made larger both ways', () => {
+  const frames = async (count: number): Promise<void> => {
+    for (let i = 0; i < count; i++) {
+      await Zone.root.run(() => new Promise((resolve) => requestAnimationFrame(resolve)));
+    }
+  };
+
+  /** The page with `columns`, scrolled to the end of its lists, and the rows there measured */
+  const createPage = async (columns: string[]) => {
+    const fixture = TestBed.createComponent(GrowingPageHostComponent);
+    fixture.componentInstance.columns.set(columns);
+    fixture.autoDetectChanges();
+    const page = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('.page')!;
+    for (let i = 0; i < 5; i++) {
+      page.scrollTop = page.scrollHeight;
+      await frames(2);
+    }
+    return { fixture, page };
+  };
+
+  // Each check goes through every component of the app that isn't OnPush
+  it('checks a zone.js app as often for many lists as for one', async () => {
+    TestBed.configureTestingModule({ providers: [provideZoneChangeDetection()] });
+    const checks = async (columns: string[]): Promise<number> => {
+      const { fixture, page } = await createPage(columns);
+      fixture.componentInstance.checks = 0;
+      Zone.root.run(() => {
+        page.style.height = '500px';
+        page.style.setProperty('--row', '50px');
+      });
+      await frames(5);
+      fixture.destroy();
+      return fixture.componentInstance.checks;
+    };
+
+    expect(await checks(['a', 'b', 'c', 'd', 'e', 'f'])).toBe(await checks(['a']));
   });
 
-  expect(await blankInNextFrame()).toEqual([0, 0]);
-  fixture.destroy();
+  it('ends where the last row does once the rows are lower with the header, in the same frame', async () => {
+    const { fixture, page } = await createPage(['a']);
+    /** How far above the bottom of the page the last row ends */
+    const blank = (): number => {
+      const row = Array.from(page.querySelectorAll('.row')).at(-1)!;
+      return page.getBoundingClientRect().bottom - row.getBoundingClientRect().bottom;
+    };
+    expect(blank()).toBe(0);
+    const painted = new Promise<number>((resolve) => {
+      // Created last, it reports after the observers of the list, and before the paint
+      const observer = new ResizeObserver(() => {
+        observer.disconnect();
+        resolve(blank());
+      });
+      page.style.setProperty('--row', '50px');
+      page.style.setProperty('--header', '190px');
+      observer.observe(page.querySelector('.header')!);
+    });
+
+    expect(await painted).toBe(0);
+    fixture.destroy();
+  });
 });
 
 it('runs the drag frame loop outside Angular even when started inside the zone', async () => {

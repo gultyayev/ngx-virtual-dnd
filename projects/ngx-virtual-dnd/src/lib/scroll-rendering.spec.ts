@@ -498,6 +498,7 @@ describe('rendering a resize in its resize observer callback', () => {
     // A row out of the DOM reports a size of 0, at a depth the browser can't deliver while it is
     // still reporting resizes: measured in a resize render, it raises a ResizeObserver loop error
     const fixture = setUp(DynamicVirtualScrollHostComponent);
+    fixture.componentInstance.rowHeight.set(50);
     fixture.detectChanges();
     const scroller = query(fixture, 'vdnd-virtual-scroll');
     const rowObserver = MockResizeObserver.instances.find((observer) =>
