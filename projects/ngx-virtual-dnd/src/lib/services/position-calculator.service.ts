@@ -1,10 +1,6 @@
 import { DestroyRef, inject, Injectable, NgZone } from '@angular/core';
 import { DroppableRegistryService } from './droppable-registry.service';
-import {
-  closestAcrossShadow,
-  elementFromPointAcrossShadow,
-  shadowRootsAround,
-} from '../utils/composed-dom';
+import { shadowRootsAround } from '../utils/composed-dom';
 import { isStyleVisible } from '../utils/style-visibility';
 import { visibleRect } from '../utils/scroll-insets';
 
@@ -50,11 +46,6 @@ interface DragSessionSnapshot {
   resizeObserver: ResizeObserver | null;
 }
 
-/** The item lookup stops below `<body>`: it and `<html>` never count as one. */
-function isPageRoot(element: Element): boolean {
-  return element.tagName === 'BODY' || element.tagName === 'HTML';
-}
-
 /**
  * Service for calculating drop positions and finding elements at cursor positions.
  * This is the core algorithm that makes virtual scroll + drag-and-drop work together.
@@ -71,9 +62,6 @@ export class PositionCalculatorService {
 
   /** Data attribute reflecting a droppable's disabled state (present === disabled) */
   readonly #DROPPABLE_DISABLED_ATTR = 'data-droppable-disabled';
-
-  /** Data attribute used to identify draggable elements */
-  readonly #DRAGGABLE_ID_ATTR = 'data-draggable-id';
 
   /** Reusable result object for getNearEdge (avoids per-frame allocation) */
   readonly #nearEdgeResult = { top: false, bottom: false, left: false, right: false };
@@ -184,8 +172,7 @@ export class PositionCalculatorService {
    * Re-read the candidate droppable *list* for the active session from the registry and
    * re-read their rects. Unlike {@link invalidateDroppableRects} (which only refreshes
    * rects), this picks up droppables added or removed since the snapshot was captured at
-   * drag start. Registration changes already trigger it on the next hit-test; this is the
-   * manual escape hatch.
+   * drag start. Registration changes trigger it on the next hit-test.
    *
    * Safe to call when no session is active (no-op).
    */
@@ -446,91 +433,10 @@ export class PositionCalculatorService {
   }
 
   /**
-   * Find the draggable element at a given point, including one inside an open shadow root.
-   *
-   * @param x - Cursor X coordinate
-   * @param y - Cursor Y coordinate
-   * @param draggedElement - The element being dragged (will be temporarily hidden)
-   * @returns The draggable element, or null if none found
-   */
-  findDraggableAtPoint(x: number, y: number, draggedElement: HTMLElement): HTMLElement | null {
-    const isHidden = draggedElement.offsetParent === null;
-
-    let originalPointerEvents: string | undefined;
-    if (!isHidden) {
-      originalPointerEvents = draggedElement.style.pointerEvents;
-      draggedElement.style.pointerEvents = 'none';
-    }
-
-    try {
-      const elementAtPoint = elementFromPointAcrossShadow(x, y);
-      if (!elementAtPoint) {
-        return null;
-      }
-
-      return this.getDraggableParent(elementAtPoint as HTMLElement);
-    } finally {
-      if (!isHidden) {
-        draggedElement.style.pointerEvents = originalPointerEvents!;
-      }
-    }
-  }
-
-  /**
-   * Walk up the DOM tree to find a draggable parent element. The walk continues from a shadow
-   * root to its host.
-   *
-   * @param element - Starting element
-   * @returns The draggable parent element, or null if none found
-   */
-  getDraggableParent(element: HTMLElement): HTMLElement | null {
-    const selector = `[${this.#DRAGGABLE_ID_ATTR}]:not([${this.#DRAGGABLE_ID_ATTR}=""])`;
-    const draggable = closestAcrossShadow<HTMLElement>(element, selector);
-    return draggable && !isPageRoot(draggable) ? draggable : null;
-  }
-
-  /**
-   * Get the draggable ID from an element.
-   */
-  getDraggableId(element: HTMLElement): string | null {
-    return element.getAttribute(this.#DRAGGABLE_ID_ATTR);
-  }
-
-  /**
    * Get the droppable ID from an element.
    */
   getDroppableId(element: HTMLElement): string | null {
     return element.getAttribute(this.#DROPPABLE_ID_ATTR);
-  }
-
-  /**
-   * Calculate the drop index based on mathematical position.
-   *
-   * This is an alternative approach that doesn't require the target element
-   * to be in the DOM. Useful when the target might be virtualized away.
-   *
-   * @param scrollTop - Current scroll position of the container
-   * @param cursorY - Cursor Y position (viewport-relative)
-   * @param containerTop - Top position of the container (viewport-relative)
-   * @param itemHeight - Height of each item
-   * @param totalItems - Total number of items in the list
-   * @returns The calculated drop index
-   */
-  calculateDropIndex(
-    scrollTop: number,
-    cursorY: number,
-    containerTop: number,
-    itemHeight: number,
-    totalItems: number,
-  ): number {
-    // Calculate the position relative to the container's content
-    const relativeY = cursorY - containerTop + scrollTop;
-
-    // Calculate which item index this corresponds to
-    const index = Math.floor(relativeY / itemHeight);
-
-    // Clamp to valid range
-    return Math.max(0, Math.min(index, totalItems));
   }
 
   /**
@@ -618,17 +524,6 @@ export class PositionCalculatorService {
       return false;
     }
     return isStyleVisible(el);
-  }
-
-  /**
-   * Whether the droppable with the given ID is currently disabled. A droppable that cannot
-   * be found is reported as disabled (treat missing as not a valid target). Used to
-   * revalidate a keyboard drag's active target at drop time, since it may have been disabled
-   * after the drag navigated into it.
-   */
-  isDroppableDisabledById(id: string): boolean {
-    const element = this.getDroppableById(id);
-    return element === null || this.#isDroppableDisabled(element);
   }
 
   /**

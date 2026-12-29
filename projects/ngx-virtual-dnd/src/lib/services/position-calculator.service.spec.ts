@@ -29,78 +29,6 @@ describe('PositionCalculatorService', () => {
     unregisters.length = 0;
   });
 
-  describe('calculateDropIndex', () => {
-    it('should calculate index 0 when cursor is at top of container', () => {
-      const index = service.calculateDropIndex(
-        0, // scrollTop
-        100, // cursorY
-        100, // containerTop
-        50, // itemHeight
-        10, // totalItems
-      );
-      expect(index).toBe(0);
-    });
-
-    it('should calculate correct index based on cursor position', () => {
-      const index = service.calculateDropIndex(
-        0, // scrollTop
-        200, // cursorY (100px into content = 2 items)
-        100, // containerTop
-        50, // itemHeight
-        10, // totalItems
-      );
-      expect(index).toBe(2);
-    });
-
-    it('should account for scroll offset', () => {
-      const index = service.calculateDropIndex(
-        100, // scrollTop (scrolled down 2 items)
-        150, // cursorY (50px into viewport)
-        100, // containerTop
-        50, // itemHeight
-        10, // totalItems
-      );
-      // relativeY = 150 - 100 + 100 = 150
-      // index = floor(150 / 50) = 3
-      expect(index).toBe(3);
-    });
-
-    it('should clamp index to 0 when cursor is above container', () => {
-      const index = service.calculateDropIndex(
-        0, // scrollTop
-        50, // cursorY (above containerTop)
-        100, // containerTop
-        50, // itemHeight
-        10, // totalItems
-      );
-      expect(index).toBe(0);
-    });
-
-    it('should clamp index to totalItems when cursor is below all items', () => {
-      const index = service.calculateDropIndex(
-        0, // scrollTop
-        700, // cursorY (way below)
-        100, // containerTop
-        50, // itemHeight
-        10, // totalItems
-      );
-      expect(index).toBe(10);
-    });
-
-    it('should handle edge case of very large scroll offset', () => {
-      const index = service.calculateDropIndex(
-        5000, // scrollTop
-        150, // cursorY
-        100, // containerTop
-        50, // itemHeight
-        200, // totalItems
-      );
-      // relativeY = 150 - 100 + 5000 = 5050
-      // index = floor(5050 / 50) = 101
-      expect(index).toBe(101);
-    });
-  });
-
   describe('getNearEdge', () => {
     const containerRect = {
       top: 100,
@@ -192,89 +120,11 @@ describe('PositionCalculatorService', () => {
     });
   });
 
-  describe('DOM element finding', () => {
-    let container: HTMLElement;
-    let droppable: HTMLElement;
-    let draggable: HTMLElement;
+  it('should get the droppable ID from an element', () => {
+    const droppable = document.createElement('div');
+    droppable.setAttribute('data-droppable-id', 'test-droppable');
 
-    beforeEach(() => {
-      // Set up test DOM
-      container = document.createElement('div');
-      droppable = document.createElement('div');
-      droppable.setAttribute('data-droppable-id', 'test-droppable');
-      droppable.setAttribute('data-droppable-group', 'test-group');
-
-      draggable = document.createElement('div');
-      draggable.setAttribute('data-draggable-id', 'test-draggable');
-
-      droppable.appendChild(draggable);
-      container.appendChild(droppable);
-      document.body.appendChild(container);
-    });
-
-    afterEach(() => {
-      document.body.removeChild(container);
-    });
-
-    it('should find draggable parent element', () => {
-      const inner = document.createElement('span');
-      draggable.appendChild(inner);
-
-      const result = service.getDraggableParent(inner);
-      expect(result).toBe(draggable);
-    });
-
-    it('should return null if draggable not found', () => {
-      const orphan = document.createElement('div');
-      container.appendChild(orphan);
-
-      const result = service.getDraggableParent(orphan);
-      expect(result).toBeNull();
-    });
-
-    /** Append a chain of `depth` nested divs under `parent`; returns the innermost. */
-    const nest = (parent: HTMLElement, depth: number): HTMLElement => {
-      let current = parent;
-      for (let i = 0; i < depth; i++) {
-        const child = document.createElement('div');
-        current.appendChild(child);
-        current = child;
-      }
-      return current;
-    };
-
-    it('should find a draggable parent any number of levels up', () => {
-      const deepTarget = nest(draggable, 20);
-
-      expect(service.getDraggableParent(deepTarget)).toBe(draggable);
-    });
-
-    it('should skip elements with an empty draggable ID', () => {
-      const unnamed = nest(draggable, 2);
-      unnamed.setAttribute('data-draggable-id', '');
-      const target = nest(unnamed, 2);
-
-      expect(service.getDraggableParent(target)).toBe(draggable);
-    });
-
-    it('should not treat <body> as a draggable', () => {
-      document.body.setAttribute('data-draggable-id', 'body');
-      try {
-        expect(service.getDraggableParent(nest(container, 1))).toBeNull();
-      } finally {
-        document.body.removeAttribute('data-draggable-id');
-      }
-    });
-
-    it('should get draggable ID from element', () => {
-      const id = service.getDraggableId(draggable);
-      expect(id).toBe('test-draggable');
-    });
-
-    it('should get droppable ID from element', () => {
-      const id = service.getDroppableId(droppable);
-      expect(id).toBe('test-droppable');
-    });
+    expect(service.getDroppableId(droppable)).toBe('test-droppable');
   });
 
   describe('geometric hit-testing (cached rects)', () => {
@@ -1335,16 +1185,6 @@ describe('PositionCalculatorService', () => {
       expect(service.canDropIntoById('undisplayed')).toBe(false);
       expect(service.canDropIntoById('nonexistent')).toBe(false);
     });
-
-    it('reports a droppable as disabled by id via isDroppableDisabledById', () => {
-      make('enabled', 'g', { top: 0, left: 0, right: 100, bottom: 100 });
-      make('off', 'g', { top: 0, left: 200, right: 300, bottom: 100 }, true);
-
-      expect(service.isDroppableDisabledById('off')).toBe(true);
-      expect(service.isDroppableDisabledById('enabled')).toBe(false);
-      // A missing droppable is treated as not a valid target.
-      expect(service.isDroppableDisabledById('nonexistent')).toBe(true);
-    });
   });
 
   describe('open shadow roots', () => {
@@ -1390,67 +1230,6 @@ describe('PositionCalculatorService', () => {
       service.endDragSession();
       created.forEach((el) => el.remove());
       created.length = 0;
-    });
-
-    it('finds the draggable host of an element inside its shadow root', () => {
-      const { host, root } = shadowHost();
-      host.setAttribute('data-draggable-id', 'card');
-      const inner = document.createElement('span');
-      root.appendChild(inner);
-
-      expect(service.getDraggableParent(inner)).toBe(host);
-    });
-
-    it('stops at the page root when walking out of shadow roots', () => {
-      const { root } = shadowHost();
-      const inner = document.createElement('span');
-      root.appendChild(inner);
-
-      expect(service.getDraggableParent(inner)).toBeNull();
-    });
-
-    it('finds the draggable at a point inside an open shadow root', () => {
-      const { host, root } = shadowHost();
-      const item = document.createElement('div');
-      item.setAttribute('data-draggable-id', 'item');
-      const label = document.createElement('span');
-      item.appendChild(label);
-      root.appendChild(item);
-      const dragged = document.createElement('div');
-
-      // Stub the hit-test of the document (which returns the shadow host)
-      // and of the shadow root (which returns the element under the point inside it)
-      const original = document.elementFromPoint;
-      document.elementFromPoint = vi.fn(() => host);
-      (root as unknown as { elementFromPoint: () => Element }).elementFromPoint = vi.fn(
-        () => label,
-      );
-      try {
-        expect(service.findDraggableAtPoint(10, 10, dragged)).toBe(item);
-      } finally {
-        document.elementFromPoint = original;
-      }
-    });
-
-    it('stops looking into shadow roots whose hit-tests point back at each other', () => {
-      const first = shadowHost();
-      first.host.setAttribute('data-draggable-id', 'first');
-      const second = shadowHost();
-      const dragged = document.createElement('div');
-      const stub = (root: ShadowRoot, element: Element): void => {
-        (root as unknown as { elementFromPoint: () => Element }).elementFromPoint = () => element;
-      };
-      stub(first.root, second.host);
-      stub(second.root, first.host);
-
-      const original = document.elementFromPoint;
-      document.elementFromPoint = vi.fn(() => first.host);
-      try {
-        // Ends on the last element it reached (second's host) instead of looping
-        expect(service.findDraggableAtPoint(10, 10, dragged)).toBeNull();
-      } finally {
-        document.elementFromPoint = original;
-      }
     });
 
     it('clips a droppable inside a shadow root to a scrollable ancestor outside it', () => {

@@ -204,7 +204,7 @@ describe('VdndScrollable', () => {
 
         expect(scrollableEl.scrollTop).toBe(400);
       } finally {
-        keyboardDrag.cancelKeyboardDrag();
+        TestBed.inject(DragStateService).cancelDrag();
         unregisterStrategy();
         unregister();
       }

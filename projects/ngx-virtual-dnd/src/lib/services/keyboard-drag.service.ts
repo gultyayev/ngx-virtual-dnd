@@ -243,29 +243,6 @@ export class KeyboardDragService {
     }
   }
 
-  /**
-   * Complete the keyboard drag (Space or Enter to drop).
-   */
-  completeKeyboardDrag(): void {
-    if (!this.isActive()) {
-      return;
-    }
-
-    this.clampTargetIndex();
-    this.#dragState.endDrag();
-  }
-
-  /**
-   * Cancel the keyboard drag (Escape).
-   */
-  cancelKeyboardDrag(): void {
-    if (!this.isActive()) {
-      return;
-    }
-
-    this.#dragState.cancelDrag();
-  }
-
   #movePage(step: 1 | -1): number {
     const from = this.targetIndex() ?? 0;
     let target = from + step;
@@ -287,14 +264,6 @@ export class KeyboardDragService {
       }
     }
     return this.moveToIndex(target);
-  }
-
-  /**
-   * Update the total item count (when navigating to a new list). Used only while the list is
-   * not registered: a registered list's count is read live.
-   */
-  setTotalItemCount(count: number): void {
-    this.#totalItemCount.set(count);
   }
 
   /**

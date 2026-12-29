@@ -514,89 +514,6 @@ describe('KeyboardDragService', () => {
     });
   });
 
-  describe('completeKeyboardDrag', () => {
-    it('should not end a pointer drag', () => {
-      startPointerDrag();
-
-      service.completeKeyboardDrag();
-
-      expect(dragState.isDragging()).toBe(true);
-    });
-
-    it('should end the drag', () => {
-      const item = createMockItem();
-      service.startKeyboardDrag(item, 2, 10, 'list-1');
-
-      service.completeKeyboardDrag();
-
-      expect(service.isActive()).toBe(false);
-      expect(dragState.isDragging()).toBe(false);
-    });
-
-    it('should not set wasCancelled', () => {
-      const item = createMockItem();
-      service.startKeyboardDrag(item, 2, 10, 'list-1');
-
-      service.completeKeyboardDrag();
-
-      expect(dragState.wasCancelled()).toBe(false);
-    });
-  });
-
-  describe('cancelKeyboardDrag', () => {
-    it('should not cancel a pointer drag', () => {
-      startPointerDrag();
-
-      service.cancelKeyboardDrag();
-
-      expect(dragState.isDragging()).toBe(true);
-      expect(dragState.wasCancelled()).toBe(false);
-    });
-
-    it('should cancel the drag', () => {
-      const item = createMockItem();
-      service.startKeyboardDrag(item, 2, 10, 'list-1');
-
-      service.cancelKeyboardDrag();
-
-      expect(service.isActive()).toBe(false);
-      expect(dragState.isDragging()).toBe(false);
-    });
-
-    it('should set wasCancelled to true', () => {
-      const item = createMockItem();
-      service.startKeyboardDrag(item, 2, 10, 'list-1');
-
-      service.cancelKeyboardDrag();
-
-      expect(dragState.wasCancelled()).toBe(true);
-    });
-  });
-
-  describe('setTotalItemCount', () => {
-    it('should update the clamping upper bound', () => {
-      const item = createMockItem();
-      service.startKeyboardDrag(item, 0, 10, 'list-1');
-
-      // Reduce total item count
-      service.setTotalItemCount(3);
-
-      // moveToIndex should now clamp to the source list's last slot (3 - 1)
-      const result = service.moveToIndex(10);
-      expect(result).toBe(2);
-    });
-
-    it('should allow increasing the upper bound', () => {
-      const item = createMockItem();
-      service.startKeyboardDrag(item, 0, 3, 'list-1');
-
-      service.setTotalItemCount(20);
-
-      const result = service.moveToIndex(15);
-      expect(result).toBe(15);
-    });
-  });
-
   describe('isActive computed signal', () => {
     it('should be false when isDragging is true but not keyboard drag', () => {
       const item = createMockItem();
@@ -643,7 +560,7 @@ describe('KeyboardDragService', () => {
       expect(service.targetIndex()).toBe(2);
 
       // Complete the drag
-      service.completeKeyboardDrag();
+      dragState.endDrag();
       expect(service.isActive()).toBe(false);
     });
 
@@ -653,7 +570,7 @@ describe('KeyboardDragService', () => {
       service.startKeyboardDrag(item, 2, 10, 'list-1');
       service.moveToDroppable('list-2', 1, 5);
 
-      service.cancelKeyboardDrag();
+      dragState.cancelDrag();
 
       expect(service.isActive()).toBe(false);
       expect(dragState.wasCancelled()).toBe(true);
@@ -746,7 +663,8 @@ describe('KeyboardDragService', () => {
         service.moveToIndex(4);
         strategy().setItemCount(2);
 
-        service.completeKeyboardDrag();
+        service.clampTargetIndex();
+        dragState.endDrag();
 
         expect(dragState.endedDragState()?.placeholderIndex).toBe(2);
       });

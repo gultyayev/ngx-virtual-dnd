@@ -4,8 +4,7 @@
  * `Element.closest()`, `parentElement` and `compareDocumentPosition()` stop at a shadow root (or,
  * for the latter, treat its tree as disconnected from the page). These helpers continue from a
  * shadow root to its host, so lists and items rendered inside open shadow roots (for example in a
- * component with `ViewEncapsulation.ShadowDom`) are found like any other. Only
- * `elementFromPointAcrossShadow` looks into a shadow root from outside, and only into open ones.
+ * component with `ViewEncapsulation.ShadowDom`) are found like any other.
  */
 
 /** The host of the shadow root `node` belongs to, or null when it is not in a shadow tree. */
@@ -62,27 +61,6 @@ export function shadowRootsAround(node: Node): ShadowRoot[] {
 /** The parent element of `node`, or its shadow host when it is at the top of a shadow tree. */
 export function parentAcrossShadow(node: Node): Element | null {
   return node.parentElement ?? shadowHostOf(node);
-}
-
-/**
- * The innermost element at a viewport point, looking into open shadow roots:
- * `document.elementFromPoint()` returns the host of a shadow tree, not the element inside it.
- */
-export function elementFromPointAcrossShadow(x: number, y: number): Element | null {
-  let element = document.elementFromPoint(x, y);
-  // Stop at an element already visited, so shadow roots whose hit-tests point back at each
-  // other cannot loop
-  const visited = new Set<Element>();
-  // A shadow root may lack `elementFromPoint` in environments without layout (jsdom)
-  while (element?.shadowRoot && typeof element.shadowRoot.elementFromPoint === 'function') {
-    visited.add(element);
-    const inner = element.shadowRoot.elementFromPoint(x, y);
-    if (!inner || visited.has(inner)) {
-      break;
-    }
-    element = inner;
-  }
-  return element;
 }
 
 /**
