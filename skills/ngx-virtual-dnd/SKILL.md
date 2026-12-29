@@ -270,6 +270,7 @@ export class PageComponent {
 ```
 
 - `vdnd-virtual-content` must be inside a `vdndScrollable` element, and that element must be the one that actually scrolls.
+- Put `vdndDroppable` on `vdnd-virtual-content` itself, not on an element around it: the drop position is counted from where its rows start, below the header.
 - Inside `vdnd-virtual-content` / `vdnd-virtual-viewport`, `*vdndVirtualFor` inherits `itemHeight` and `dynamicItemHeight` from the parent component and `droppableId` from the enclosing `vdndDroppable` — only `itemIdFn` is required. Used directly inside a `vdndScrollable`, it also needs `itemHeight`; it positions its rows absolutely and sets `position: relative` on that element when nothing between it and the rows is positioned.
 - `vdndContentHeader` marks a projected header. Where the rows start below it is measured (the header's margins and anything above it in the scroll container, such as padding, count) and used as the list's offset, again when the header or the scroll container resizes. For a header outside the component, pass the space above the rows (from inside the container's border) via `[contentOffset]` instead.
 - **Ionic:** `<ion-content>` scrolls an element inside its shadow DOM, so don't put `vdndScrollable` on `ion-content` itself. Disable its scrolling and use a light-DOM scroll host with `height: 100%; overflow-y: auto;`:

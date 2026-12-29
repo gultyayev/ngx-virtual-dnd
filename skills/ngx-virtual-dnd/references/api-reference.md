@@ -101,7 +101,7 @@ Self-scrolling viewport for `*vdndVirtualFor` content, positioned with a single 
 
 **Selector:** `vdnd-virtual-content`
 
-Virtual content for external scroll containers (page-level scroll). Must be placed inside a `vdndScrollable` element. Projects an optional `[vdndContentHeader]` above the items. Provides `VDND_VIRTUAL_VIEWPORT` and `VDND_SCROLL_CONTAINER` tokens.
+Virtual content for external scroll containers (page-level scroll). Must be placed inside a `vdndScrollable` element. Projects an optional `[vdndContentHeader]` above the items. Put `vdndDroppable` on it, not on an element around it. Provides `VDND_VIRTUAL_VIEWPORT` and `VDND_SCROLL_CONTAINER` tokens.
 
 **Inputs:**
 

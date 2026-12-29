@@ -158,6 +158,7 @@ If the droppable holds more than the scroller, such as the header of a board col
 | Removed                                                | Use instead                                                                                                                     |
 | ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------- |
 | `[containerHeight]="400"`                              | a CSS height                                                                                                                    |
+| `[droppableId]="listId()"`                             | the same input of `<vdnd-sortable-list>`, or `droppableId: listId()` in `*vdndVirtualFor`                                       |
 | `[stickyItemIds]="ids()"`                              | `stickyItemIds: ids()` in [`*vdndVirtualFor`](/api/directives#vdndvirtualfor)                                                   |
 | `autoStickyDraggedItem`                                | nothing: the row of the dragged item always stays rendered                                                                      |
 | `isSticky` in the item template                        | nothing                                                                                                                         |
