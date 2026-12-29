@@ -57,7 +57,6 @@ function groupNamedOn(element: Element): string | null {
     '[attr.data-droppable-disabled]': 'disabled() || null',
     '[attr.data-constrain-to-container]': 'constrainToContainer() || null',
     '[class.vdnd-droppable]': 'true',
-    '[class.vdnd-droppable-active]': 'isActive()',
     '[class.vdnd-droppable-disabled]': 'disabled()',
   },
 })
@@ -174,6 +173,13 @@ export class VdndDroppable implements OnDestroy {
           (endedState) => this.#handleDrop(endedState),
         ),
       );
+    });
+
+    // Written, not bound: Angular would check the component this element is in, and every row of
+    // the lists in it, each time a drag comes over one of them or leaves it
+    effect(() => {
+      const { classList }: HTMLElement = this.#elementRef.nativeElement;
+      classList.toggle('vdnd-droppable-active', this.isActive());
     });
 
     effect(() => {

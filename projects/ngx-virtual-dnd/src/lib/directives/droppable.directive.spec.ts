@@ -1,6 +1,7 @@
 import {
   afterNextRender,
   ApplicationRef,
+  ChangeDetectionStrategy,
   Component,
   createComponent,
   DebugElement,
@@ -190,6 +191,21 @@ class DuplicateIdDroppablesHostComponent {
   }
 }
 
+// Counts how often Angular checks its template, and with it every row in there
+@Component({
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `<div vdndDroppable="counted-list">{{ countRender() }}</div>`,
+  imports: [VdndDroppable],
+})
+class CountedHostComponent {
+  renders = 0;
+
+  countRender(): string {
+    this.renders++;
+    return '';
+  }
+}
+
 describe('VdndDroppable', () => {
   let fixture: ComponentFixture<TestHostComponent>;
   let component: TestHostComponent;
@@ -367,6 +383,29 @@ describe('VdndDroppable', () => {
       expect(droppableNative.classList.contains('vdnd-droppable-active')).toBe(false);
 
       dragStateService.endDrag();
+    });
+
+    it('has the component around the list not checked when a drag comes over it or leaves', () => {
+      const counted = TestBed.createComponent(CountedHostComponent);
+      counted.autoDetectChanges();
+      const { classList } = counted.nativeElement.querySelector('.vdnd-droppable') as HTMLElement;
+      const isActiveIn = (activeDroppableId: string | null): boolean => {
+        dragStateService.updateDragPosition({
+          cursorPosition: { x: 100, y: 100 },
+          activeDroppableId,
+          placeholderIndex: null,
+        });
+        TestBed.tick();
+        return classList.contains('vdnd-droppable-active');
+      };
+      dragStateService.startDrag(createMockDraggedItem());
+      TestBed.tick();
+      counted.componentInstance.renders = 0;
+
+      expect(isActiveIn('counted-list')).toBe(true);
+      expect(isActiveIn(null)).toBe(false);
+      expect(counted.componentInstance.renders).toBe(0);
+      counted.destroy();
     });
   });
 
