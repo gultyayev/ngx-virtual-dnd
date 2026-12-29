@@ -26,6 +26,7 @@ import { VdndDraggable } from './draggable.directive';
 import { VdndScrollable } from './scrollable.directive';
 import { VdndVirtualViewport } from '../components/virtual-viewport.component';
 import { VdndVirtualContent } from '../components/virtual-content.component';
+import { VdndSortableList } from '../components/virtual-sortable-list.component';
 import { DragStateService } from '../services/drag-state.service';
 import { VDND_ANIMATION_CONFIG } from '../tokens/animation-config.token';
 import { VDND_SCROLL_CONTAINER, VdndScrollContainer } from '../tokens/scroll-container.token';
@@ -2378,6 +2379,131 @@ class SlotOutsideRowsHostComponent {
   readonly overscan = signal(3);
   readonly itemId = (item: string): string => item;
 }
+
+/** Tasks that show their log, a virtual list that takes no drops */
+@Component({
+  template: `
+    @if (kind() === 'vdnd-sortable-list') {
+      <vdnd-sortable-list
+        droppableId="tasks"
+        style="height: 400px"
+        [items]="tasks"
+        [itemHeight]="100"
+        [itemIdFn]="idOf"
+        [itemTemplate]="task"
+      >
+        <ng-template #task let-id>
+          <div [vdndDraggable]="id">
+            <div class="log" vdndScrollable>
+              <p *vdndVirtualFor="let line of log; itemHeight: 20; itemIdFn: idOf">{{ line }}</p>
+            </div>
+          </div>
+        </ng-template>
+      </vdnd-sortable-list>
+    } @else {
+      <vdnd-virtual-viewport vdndDroppable="tasks" style="height: 400px" [itemHeight]="100">
+        <div *vdndVirtualFor="let id of tasks; itemIdFn: idOf" [vdndDraggable]="id">
+          <div class="log" vdndScrollable>
+            <p *vdndVirtualFor="let line of log; itemHeight: 20; itemIdFn: idOf">{{ line }}</p>
+          </div>
+        </div>
+      </vdnd-virtual-viewport>
+    }
+  `,
+  styles: `
+    .log {
+      height: 100px;
+      overflow: auto;
+    }
+    p {
+      height: 20px;
+      margin: 0;
+    }
+  `,
+  imports: [
+    VdndDraggable,
+    VdndDroppable,
+    VdndScrollable,
+    VdndSortableList,
+    VdndVirtualFor,
+    VdndVirtualViewport,
+  ],
+})
+class TaskLogsHostComponent {
+  readonly kind = signal('');
+  readonly tasks = Array.from({ length: 30 }, (_, i) => `task-${i}`);
+  readonly log = Array.from({ length: 40 }, (_, i) => `line-${i}`);
+  readonly idOf = (id: string): string => id;
+}
+
+/** A group of tasks that can be moved as a whole */
+@Component({
+  template: `
+    <vdnd-virtual-viewport
+      vdndDraggable="group"
+      vdndDroppable="tasks"
+      style="height: 400px"
+      [itemHeight]="100"
+    >
+      <p *vdndVirtualFor="let id of tasks; itemIdFn: idOf" [vdndDraggable]="id">{{ id }}</p>
+    </vdnd-virtual-viewport>
+  `,
+  imports: [VdndDraggable, VdndDroppable, VdndVirtualFor, VdndVirtualViewport],
+})
+class MovableListHostComponent {
+  readonly tasks = Array.from({ length: 30 }, (_, i) => `task-${i}`);
+  readonly idOf = (id: string): string => id;
+}
+
+describe('VdndVirtualFor (in an item of another list)', () => {
+  it.each(['vdnd-sortable-list', 'vdnd-virtual-viewport'])(
+    'leaves a drag over the %s that item is in to it',
+    async (kind) => {
+      const fixture = TestBed.createComponent(TaskLogsHostComponent);
+      fixture.componentInstance.kind.set(kind);
+      fixture.autoDetectChanges();
+      await fixture.whenStable();
+      const list = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>(kind)!;
+      expect(list.querySelectorAll('.log p').length).toBeGreaterThan(0);
+
+      const slot = TestBed.inject(DragIndexCalculatorService).calculatePlaceholderIndex({
+        droppableElement: list,
+        position: { x: 10, y: list.getBoundingClientRect().top + 210 },
+        grabOffset: { x: 0, y: 0 },
+        draggedItemHeight: 100,
+        sourceDroppableId: 'other',
+        sourceIndex: 0,
+      });
+      expect(slot).toBe(2);
+
+      const element = document.createElement('div');
+      const dragState = TestBed.inject(DragStateService);
+      dragState.startDrag(
+        { draggableId: 'other', droppableId: 'other', element, height: 100, width: 100 },
+        { x: 0, y: 0 },
+        { x: 0, y: 0 },
+        null,
+        'tasks',
+        slot,
+        null,
+      );
+      await fixture.whenStable();
+      const placeholders = list.querySelectorAll<HTMLElement>('.vdnd-drag-placeholder');
+      expect(Array.from(placeholders, ({ offsetHeight }) => offsetHeight)).toEqual([100]);
+      dragState.endDrag();
+      fixture.destroy();
+    },
+  );
+
+  it('renders the rows of an item that is a list too', () => {
+    const fixture = TestBed.createComponent(MovableListHostComponent);
+    fixture.detectChanges();
+
+    const strategy = TestBed.inject(DragIndexCalculatorService).getStrategyForDroppable('tasks');
+    expect(strategy?.getItemCount()).toBe(30);
+    fixture.destroy();
+  });
+});
 
 // In a vdnd-virtual-viewport the placeholder is laid out in flow among the rows: with its slot
 // above them, it pushes every rendered row down by its height, and with its slot below them, none

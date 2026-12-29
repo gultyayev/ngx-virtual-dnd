@@ -20,6 +20,7 @@ import {
   ViewContainerRef,
 } from '@angular/core';
 import { isPlatformBrowser } from '@angular/common';
+import { VDND_ITEM_LIST } from '../tokens/item-list.token';
 import { VDND_RECYCLE_ROWS } from '../tokens/recycle-rows.token';
 import { VDND_ROW_TEMPLATE } from '../tokens/row-template.token';
 import { VDND_SCROLL_CONTAINER } from '../tokens/scroll-container.token';
@@ -72,6 +73,15 @@ const DEFAULT_ITEM_HEIGHT = 50;
  * it, and the inline position to restore once the last of them is destroyed.
  */
 const positionedScrollContainers = new WeakMap<HTMLElement, { users: number; saved: string }>();
+
+/**
+ * The droppable whose rows a virtual list renders: the one around it. None in an item of that one:
+ * a list there, such as the log a task shows, is part of the item.
+ */
+function injectDroppableOfRows(): VdndDroppable | null {
+  const around = inject(VdndDroppable, { optional: true });
+  return around === inject(VDND_ITEM_LIST, { optional: true }) ? null : around;
+}
 
 /** Whether an element (in the page) is positioned: a containing block for absolute children. */
 function isPositioned(element: Element): boolean {
@@ -147,11 +157,8 @@ export class VdndVirtualFor<T> implements OnInit, DoCheck, AfterContentChecked, 
   /** The viewport when it makes room for the placeholder: one of the library's */
   readonly #roomyViewport = this.#inFlowViewport ?? this.#offsetRowsViewport;
 
-  /**
-   * Optional parent droppable directive.
-   * When present, droppableId is inherited automatically.
-   */
-  readonly #droppable = inject(VdndDroppable, { optional: true });
+  /** The droppable whose rows these are: it gives this list its ID */
+  readonly #droppable = injectDroppableOfRows();
 
   /** Slides items displaced by the placeholder (only when VDND_ANIMATION_CONFIG is provided) */
   readonly #shiftAnimator = injectShiftAnimator({

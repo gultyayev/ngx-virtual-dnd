@@ -20,6 +20,7 @@ import {
 import { DragStateService } from '../services/drag-state.service';
 import { DragEndEvent, DragStartEvent } from '../models/drag-drop.models';
 import { VDND_GROUP_TOKEN } from './droppable-group.directive';
+import { VdndDroppable } from './droppable.directive';
 import { injectDragServices } from '../handlers/drag-context';
 import { DragGestures } from '../handlers/drag-gestures';
 import {
@@ -27,6 +28,7 @@ import {
   findNoDragElement,
   isInTextEntryDraggable,
 } from '../utils/interactive-elements';
+import { VDND_ITEM_LIST } from '../tokens/item-list.token';
 import { listAround } from '../utils/list-draggables';
 
 /** Key names as Angular's `keydown.<key>` bindings spell them, for the `event.key` values that differ */
@@ -65,6 +67,13 @@ const HANDLED_KEYS = new Set([
  */
 @Directive({
   selector: '[vdndDraggable]',
+  providers: [
+    {
+      provide: VDND_ITEM_LIST,
+      // An item can be a list too
+      useFactory: () => inject(VdndDroppable, { optional: true, skipSelf: true }),
+    },
+  ],
   host: {
     '[attr.data-draggable-id]': 'hostId()',
     '[class.vdnd-draggable]': 'true',
