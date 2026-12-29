@@ -10,6 +10,7 @@ export const EXAMPLE_SLUGS = [
   'custom-preview',
   'shift-animation',
   'move-buttons',
+  'announcements',
 ] as const;
 export type ExampleSlug = (typeof EXAMPLE_SLUGS)[number];
 
@@ -58,6 +59,21 @@ export class ExamplesPage {
         .sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top)
         .map((el) => el.dataset['draggableId'] ?? ''),
     );
+  }
+
+  /** Record what a screen reader is given to say: each text the live region changes to. */
+  async recordAnnouncements(): Promise<() => Promise<string[]>> {
+    const region = await this.page.locator('[aria-live]').elementHandle();
+    const said = await this.page.evaluateHandle((element) => {
+      const texts: string[] = [];
+      new MutationObserver(() => texts.push(element?.textContent ?? '')).observe(element as Node, {
+        characterData: true,
+        childList: true,
+        subtree: true,
+      });
+      return texts;
+    }, region);
+    return () => said.jsonValue();
   }
 
   /** `isDragging` as processed by the drag scheduler (hidden drag-state-debug element). */

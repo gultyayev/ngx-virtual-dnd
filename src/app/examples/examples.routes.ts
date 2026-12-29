@@ -47,4 +47,9 @@ export const EXAMPLE_ROUTES: Routes = [
     loadComponent: () =>
       import('./move-buttons/move-buttons').then((m) => m.MoveButtonsExampleComponent),
   },
+  {
+    path: 'announcements',
+    loadComponent: () =>
+      import('./announcements/announcements').then((m) => m.AnnouncementsExampleComponent),
+  },
 ];

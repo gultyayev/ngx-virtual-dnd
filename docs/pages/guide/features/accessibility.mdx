@@ -86,71 +86,17 @@ Nothing tells a screen reader user that <kbd>Space</kbd> picks an item up. Descr
 
 ## Screen reader announcements
 
-The library does not make announcements itself, so wording and translations stay in your hands. The events carry everything you need: `(dragStart)` for the pick-up, `(placeholderMove)` for every step and `(dragEnd)` for the result. Render the messages in a live region:
+The library does not make announcements itself, so wording and translations stay in your hands. The events carry everything you need: `(dragStart)` for the pick-up, `(placeholderMove)` for every step and `(dragEnd)` for the result. Render the messages in a live region.
 
-```ts
-@Component({
-  template: `
-    <p id="drag-instructions" hidden>
-      Press Space to pick up. Use the arrow keys to move, Space to drop and Escape to cancel.
-    </p>
+To see what a screen reader would say here, click a task, press <kbd>Space</kbd> and use the arrow keys:
 
-    <ng-template #taskTpl let-task>
-      <div
-        [vdndDraggable]="task.id"
-        [vdndDraggableData]="task"
-        role="button"
-        aria-describedby="drag-instructions"
-        (dragStart)="onDragStart($event)"
-        (dragEnd)="onDragEnd($event)"
-      >
-        {{ task.title }}
-      </div>
-    </ng-template>
+<LiveDemo example="announcements" title="List that announces each step of a drag" height={466} />
 
-    <vdnd-sortable-list
-      style="height: 400px"
-      droppableId="tasks"
-      [items]="tasks()"
-      [itemHeight]="48"
-      [itemIdFn]="taskId"
-      [itemTemplate]="taskTpl"
-      (itemDrop)="onDrop($event)"
-      (placeholderMove)="onPlaceholderMove($event)"
-    />
+```ts file="<root>/src/app/examples/announcements/announcements.ts"
 
-    <div class="sr-only" aria-live="assertive">{{ announcement() }}</div>
-  `,
-})
-export class TasksComponent {
-  readonly #dragState = inject(DragStateService);
-  readonly announcement = signal('');
-
-  onDragStart(event: DragStartEvent<Task>): void {
-    this.announcement.set(
-      `Picked up ${event.data.title}, position ${event.sourceIndex + 1} of ${this.tasks().length}`,
-    );
-  }
-
-  onPlaceholderMove(event: PlaceholderMoveEvent): void {
-    // Pointer users see the placeholder move; announce keyboard steps only
-    if (!this.#dragState.isKeyboardDrag()) return;
-    this.announcement.set(`Position ${event.currentIndex + 1} of ${this.tasks().length}`);
-  }
-
-  onDragEnd(event: DragEndEvent): void {
-    this.announcement.set(
-      event.destinationIndex === null
-        ? `Cancelled. Back at position ${event.sourceIndex + 1}`
-        : `Dropped at position ${event.destinationIndex + 1}`,
-    );
-  }
-
-  // tasks, taskId and onDrop as in the Quick start
-}
 ```
 
-`.sr-only` is the usual visually-hidden utility (`position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%);`).
+In your app, the messages can be for screen readers only: give the live region the usual visually-hidden class (`position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%);`). With `hidden` or `display: none`, nothing would be read.
 
 With [multiple lists](/guide/essentials/multiple-lists), also name the list in the step message: `event.droppableId` is the list the placeholder is in.
 

@@ -271,6 +271,38 @@ test.describe('Docs live examples', () => {
     await expect(page.getByRole('status')).toHaveText('Task 1 is number 13 of 300');
   });
 
+  test('announcements say each step of a keyboard drag, and where a pointer drag ends', async ({
+    page,
+  }) => {
+    const task = examples.draggable('task-1');
+    const press = async (key: string, announcement: string): Promise<void> => {
+      await page.keyboard.press(key);
+      await expect(page.locator('[aria-live]')).toHaveText(announcement);
+    };
+    await examples.goto('announcements');
+    const said = await examples.recordAnnouncements();
+    const listId = await examples.singleListId();
+
+    await task.focus();
+    await press('Space', 'Picked up Task 1, position 1 of 300');
+    await press('ArrowDown', 'Position 2 of 300');
+    await press('PageDown', 'Position 8 of 300');
+    await press('Space', 'Dropped at position 8');
+    await expect(task).toBeFocused();
+    await press('Space', 'Picked up Task 1, position 8 of 300');
+    await press('ArrowUp', 'Position 7 of 300');
+    await press('Escape', 'Cancelled. Back at position 8');
+    // Nothing else on the way, such as the slot the drag starts at
+    expect(await said()).toHaveLength(7);
+
+    await examples.goto('announcements');
+    const saidNow = await examples.recordAnnouncements();
+    const list = await examples.droppable(listId).boundingBox();
+    if (!list) throw new Error('No bounding box for the list');
+    await examples.dragTo('task-1', list.x + list.width / 2, list.y + 48 * 2.5, listId);
+    await poll(saidNow).toEqual(['Picked up Task 1, position 1 of 300', 'Dropped at position 3']);
+  });
+
   test('?theme=dark applies the dark theme without persisting it', async ({ page }) => {
     // Same URL shape as the docs' <LiveDemo> iframe (trailing slash + query).
     await page.goto('/examples/quick-start/?theme=dark', { waitUntil: 'domcontentloaded' });

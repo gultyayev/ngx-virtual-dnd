@@ -154,6 +154,7 @@ app-examples-shell {
 
   // One-line status above a list (event counters); the values are mono.
   .status {
+    min-height: 1lh;
     margin: 0 0 12px;
     color: var(--ink-muted);
     font-size: 13.5px;
