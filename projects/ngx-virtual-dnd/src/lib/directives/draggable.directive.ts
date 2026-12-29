@@ -24,8 +24,9 @@ import { VdndDroppable } from './droppable.directive';
 import { injectDragServices } from '../handlers/drag-context';
 import { DragGestures } from '../handlers/drag-gestures';
 import {
-  findNestedControl,
+  findDragHandle,
   findNoDragElement,
+  isFromNestedControl,
   isInTextEntryDraggable,
 } from '../utils/interactive-elements';
 import { VDND_ITEM_LIST } from '../tokens/item-list.token';
@@ -371,7 +372,7 @@ export class VdndDraggable<T = unknown> implements OnChanges, OnInit, OnDestroy 
 
     // Space on a control inside the item types into it or clicks it, just as a press on
     // one never starts a pointer drag.
-    if (this.#isFromNestedControl(event)) {
+    if (this.#isLeftToNested(event)) {
       return;
     }
 
@@ -404,37 +405,27 @@ export class VdndDraggable<T = unknown> implements OnChanges, OnInit, OnDestroy 
 
   /** Whether the event goes to this draggable being a text-entry control (see isInTextEntryDraggable) */
   #isInTextEntryHost(event: Event): boolean {
+    const host = this.#elementRef.nativeElement;
     const target = event.target;
     return (
       target instanceof Element &&
-      isInTextEntryDraggable(target, this.#elementRef.nativeElement, this.dragHandle())
+      isInTextEntryDraggable(host, findDragHandle(target, host, this.dragHandle()))
     );
   }
 
   /**
-   * Whether the event comes from a control (or from inside a `no-drag` element) nested inside this
-   * draggable. Neither the draggable itself nor a control around it counts, so a
-   * `<button vdndDraggable>` still picks up with Space, and neither does a control that is the
-   * drag handle, such as a button handle. Controls inside the handle do count.
+   * Whether the event is one for a control nested inside this draggable (see isFromNestedControl),
+   * or for what is inside a `no-drag` element: the class on the draggable itself stops only the
+   * pointer when the item has the focus.
    */
-  #isFromNestedControl(event: Event): boolean {
+  #isLeftToNested(event: Event): boolean {
     const host = this.#elementRef.nativeElement;
     const target = event.target;
-    if (!(target instanceof Element) || target === host) {
-      return false;
-    }
-
-    if (findNoDragElement(target, host) !== null) {
-      return true;
-    }
-
-    const control = findNestedControl(target, host);
-    if (control === null) {
-      return false;
-    }
-
-    const handleSelector = this.dragHandle();
-    return !handleSelector || !control.matches(handleSelector);
+    return (
+      target instanceof Element &&
+      ((target !== host && findNoDragElement(target, host) !== null) ||
+        isFromNestedControl(event, host, findDragHandle(target, host, this.dragHandle())))
+    );
   }
 
   /**

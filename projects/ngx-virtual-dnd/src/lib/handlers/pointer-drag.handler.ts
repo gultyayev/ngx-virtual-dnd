@@ -2,11 +2,14 @@ import { NgZone } from '@angular/core';
 import { CursorPosition } from '../models/drag-drop.models';
 import {
   findDragHandle,
-  findNestedControl,
   findNoDragElement,
+  isFromNestedControl,
   isInTextEntryDraggable,
 } from '../utils/interactive-elements';
 import type { DragHost } from './drag-context';
+
+/** The phase of an event that Angular replays after hydration (its `EventPhase.REPLAY`) */
+const REPLAY_PHASE = 101;
 
 /** What a press does to the drag it starts */
 export interface PointerDragCallbacks {
@@ -88,6 +91,12 @@ export class PointerDragHandler {
     const { element } = host;
     const dragHandle = host.dragHandle();
 
+    // A press from before the page was hydrated, with withEventReplay(): its default action is
+    // done, and the pointer can be up by now
+    if (event.eventPhase === REPLAY_PHASE) {
+      return;
+    }
+
     // Without a group, this draggable can't participate in DnD (fail gracefully).
     if (host.disabled() || !host.groupName()) {
       return;
@@ -101,7 +110,8 @@ export class PointerDragHandler {
     const target = event.target as HTMLElement;
 
     // Check if click is on drag handle (if specified). Only a handle inside the draggable counts.
-    if (dragHandle && findDragHandle(target, element, dragHandle) === null) {
+    const handle = findDragHandle(target, element, dragHandle);
+    if (dragHandle && handle === null) {
       return;
     }
 
@@ -110,8 +120,8 @@ export class PointerDragHandler {
     // (a press focuses it or places the caret; a button draggable drags) unless the press is on
     // a handle inside it, such as the grip of an editable block, and no-drag elements
     if (
-      findNestedControl(target, element) !== null ||
-      isInTextEntryDraggable(target, element, dragHandle) ||
+      isFromNestedControl(event, element, handle) ||
+      isInTextEntryDraggable(element, handle) ||
       findNoDragElement(target, element) !== null
     ) {
       return;

@@ -1,4 +1,4 @@
-import { expect, Page, test } from '@playwright/test';
+import { expect, Locator, Page, test } from '@playwright/test';
 import {
   afterInputHandled,
   settleDragPosition,
@@ -43,7 +43,8 @@ async function dragFirstRowToEnd(page: Page, listId: string, ids: string[]): Pro
  * state. Only controls inside a row count: a row inside a contenteditable region or a row that
  * is a button itself drags. Fixture: /interactive-children, a plain list whose rows hold a text
  * field, a radio group, a `no-drag` tag and a button, a list inside a contenteditable region, a
- * list of button rows and a list of rows that are their own editing host, dragged by a grip.
+ * list of button rows, a list of rows that are their own editing host, dragged by a grip, and one
+ * whose rows hold a text field in the shadow DOM of a component, an ARIA switch and a summary.
  */
 test.describe('Interactive children', () => {
   test.beforeEach(async ({ page }) => {
@@ -91,6 +92,49 @@ test.describe('Interactive children', () => {
     await expect(row).not.toContainClass('vdnd-draggable-dragging');
     await page.mouse.up();
   });
+
+  for (const { name, testId, expectUsed } of [
+    {
+      name: 'a text field in a web component',
+      testId: 'shadow-field-input',
+      expectUsed: (row: Locator) => expect(row.getByTestId('shadow-field-input')).toHaveValue(' '),
+    },
+    {
+      name: 'an ARIA switch',
+      testId: 'row-switch',
+      expectUsed: (row: Locator) =>
+        expect(row.getByTestId('row-switch')).toHaveAttribute('aria-checked', 'true'),
+    },
+    {
+      name: 'a summary',
+      testId: 'row-summary',
+      expectUsed: (row: Locator) =>
+        expect(row.getByTestId('row-details')).toHaveAttribute('open', ''),
+    },
+  ]) {
+    test(`pressing or typing Space on ${name} in a row is left to it`, async ({ page }) => {
+      const row = page.locator('[data-draggable-id="more-1"]');
+      const control = row.getByTestId(testId);
+      await control.scrollIntoViewIfNeeded();
+      const box = await control.boundingBox();
+      if (!box) throw new Error(`Could not get the bounding box of ${name}`);
+      const x = box.x + box.width / 2;
+      const y = box.y + box.height / 2;
+
+      // Released outside the control, so the press doesn't click it
+      await page.mouse.move(x, y);
+      await page.mouse.down();
+      await afterInputHandled(page, 'mousemove', () => page.mouse.move(x, y + 60));
+      await expect(page.getByTestId('vdnd-drag-preview')).toBeHidden();
+      await page.mouse.up();
+
+      await control.focus();
+      await page.keyboard.press('Space');
+      await expectUsed(row);
+      await expect(row).not.toContainClass('vdnd-draggable-dragging');
+      await expect(page.getByTestId('vdnd-drag-preview')).toBeHidden();
+    });
+  }
 
   test('dragging a row keeps its selected radio checked', async ({ page }) => {
     const row = page.locator('[data-draggable-id="row-1"]');

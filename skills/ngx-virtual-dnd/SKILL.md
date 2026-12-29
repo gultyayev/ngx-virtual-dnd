@@ -335,7 +335,7 @@ Measurement relies on rule 5: the list measures the root element of the item tem
 </div>
 ```
 
-- **`dragHandle`** — CSS selector; only presses inside a matching element within the item start a drag (a matching ancestor of the item doesn't count). Make the handle a non-control element such as a `span`: presses inside a `<button>` in the item never start a drag. Keyboard dragging is unaffected.
+- **`dragHandle`** — CSS selector; only presses inside a matching element within the item start a drag (a matching ancestor of the item doesn't count). The handle can be a control such as a `<button>`, or be inside one (a grip in a `<summary>`); controls in its content keep their presses. Keyboard dragging is unaffected.
 - **`dragThreshold`** (default `5`) — pixels the pointer must move before the drag starts.
 - **`dragDelay`** (default `0`) — ms the pointer must be held first. Moving past the threshold before the delay ends aborts the drag, so touch users can still scroll the list. When the delay has passed the element gets `vdnd-drag-pending` — use a shadow or outline to show the item is ready. Keep the row’s size and position stable through pickup. Apply transforms to an inner element or to the contents of a custom preview. 150–250 ms suits touch lists. Without a delay (or a `dragHandle`, beside it), a touch belongs to the drag from the start: a swipe on the row doesn't scroll the list, and a tap gives it no `click` and no focus. A long press also selects text (and opens the iOS callout on links and images): set `user-select: none; -webkit-touch-callout: none;` on rows that drag after a delay, or on their handle, and `user-select: text` back on editable content inside them.
 - **`lockAxis`** — names the axis that is **frozen**: `'x'` → vertical-only movement, `'y'` → horizontal-only. The opposite of Angular CDK's `cdkDragLockAxis`.
@@ -345,9 +345,10 @@ Measurement relies on rule 5: the list measures the root element of the item tem
 
 ### Controls inside items
 
-- Pressing a `button`, `input`, `textarea`, `select` or `[contenteditable]` element inside an item never starts a drag, and `Space` there types or clicks instead of picking the item up (unless that control is the `dragHandle`).
+- Pressing a control inside an item never starts a drag, and `Space` there types, clicks or toggles instead of picking the item up (unless that control is the `dragHandle`). Controls are `button`, `input`, `textarea`, `select`, `summary` and `[contenteditable]` elements, elements with `role="button"`, `checkbox`, `combobox`, `radio`, `searchbox`, `slider`, `spinbutton`, `switch` or `textbox`, and any of these in a web component's open shadow DOM. Links, options, tabs and menu items are not. When the draggable itself is a web component, only the fields in its own shadow DOM count, not the buttons.
 - Only controls **inside** the item count: a control around the list doesn't block a drag, and neither does `contenteditable="false"`.
-- Other controls are not detected (ARIA widgets such as `role="switch"`, inputs inside a web component's shadow DOM). Add class `no-drag` to them — it covers everything inside it; for a web component, put it on the component element.
+- An item dragged by such an element (`mat-expansion-panel-header`, `<summary>`) needs it as its `dragHandle`.
+- Add class `no-drag` to anything else that should keep its presses, such as a clickable element without a role — it covers everything inside it. For a web component with a closed shadow root, or one that draws a switch over a hidden `input`, put it on the component element.
 - `no-drag` on the draggable element itself stops pointer drags but not `Space` on the item. Use `disabled` to turn dragging off.
 
 ### Items that are controls
@@ -561,7 +562,7 @@ On release, `(dragEnd)` fires first, then `(itemDrop)` on the destination, both 
 | A gap stays where the item was | `vdndDraggable` is nested inside a wrapper element (rule 5) |
 | A row shows out of place or at the wrong height after an `@if` in its template switches | The `@if` swaps the template's root element (rule 5) — put it inside the root element |
 | A keyboard drag stops responding after reaching another list | The lists are tracked by object and the app replaces the target list's object mid-drag (rule 9) — track them by ID |
-| A custom control inside an item starts a drag instead of working | Add class `no-drag` to the control (it covers everything inside it), or use `dragHandle` |
+| A custom control inside an item starts a drag instead of working | Give it the role of the control it is (`role="switch"`), or class `no-drag` (it covers everything inside it) |
 | Preview loses styling | Styles relied on ancestor selectors; the preview lives under `<body>` — target its own classes, or use `previewTemplate` |
 | A row fades out after a drop (and disappears, before Angular 21.2.1) | It has `animate.leave`: Angular plays it for rows that move — turn it off for the drag ([guides](references/guides.md#rows-with-animateleave-or-animateenter)) |
 

@@ -19,13 +19,19 @@ Set `dragHandle` to a CSS selector, and only presses inside a matching element i
 
 ```
 
-Make the handle a non-interactive element such as a `<span>`. Presses inside a button in the row never start a drag, as the next section explains. Keyboard dragging is unaffected: the whole row stays focusable.
+The handle can be a control, such as a `<button>`, or be inside one, such as a grip in a `<summary>`: pressing it and moving drags the row. Keyboard dragging is unaffected: the whole row stays focusable.
 
 ## Interactive children
 
-Controls inside a row keep working. Pressing a `button`, `input`, `textarea`, `select` or `[contenteditable]` element inside a row never starts a drag, and <kbd>Space</kbd> on one types or clicks instead of picking the row up. Only controls inside the row count: a control around the list doesn't stop a drag, and an element with `contenteditable="false"` is not editable, so it doesn't count either.
+Controls inside a row keep working: pressing one never starts a drag, and <kbd>Space</kbd> on it types, clicks or toggles instead of picking the row up. These are controls:
 
-Other controls are not recognized, for example an element with `role="switch"`, or a web component whose input is in its shadow DOM. Add the `no-drag` class to them: it covers the element and everything inside it. For a web component, add it to the component element itself: presses inside its shadow DOM reach the row as presses on that element.
+- `button`, `input`, `textarea`, `select` and `summary` elements, and `[contenteditable]` ones, unless it is `contenteditable="false"`
+- elements with the role `button`, `checkbox`, `combobox`, `radio`, `searchbox`, `slider`, `spinbutton`, `switch` or `textbox`
+- any of these in the open shadow DOM of a web component
+
+Only controls inside the row count, not one around the list, and one that is the [drag handle](#drag-handles) drags the row. Links, options, tabs and menu items are no controls here, because rows are often made of them. When the row is itself a web component, the fields in its own shadow DOM are controls, but the buttons aren't: components such as `<ion-item button>` draw one around the whole row.
+
+Add the `no-drag` class to anything else that should keep its presses, such as a clickable element without a role. It covers the element and everything inside it. A web component needs it on the component element when the row can't see its control: in a closed shadow root, or when the component draws a switch over a hidden `input`.
 
 Only the primary mouse button starts a drag. To turn dragging off completely, use [`disabled`](#disabling).
 
@@ -58,18 +64,18 @@ A block that is its own editing host moves only by a handle. Make the handle `co
 
 What starts a drag depends on where the pointer press lands, or on which element has focus when <kbd>Space</kbd> is pressed:
 
-| Element                                                                         | Pointer press starts a drag  | <kbd>Space</kbd> on it picks the row up              |
-| ------------------------------------------------------------------------------- | ---------------------------- | ---------------------------------------------------- |
-| The row                                                                         | Yes                          | Yes                                                  |
-| A `button`, `input`, `textarea`, `select` or `[contenteditable]` inside the row | No                           | No                                                   |
-| An element with the `no-drag` class, and everything inside it                   | No                           | No                                                   |
-| The row, with `no-drag` on the draggable element itself                         | No                           | Yes                                                  |
-| The row outside the handle, when `dragHandle` is set                            | No                           | Yes, unless the row is a control other than a button |
-| A drag handle that is not a control, such as a `<span>`                         | Yes                          | Yes, when it is focusable (`tabindex="0"`)           |
-| A drag handle that is a `button`                                                | No                           | Yes                                                  |
-| A row that is a button                                                          | Yes                          | Yes                                                  |
-| A row that is another control                                                   | Only from a handle inside it | Only on a focusable handle inside it                 |
-| A row inside a `[contenteditable]` editor                                       | Yes                          | Yes, except in Chromium                              |
+| Element                                                       | Pointer press starts a drag  | <kbd>Space</kbd> on it picks the row up              |
+| ------------------------------------------------------------- | ---------------------------- | ---------------------------------------------------- |
+| The row                                                       | Yes                          | Yes                                                  |
+| A [control](#interactive-children) inside the row             | No                           | No                                                   |
+| An element with the `no-drag` class, and everything inside it | No                           | No                                                   |
+| The row, with `no-drag` on the draggable element itself       | No                           | Yes                                                  |
+| The row outside the handle, when `dragHandle` is set          | No                           | Yes, unless the row is a control other than a button |
+| A drag handle that is not a control, such as a `<span>`       | Yes                          | Yes, when it is focusable (`tabindex="0"`)           |
+| A drag handle that is a control, such as a `<button>`         | Yes                          | Yes                                                  |
+| A row that is a button                                        | Yes                          | Yes                                                  |
+| A row that is another control                                 | Only from a handle inside it | Only on a focusable handle inside it                 |
+| A row inside a `[contenteditable]` editor                     | Yes                          | Yes, except in Chromium                              |
 
 ## Threshold and delay
 

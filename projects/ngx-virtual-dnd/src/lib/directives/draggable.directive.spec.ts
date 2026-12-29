@@ -13,6 +13,7 @@ import {
   signal,
   ViewEncapsulation,
 } from '@angular/core';
+import { EventDispatcher } from '@angular/core/primitives/event-dispatch';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { provideVdndPreviewTopLayer } from '../tokens/preview-top-layer.token';
@@ -39,6 +40,49 @@ class ShadowInputElement extends HTMLElement {
 if (!customElements.get('test-shadow-input')) {
   customElements.define('test-shadow-input', ShadowInputElement);
 }
+
+// The same with a closed shadow root, which the draggable can't look into
+class ClosedShadowInputElement extends HTMLElement {
+  readonly input = document.createElement('input');
+
+  constructor() {
+    super();
+    this.attachShadow({ mode: 'closed' }).append(this.input);
+  }
+}
+if (!customElements.get('test-closed-shadow-input')) {
+  customElements.define('test-closed-shadow-input', ClosedShadowInputElement);
+}
+
+// A web component that is a button: what is in it goes into a <button> in its shadow DOM
+class ShadowButtonElement extends HTMLElement {
+  constructor() {
+    super();
+    this.attachShadow({ mode: 'open' }).innerHTML = '<button><slot></slot></button>';
+  }
+}
+if (!customElements.get('test-shadow-button')) {
+  customElements.define('test-shadow-button', ShadowButtonElement);
+}
+
+// A row component that renders its controls in a shadow DOM of its own
+@Component({
+  selector: 'vdnd-test-shadow-row',
+  encapsulation: ViewEncapsulation.ShadowDom,
+  template: `<input /><button>Open</button>`,
+})
+class ShadowRowComponent {}
+
+@Component({
+  template: `
+    <div vdndDroppable="shadow-rows" vdndGroup="test-group">
+      <vdnd-test-shadow-row vdndDraggable="row" />
+      <vdnd-test-shadow-row vdndDraggable="disabled-row" [disabled]="true" />
+    </div>
+  `,
+  imports: [ShadowRowComponent, VdndDraggable, VdndDroppable, VdndGroup],
+})
+class ShadowRowsHostComponent {}
 
 // Test host component
 @Component({
@@ -533,9 +577,24 @@ describe('VdndDraggable', () => {
         button,
         bubbles: true,
         cancelable: true,
+        // As the browser's own events: from inside a web component they reach the draggable too
+        composed: true,
       }),
     );
     document.dispatchEvent(new MouseEvent('mousemove', { clientX: 100, clientY: 120 }));
+  }
+
+  /** Press Space on `target`, as the browser does: the event leaves a web component it is in */
+  function pressSpaceOn(target: Element): KeyboardEvent {
+    const space = new KeyboardEvent('keydown', {
+      key: ' ',
+      code: 'Space',
+      bubbles: true,
+      cancelable: true,
+      composed: true,
+    });
+    target.dispatchEvent(space);
+    return space;
   }
 
   it('should start a drag when pressing and moving past the threshold', () => {
@@ -694,6 +753,33 @@ describe('VdndDraggable', () => {
     it('should not start drag on right click', () => {
       attemptPointerDrag(draggableNative, 2);
 
+      expect(dragStateService.isDragging()).toBe(false);
+    });
+
+    it('should leave a press alone that Angular replays after hydration', () => {
+      // With withEventReplay(), Angular runs the listeners of presses from before hydration after
+      // it. The pointer can be up by then, and preventDefault() and composedPath() throw.
+      const pressed = document.body.appendChild(document.createElement('i'));
+      const press = new MouseEvent('mousedown', { bubbles: true, cancelable: true });
+      pressed.dispatchEvent(press);
+      pressed.remove();
+      draggableNative.setAttribute('jsaction', 'mousedown:;');
+      const replay = new EventDispatcher((event) =>
+        draggableEl.triggerEventHandler('mousedown', event),
+      );
+
+      expect(() =>
+        replay.dispatch({
+          eventType: 'mousedown',
+          event: press,
+          targetElement: draggableNative.querySelector('.content')!,
+          eic: document.body,
+          timeStamp: 0,
+          eirp: true,
+        }),
+      ).not.toThrow();
+
+      document.dispatchEvent(new MouseEvent('mousemove', { clientX: 0, clientY: 20 }));
       expect(dragStateService.isDragging()).toBe(false);
     });
 
@@ -1262,16 +1348,17 @@ describe('VdndDraggable', () => {
   });
 
   describe('web component marked no-drag', () => {
-    // Events from inside its shadow DOM reach the draggable retargeted to the component element
-    let shadowHost: HTMLElement;
+    // Events from inside its shadow DOM reach the draggable retargeted to the component element.
+    // The draggable can't see the input in it: only the class keeps the presses off the row.
+    let shadowHost: ClosedShadowInputElement;
     let shadowInput: HTMLInputElement;
     let targetsSeen: EventTarget[];
 
     beforeEach(() => {
-      shadowHost = document.createElement('test-shadow-input');
+      shadowHost = document.createElement('test-closed-shadow-input') as ClosedShadowInputElement;
       shadowHost.classList.add('no-drag');
       draggableNative.append(shadowHost);
-      shadowInput = shadowHost.shadowRoot!.querySelector('input')!;
+      shadowInput = shadowHost.input;
       targetsSeen = [];
       for (const type of ['mousedown', 'keydown']) {
         draggableNative.addEventListener(type, (event) => targetsSeen.push(event.target!));
@@ -1311,10 +1398,98 @@ describe('VdndDraggable', () => {
     });
   });
 
+  describe('controls inside the item', () => {
+    beforeEach(() => {
+      draggableNative.insertAdjacentHTML(
+        'beforeend',
+        `<test-shadow-input></test-shadow-input>
+        <span role="switch" tabindex="0"></span>
+        <details><summary>More</summary></details>`,
+      );
+    });
+
+    it.each<[string, () => Element]>([
+      [
+        'an input in a web component',
+        () =>
+          draggableNative.querySelector('test-shadow-input')!.shadowRoot!.querySelector('input')!,
+      ],
+      ['an ARIA switch', () => draggableNative.querySelector('[role="switch"]')!],
+      ['a summary', () => draggableNative.querySelector('summary')!],
+    ])('should leave a press and Space to %s', (_name, control) => {
+      attemptPointerDrag(control());
+      expect(dragStateService.isDragging()).toBe(false);
+
+      const space = pressSpaceOn(control());
+      expect(space.defaultPrevented).toBe(false);
+      expect(dragStateService.isDragging()).toBe(false);
+    });
+
+    it('should leave a press and Space to a field the item renders in its shadow DOM', () => {
+      const host = TestBed.createComponent(ShadowRowsHostComponent);
+      host.detectChanges();
+      const row = (host.nativeElement as HTMLElement).querySelector('[data-draggable-id="row"]')!;
+      const field = row.shadowRoot!.querySelector('input')!;
+
+      attemptPointerDrag(field);
+      expect(dragStateService.isDragging()).toBe(false);
+      const space = pressSpaceOn(field);
+      expect(space.defaultPrevented).toBe(false);
+      expect(dragStateService.isDragging()).toBe(false);
+
+      // The rest of the item drags
+      attemptPointerDrag(row);
+      expect(dragStateService.isDragging()).toBe(true);
+    });
+  });
+
   describe('drag handle', () => {
     beforeEach(() => {
       component.dragHandle.set('.handle');
       fixture.detectChanges();
+    });
+
+    it.each<[string, () => Element]>([
+      ['a button', () => draggableNative.querySelector('button')!],
+      [
+        'the button of a web component',
+        () =>
+          draggableNative.querySelector('test-shadow-button')!.shadowRoot!.querySelector('button')!,
+      ],
+    ])('should start a drag from %s that is the handle', (_name, handle) => {
+      draggableNative.append(document.createElement('test-shadow-button'));
+      component.dragHandle.set('button, test-shadow-button');
+      fixture.detectChanges();
+
+      attemptPointerDrag(handle());
+      expect(dragStateService.isDragging()).toBe(true);
+      expect(dragStateService.isKeyboardDrag()).toBe(false);
+      dragStateService.cancelDrag();
+
+      const space = pressSpaceOn(handle());
+      expect(space.defaultPrevented).toBe(true);
+      expect(dragStateService.isKeyboardDrag()).toBe(true);
+    });
+
+    it('should start a drag from a handle inside a button', () => {
+      draggableNative.insertAdjacentHTML(
+        'beforeend',
+        '<p role="button" tabindex="0"><i class="grip" tabindex="0"></i></p>',
+      );
+      component.dragHandle.set('.grip');
+      fixture.detectChanges();
+      const grip = draggableNative.querySelector('.grip')!;
+
+      attemptPointerDrag(grip);
+      expect(dragStateService.isDragging()).toBe(true);
+      dragStateService.cancelDrag();
+
+      expect(pressSpaceOn(grip).defaultPrevented).toBe(true);
+      expect(dragStateService.isKeyboardDrag()).toBe(true);
+      dragStateService.cancelDrag();
+
+      // The rest of the button is the button's
+      expect(pressSpaceOn(grip.parentElement!).defaultPrevented).toBe(false);
     });
 
     it('should not start drag when pressing outside the handle', () => {
@@ -1349,16 +1524,6 @@ describe('VdndDraggable', () => {
       attemptPointerDrag(draggableNative.querySelector('.handle')!);
 
       expect(dragStateService.isDragging()).toBe(true);
-    });
-
-    it('should not start drag when pressing a button that is the handle', () => {
-      // Documented: presses inside buttons never start a drag, the handle included
-      component.dragHandle.set('button');
-      fixture.detectChanges();
-
-      attemptPointerDrag(draggableNative.querySelector('button')!);
-
-      expect(dragStateService.isDragging()).toBe(false);
     });
   });
 

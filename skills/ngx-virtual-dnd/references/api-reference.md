@@ -166,7 +166,7 @@ Makes an element draggable via mouse, touch, or keyboard.
 | `vdndDraggable` | `string` | - | Yes | Draggable ID. Unique across all lists; must equal the list's `itemIdFn` value for the item |
 | `vdndDraggableData` | `T` | `undefined` | No | Custom data (in `DragStartEvent`/`DragEndEvent`/`DropSource` `data` and as the preview template's `$implicit`) |
 | `disabled` | `boolean` | `false` | No | Disable dragging |
-| `dragHandle` | `string` | `undefined` | No | CSS selector; only presses inside a matching element within the item start a drag (a matching ancestor doesn't count). Controls inside the item never start a drag; see SKILL.md, Controls inside items |
+| `dragHandle` | `string` | `undefined` | No | CSS selector; only presses inside a matching element within the item start a drag (a matching ancestor doesn't count). The handle can be a control, such as a `<button>`, or be inside one; other controls inside the item never start a drag; see SKILL.md, Controls inside items |
 | `dragThreshold` | `number` | `5` | No | Minimum distance (px) before drag starts |
 | `dragDelay` | `number` | `0` | No | Hold time (ms) before a drag can start. Moving past `dragThreshold` earlier aborts the attempt. Keep the row's size and position stable when styling `vdnd-drag-pending`. |
 | `lockAxis` | `'x' \| 'y' \| null` | `null` | No | Freeze one axis: `'x'` = X frozen (vertical-only), `'y'` = Y frozen (horizontal-only). Opposite of CDK's `cdkDragLockAxis`. |

@@ -5,14 +5,35 @@
 const EDITABLE_SELECTOR = '[contenteditable]:not([contenteditable="false" i])';
 
 /**
- * Elements inside a draggable that keep their own interaction: pressing one never starts a
- * pointer drag, and Space pressed on one never starts a keyboard drag.
+ * The roles of ARIA widgets that a press or Space operates. Links and what composite widgets are
+ * made of (options, tabs, menu items) are left out: so are the rows of many lists.
  */
-export const INTERACTIVE_ELEMENT_SELECTOR = `button, input, textarea, select, ${EDITABLE_SELECTOR}`;
+const WIDGET_ROLES = [
+  'button',
+  'checkbox',
+  'combobox',
+  'radio',
+  'searchbox',
+  'slider',
+  'spinbutton',
+  'switch',
+  'textbox',
+];
 
 /**
- * Controls that a press focuses, opens, toggles or places the caret in: every control above but
- * buttons and the inputs that are buttons.
+ * Elements inside a draggable that keep their own interaction: pressing one never starts a
+ * pointer drag, and Space pressed on one never starts a keyboard drag. A draggable in a draggable
+ * doesn't count by its role: it tells how the item is picked up (`role="button"`).
+ */
+const INTERACTIVE_ELEMENT_SELECTOR = [
+  'button, input, textarea, select, summary',
+  EDITABLE_SELECTOR,
+  ...WIDGET_ROLES.map((role) => `[role~="${role}"]:not([data-draggable-id])`),
+].join(', ');
+
+/**
+ * Native controls that a press focuses, opens, toggles or places the caret in: all but buttons and
+ * the inputs that are buttons.
  */
 const TEXT_ENTRY_SELECTOR =
   'input:not([type="button" i], [type="submit" i], [type="reset" i], [type="image" i]), ' +
@@ -31,23 +52,15 @@ export function findNoDragElement(target: Element, draggable: Element): Element 
 }
 
 /**
- * Whether a press or Space on `target` must keep its default action instead of starting a drag
+ * Whether a press or Space on `draggable` must keep its default action instead of starting a drag
  * because `draggable` is itself a text field, a select, a checkbox or an editable element (a
  * press focuses it, opens it, toggles it or places the caret; Space types, toggles or opens it).
- * A drag handle inside such a draggable, such as a `contenteditable="false"` grip, still starts
- * a drag; the draggable matching `handleSelector` itself does not count as one. A
- * `<button vdndDraggable>` or an `<input type="button">` is not such a control: it drags.
+ * The drag `handle` they are on, such as a `contenteditable="false"` grip, still starts a drag,
+ * unless it is the draggable itself. A `<button vdndDraggable>` or an `<input type="button">` is
+ * not such a control: it drags.
  */
-export function isInTextEntryDraggable(
-  target: Element,
-  draggable: Element,
-  handleSelector: string | undefined,
-): boolean {
-  if (!draggable.matches(TEXT_ENTRY_SELECTOR)) {
-    return false;
-  }
-  const handle = handleSelector ? findDragHandle(target, draggable, handleSelector) : null;
-  return handle === null || handle === draggable;
+export function isInTextEntryDraggable(draggable: Element, handle: Element | null): boolean {
+  return draggable.matches(TEXT_ENTRY_SELECTOR) && (handle === null || handle === draggable);
 }
 
 /**
@@ -62,25 +75,69 @@ export function isTypedElsewhere(event: KeyboardEvent, draggable: Element): bool
 }
 
 /**
- * The control (see `INTERACTIVE_ELEMENT_SELECTOR`) nested inside `draggable` that contains
- * `target`, or null. Neither the draggable itself nor a control around it counts, so a row inside
- * a `[contenteditable]` editor still drags.
+ * Whether the event is for a control nested inside `draggable` (see `findNestedControl`). When it
+ * comes from the drag `handle` too, the inner one of the two has it: a control in the content of a
+ * handle does, and one that is the handle, or is around it, such as a `<summary>` with a grip in
+ * it, does not.
  */
-export function findNestedControl(target: Element, draggable: Element): Element | null {
-  const control = target.closest(INTERACTIVE_ELEMENT_SELECTOR);
-  return control !== null && control !== draggable && draggable.contains(control) ? control : null;
+export function isFromNestedControl(
+  event: Event,
+  draggable: Element,
+  handle: Element | null,
+): boolean {
+  const control = findNestedControl(event, draggable);
+  return control !== null && !(handle !== null && control.contains(handle));
+}
+
+/**
+ * The innermost control (see `INTERACTIVE_ELEMENT_SELECTOR`) inside `draggable` that the event
+ * comes from, or null. For one in the open shadow DOM of a web component, that component. These
+ * don't count:
+ * - the draggable itself, and a control around it, such as an editor;
+ * - what the draggable renders in its own shadow DOM: an `<ion-item button>` renders a button
+ *   around its content. Text fields and the like (see `TEXT_ENTRY_SELECTOR`) do count there.
+ *
+ * Call it in a listener: an event has its path only while it is dispatched.
+ */
+function findNestedControl(event: Event, draggable: Element): Element | null {
+  for (const node of event.composedPath()) {
+    if (node === draggable) {
+      return null;
+    }
+    if (node instanceof Element && node.matches(INTERACTIVE_ELEMENT_SELECTOR)) {
+      const control = seenFrom(draggable, node);
+      if (control !== draggable) {
+        return control;
+      }
+      if (node.matches(TEXT_ENTRY_SELECTOR)) {
+        return node;
+      }
+    }
+  }
+  return null;
+}
+
+/** `element`, or the web component in the same tree as `draggable` whose shadow DOM it is in */
+function seenFrom(draggable: Element, element: Element): Element {
+  const tree = draggable.getRootNode();
+  let root = element.getRootNode();
+  while (root !== tree && root instanceof ShadowRoot) {
+    element = root.host;
+    root = element.getRootNode();
+  }
+  return element;
 }
 
 /**
  * The element matching `handleSelector` inside `draggable` (the draggable itself included) that
- * contains `target`, or null. An ancestor of the draggable that matches does not count, so it
- * can't turn the whole row into a handle.
+ * contains `target`, or null, also without a selector. An ancestor of the draggable that matches
+ * does not count, so it can't turn the whole row into a handle.
  */
 export function findDragHandle(
   target: Element,
   draggable: Element,
-  handleSelector: string,
+  handleSelector: string | undefined,
 ): Element | null {
-  const handle = target.closest(handleSelector);
+  const handle = handleSelector ? target.closest(handleSelector) : null;
   return handle !== null && draggable.contains(handle) ? handle : null;
 }

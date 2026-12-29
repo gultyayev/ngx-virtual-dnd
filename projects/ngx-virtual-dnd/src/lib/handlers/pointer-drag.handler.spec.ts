@@ -73,6 +73,18 @@ describe('PointerDragHandler', () => {
   const createTouchStart = (x: number, y: number): TouchEvent =>
     createTouchEvent('touchstart', x, y, mockContext.element);
 
+  /**
+   * Press on `target`, inside the draggable, with an event the handler gets in a listener on the
+   * draggable, as from the directive: only while it is dispatched does an event have a path.
+   */
+  const pressOn = (target: Element): MouseEvent => {
+    const event = createMouseEvent('mousedown', 150, 220);
+    const onMouseDown = (press: Event) => handler.onPointerDown(press as MouseEvent, false);
+    mockContext.element.addEventListener('mousedown', onMouseDown, { once: true });
+    target.dispatchEvent(event);
+    return event;
+  };
+
   /** The event types a spied `addEventListener` was asked to listen for */
   const listenedTypes = (addSpy: Mock): string[] =>
     addSpy.mock.calls.map(([type]) => type as string);
@@ -265,17 +277,9 @@ describe('PointerDragHandler', () => {
       const button = document.createElement('button');
       mockContext.element.appendChild(button);
 
-      const event = new MouseEvent('mousedown', {
-        clientX: 150,
-        clientY: 220,
-        button: 0,
-        bubbles: true,
-        cancelable: true,
-      });
-      Object.defineProperty(event, 'target', { value: button });
+      const event = pressOn(button);
 
-      handler.onPointerDown(event, false);
-
+      expect(event.defaultPrevented).toBe(false);
       expect(listenedTypes(addSpy)).not.toContain('mousemove');
     });
 
@@ -435,11 +439,8 @@ describe('PointerDragHandler', () => {
       otherDragActive = true;
       const input = document.createElement('input');
       mockContext.element.appendChild(input);
-      const event = createMouseEvent('mousedown', 150, 220, 0, input);
 
-      handler.onPointerDown(event, false);
-
-      expect(event.defaultPrevented).toBe(false);
+      expect(pressOn(input).defaultPrevented).toBe(false);
     });
 
     it('should drop a pending press instead of marking it ready when another drag started', () => {

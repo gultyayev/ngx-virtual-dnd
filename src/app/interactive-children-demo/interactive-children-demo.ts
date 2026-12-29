@@ -8,6 +8,7 @@ import {
   VdndGroup,
 } from 'ngx-virtual-dnd';
 import { DragStateDebugComponent } from '../drag-state-debug/drag-state-debug';
+import { ShadowFieldComponent } from './shadow-field';
 
 interface Row {
   id: string;
@@ -19,14 +20,23 @@ interface Row {
  * mouse and keyboard behavior (Space types a space, clicks the button), presses anywhere in the
  * tag never start a drag, and the default drag preview, a clone of the row, must not change the
  * controls' state. Two more lists hold rows inside a contenteditable region and rows that are
- * buttons themselves: a control around the row, or the row itself, doesn't block a drag. The
- * last list holds rows that are their own editing host: their text takes presses and Space, and
- * their non-editable grip drags them. The field below the lists keeps its keys during a drag.
+ * buttons themselves: a control around the row, or the row itself, doesn't block a drag. The next
+ * one holds rows that are their own editing host: their text takes presses and Space, and their
+ * non-editable grip drags them. The last list has controls of other kinds: a text field in the
+ * shadow DOM of a component, an ARIA switch and a summary. The field below the lists keeps its keys
+ * during a drag.
  */
 @Component({
   selector: 'app-interactive-children-demo',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [VdndDraggable, VdndDroppable, VdndGroup, VdndDragPreview, DragStateDebugComponent],
+  imports: [
+    VdndDraggable,
+    VdndDroppable,
+    VdndGroup,
+    VdndDragPreview,
+    DragStateDebugComponent,
+    ShadowFieldComponent,
+  ],
   template: `
     <main class="icd">
       <h1 class="icd-title">Interactive children</h1>
@@ -34,7 +44,8 @@ interface Row {
         Each row holds a text field, a radio group, a <code>no-drag</code> tag and a button. They
         work as usual, pressing the tag never starts a drag, and dragging a row leaves them
         unchanged. Rows inside an editable region and rows that are buttons drag as usual. Editable
-        blocks stay editable and drag by their grip.
+        blocks stay editable and drag by their grip. A field in a web component, a switch and a
+        disclosure work as usual too.
       </p>
 
       <div class="listcard" vdndGroup="interactive">
@@ -168,6 +179,36 @@ interface Row {
         </div>
       </div>
 
+      <div class="listcard icd-card" vdndGroup="more">
+        <div class="list-hd">
+          <span class="list-title">Other controls</span>
+        </div>
+        <div class="list icd-list" vdndDroppable="more" (itemDrop)="onMoreDrop($event)">
+          @for (row of more(); track row.id) {
+            <div class="item" [vdndDraggable]="row.id">
+              <div class="item-inner">
+                <span class="item-text icd-name">{{ row.name }}</span>
+                <app-shadow-field class="icd-note" [label]="row.name + ' note'" />
+                <span
+                  class="icd-switch"
+                  role="switch"
+                  tabindex="0"
+                  data-testid="row-switch"
+                  [attr.aria-checked]="switchedOn()[row.id] ?? false"
+                  [attr.aria-label]="row.name + ' enabled'"
+                  (click)="toggle(row.id)"
+                  (keydown.space)="$event.preventDefault(); toggle(row.id)"
+                ></span>
+                <details class="icd-details" data-testid="row-details">
+                  <summary data-testid="row-summary">Details</summary>
+                  Notes for {{ row.name }}
+                </details>
+              </div>
+            </div>
+          }
+        </div>
+      </div>
+
       <label class="field icd-card">
         <span class="field-lbl">Comment</span>
         <input class="input" type="text" data-testid="comment" />
@@ -248,6 +289,49 @@ interface Row {
       flex: 0 0 auto;
       height: 32px;
     }
+
+    .icd-switch {
+      position: relative;
+      flex: 0 0 auto;
+      width: 36px;
+      height: 20px;
+      border-radius: 999px;
+      background: var(--border-2);
+      cursor: pointer;
+    }
+
+    .icd-switch::after {
+      content: '';
+      position: absolute;
+      inset: 2px auto auto 2px;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: var(--surface);
+    }
+
+    .icd-switch[aria-checked='true'] {
+      background: var(--accent);
+    }
+
+    .icd-switch[aria-checked='true']::after {
+      transform: translateX(16px);
+    }
+
+    .icd-switch:focus-visible {
+      outline: none;
+      box-shadow: 0 0 0 3px var(--accent-ring);
+    }
+
+    .icd-details {
+      flex: 0 0 auto;
+      font-size: 13px;
+      color: var(--ink-2);
+    }
+
+    .icd-details summary {
+      cursor: pointer;
+    }
   `,
 })
 export class InteractiveChildrenDemoComponent {
@@ -278,11 +362,24 @@ export class InteractiveChildrenDemoComponent {
     { id: 'editable-block-3', name: 'Editable block 3' },
   ]);
 
+  /** Rows with controls that are no native elements of the page. */
+  readonly more = signal<Row[]>([
+    { id: 'more-1', name: 'Row 4' },
+    { id: 'more-2', name: 'Row 5' },
+  ]);
+
+  /** The switches that were toggled, per row (the others are off). */
+  readonly switchedOn = signal<Partial<Record<string, boolean>>>({});
+
   /** Button clicks per row (rows not clicked yet are missing). */
   readonly clicks = signal<Partial<Record<string, number>>>({});
 
   count(rowId: string): void {
     this.clicks.update((clicks) => ({ ...clicks, [rowId]: (clicks[rowId] ?? 0) + 1 }));
+  }
+
+  toggle(rowId: string): void {
+    this.switchedOn.update((switchedOn) => ({ ...switchedOn, [rowId]: !switchedOn[rowId] }));
   }
 
   onDrop(event: DropEvent): void {
@@ -299,5 +396,9 @@ export class InteractiveChildrenDemoComponent {
 
   onEditableBlockDrop(event: DropEvent): void {
     reorderItems(event, this.editableBlocks);
+  }
+
+  onMoreDrop(event: DropEvent): void {
+    reorderItems(event, this.more);
   }
 }

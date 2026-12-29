@@ -171,6 +171,22 @@ If the droppable holds more than the scroller, such as the header of a board col
 
 `first` and `last` in the template of `*vdndVirtualFor` are true for the first and last item of the list, as `$first` and `$last` of `@for`. In 3.x they were true for the first and last row the list had rendered at the moment, somewhere above and below the visible ones.
 
+## Controls in rows
+
+A row leaves presses and <kbd>Space</kbd> to more of the controls in it: a `<summary>`, elements with the role of a control, such as `role="button"` or `role="switch"`, and controls in the shadow DOM of a web component. [Interactive children](/guide/features/drag-behavior#interactive-children) lists them all. A `no-drag` class that did this for them can go.
+
+Rows that were dragged by such an element need it as their handle. Examples are Material expansion panels and `<details>`:
+
+```angular-html
+<mat-expansion-panel [vdndDraggable]="step.id" dragHandle="mat-expansion-panel-header">
+  …
+</mat-expansion-panel>
+
+<details [vdndDraggable]="step.id" dragHandle="summary">…</details>
+```
+
+A handle that is a control now drags with the pointer as well. In 3.x, a `<button>` handle picked the row up only with <kbd>Space</kbd>.
+
 ## Removed
 
 A position in a list is an index. The placeholder IDs that 3.x deprecated held `END_OF_LIST` or `null`, never an item:
