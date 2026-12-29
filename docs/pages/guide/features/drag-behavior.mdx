@@ -144,5 +144,5 @@ Every draggable, droppable and list accepts `disabled`:
 <vdnd-sortable-list [disabled]="locked()" ... />
 ```
 
-- A **disabled draggable** cannot be picked up. It gets `tabindex="-1"` and the `vdnd-draggable-disabled` class.
+- A **disabled draggable** cannot be picked up. It gets the `vdnd-draggable-disabled` class and `tabindex="-1"`, which takes it out of the tab order. One that is itself a button, a link or a field gets no `tabindex` and keeps its own place there, and so does a component with a shadow DOM, which can have controls in it.
 - A **disabled droppable** (or `<vdnd-sortable-list>`) is skipped as a target. Its items can still be dragged out, so for a read-only list also disable the draggables in its item template. The pointer passes through to whatever enabled droppable is underneath, and keyboard left/right navigation skips it. Releasing over it emits no `(itemDrop)`. `(dragEnd)` still fires with `destinationIndex: null`. It gets the `vdnd-droppable-disabled` class.

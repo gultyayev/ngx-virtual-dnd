@@ -26,6 +26,7 @@ import { DragGestures } from '../handlers/drag-gestures';
 import {
   findDragHandle,
   findNoDragElement,
+  isFocusableByItself,
   isFromNestedControl,
   isInTextEntryDraggable,
 } from '../utils/interactive-elements';
@@ -85,7 +86,7 @@ const HANDLED_KEYS = new Set([
     '[class.vdnd-draggable-disabled]': 'hostDisabled()',
     '[class.vdnd-drag-pending]': 'hostPending()',
     '[style.display]': 'hostDragging() ? "none" : null',
-    '[tabindex]': 'hostDisabled() ? -1 : 0',
+    '[attr.tabindex]': 'hostTabindex()',
     '(mousedown)': 'onPointerDown($event, false)',
   },
 })
@@ -165,6 +166,19 @@ export class VdndDraggable<T = unknown> implements OnChanges, OnInit, OnDestroy 
   /** Whether the host bindings show this draggable disabled (see `hostId`) */
   protected hostDisabled(): boolean {
     return untracked(this.disabled);
+  }
+
+  /**
+   * A disabled draggable leaves the tab order, unless it does more than drag. A button or a link has
+   * its own place there, and so do the controls in the shadow DOM of a component, which -1 would
+   * take out with it: those get no tabindex.
+   */
+  protected hostTabindex(): number | null {
+    if (!this.hostDisabled()) {
+      return 0;
+    }
+    const element: HTMLElement = this.#elementRef.nativeElement;
+    return isFocusableByItself(element) || element.shadowRoot ? null : -1;
   }
 
   /** Whether the item of `id` is dragged, for the host bindings (see `hostDragging`) */

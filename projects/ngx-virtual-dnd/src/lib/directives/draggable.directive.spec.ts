@@ -379,7 +379,26 @@ class ControlDraggablesHostComponent {
 })
 class DelayedHostComponent {}
 
+// Disabled draggables, most of which do something else as well
+@Component({
+  template: `
+    <button vdndDraggable="button" [disabled]="true">Open</button>
+    <a vdndDraggable="link" href="#" [disabled]="true">Open</a>
+    <input vdndDraggable="input" [disabled]="true" />
+    <select vdndDraggable="select" [disabled]="true"></select>
+    <textarea vdndDraggable="textarea" [disabled]="true"></textarea>
+    <details><summary vdndDraggable="summary" [disabled]="true">More</summary></details>
+    <div vdndDraggable="editor" contenteditable [disabled]="true">Text</div>
+    <a vdndDraggable="no-link" [disabled]="true">Row</a>
+    <div vdndDraggable="row" [disabled]="true">Row</div>
+    <div vdndDraggable="read-only" contenteditable="false" [disabled]="true">Row</div>
+  `,
+  imports: [VdndDraggable],
+})
+class DisabledDraggablesHostComponent {}
+
 // A constrained list inside an open shadow root, scrolled by a `.vdnd-scrollable` outside it
+
 @Component({
   selector: 'vdnd-test-shadow-list',
   encapsulation: ViewEncapsulation.ShadowDom,
@@ -717,6 +736,39 @@ describe('VdndDraggable', () => {
       fixture.detectChanges();
 
       expect(draggableNative.getAttribute('tabindex')).toBe('-1');
+    });
+
+    it('should leave the tab order to the browser when it does more than drag', () => {
+      const host = TestBed.createComponent(DisabledDraggablesHostComponent);
+      host.detectChanges();
+
+      const idsOf = (selector: string): (string | null)[] =>
+        [...(host.nativeElement as HTMLElement).querySelectorAll(selector)].map((element) =>
+          element.getAttribute('data-draggable-id'),
+        );
+      expect(idsOf('[tabindex="0"]')).toEqual([]);
+      expect(idsOf('[tabindex="-1"]')).toEqual(['row', 'read-only']);
+      expect(idsOf('[data-draggable-id]:not([tabindex])')).toEqual([
+        'button',
+        'link',
+        'input',
+        'select',
+        'textarea',
+        'summary',
+        'editor',
+        'no-link',
+      ]);
+    });
+
+    it('should keep the controls it renders in its shadow DOM in the tab order', () => {
+      const host = TestBed.createComponent(ShadowRowsHostComponent);
+      host.detectChanges();
+      const row = (host.nativeElement as HTMLElement).querySelector(
+        '[data-draggable-id="disabled-row"]',
+      )!;
+
+      // -1 on a component takes all of its shadow DOM out of the tab order
+      expect(row.hasAttribute('tabindex')).toBe(false);
     });
 
     it('should show it is enabled again when disabled turns off', () => {

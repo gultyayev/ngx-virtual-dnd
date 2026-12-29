@@ -339,7 +339,7 @@ Measurement relies on rule 5: the list measures the root element of the item tem
 - **`dragThreshold`** (default `5`) — pixels the pointer must move before the drag starts.
 - **`dragDelay`** (default `200`, or `0` on a plain `dragHandle`) — ms a finger must hold the item before it can drag it; the mouse never waits. Moving earlier scrolls the page, and a tap clicks the item. With `0`, a finger drags as soon as it moves: a swipe on the item doesn't scroll, and a tap gives it no `click`. A `dragHandle` that is a link or a control (`<button>`, `<summary>`) waits the 200 ms, so a tap still works it; set `dragDelay` for any other handle with a `(click)` of its own. When the delay has passed the element gets `vdnd-drag-pending` — use a shadow or outline to show the item is ready. Keep the row’s size and position stable through pickup. Apply transforms to an inner element or to the contents of a custom preview. While a finger holds the item, the browser's own long press (text selection, the menu of a link or an image) is off: it needs no CSS.
 - **`lockAxis`** — names the axis that is **frozen**: `'x'` → vertical-only movement, `'y'` → horizontal-only. The opposite of Angular CDK's `cdkDragLockAxis`.
-- **`disabled`** — the item cannot be dragged and gets `tabindex="-1"` and `vdnd-draggable-disabled`.
+- **`disabled`** — the item cannot be dragged and gets `vdnd-draggable-disabled` and `tabindex="-1"` (no `tabindex` when it is itself a button, a link, a field or a component with a shadow DOM: those keep their own place in the tab order).
 - **One drag at a time** — while an item is being dragged (pointer or keyboard), presses and `Space` on other items do not start a second drag, so a second finger cannot take over.
 - Only the primary mouse button starts a drag.
 
@@ -489,7 +489,7 @@ Useful signals: `isDragging`, `draggedItem`, `draggedItemId`, `sourceDroppableId
 - `Space` and `Enter` act once per press (auto-repeat is ignored): holding the key that picked an item up doesn't drop it. The keys that move the target repeat while held.
 - The keys a drag uses don't reach the page's own listeners: the `Escape` that cancels a drag (pointer or keyboard) leaves a dialog around the list open. While the focus is in a text field, `select`, checkbox or editable content outside the item, keys go there and only `Escape` acts on the drag.
 - A list disabled or hidden (`display: none`, `visibility: hidden`) after a keyboard drag moved into it takes no drop: `Space` or `Enter` ends the drag with no destination, and focus returns to the item in its own list.
-- Managed automatically: `tabindex` (`0`, or `-1` when disabled) on draggables, and focus returns to the moved item after a keyboard drag (or goes to the first item in view when your app took it out of the list), unless your app focuses something else when the drag ends.
+- Managed automatically: `tabindex` (`0`; when disabled `-1`, or none on a button, a link, a field or a component with a shadow DOM) on draggables, and focus returns to the moved item after a keyboard drag (or goes to the first item in view when your app took it out of the list), unless your app focuses something else when the drag ends.
 
 **Role and name.** The library sets no role, and a focusable `<div>` without one has no name for a screen reader. On the draggable, set `role="button"` when the item has no controls in it (its text becomes its name), or `role="group"` with a name (`[attr.aria-label]="task.title"`) when it has. A `<button vdndDraggable>` needs nothing.
 

@@ -48,7 +48,7 @@ After a keyboard drop or cancel, focus returns to the draggable element itself. 
 
 ## Managed for you
 
-- `tabindex="0"` on draggables (`-1` when disabled)
+- `tabindex="0"` on draggables. A disabled one gets `-1`, or none when it is a button, a link, a field or a component with a shadow DOM, which keep their own place in the tab order
 - After a keyboard drag, focus returns to the moved item in its new position, or to the one it was picked up from when the drag is cancelled. The list scrolls there if it has to. When your app takes the item out of the list, the first item in view gets the focus. An element your app focuses when the drag ends keeps the focus, such as a name field it opens for the item
 
 The rest depends on your markup and your wording: add a role, instructions and announcements as described below.

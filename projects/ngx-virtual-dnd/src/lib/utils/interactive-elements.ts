@@ -42,6 +42,9 @@ const TEXT_ENTRY_SELECTOR =
 /** Elements a tap works */
 const TAP_SELECTOR = `a, ${INTERACTIVE_ELEMENT_SELECTOR}`;
 
+/** Elements that take the focus without a `tabindex` */
+const FOCUSABLE_SELECTOR = `a, button, input, select, summary, textarea, ${EDITABLE_SELECTOR}`;
+
 /** Class that excludes the element carrying it, and everything inside it, from starting a drag. */
 export const NO_DRAG_CLASS = 'no-drag';
 
@@ -64,6 +67,11 @@ export function findNoDragElement(target: Element, draggable: Element): Element 
  */
 export function isInTextEntryDraggable(draggable: Element, handle: Element | null): boolean {
   return draggable.matches(TEXT_ENTRY_SELECTOR) && (handle === null || handle === draggable);
+}
+
+/** Whether `element` is in the tab order without a `tabindex`, such as a button or a link */
+export function isFocusableByItself(element: Element): boolean {
+  return element.matches(FOCUSABLE_SELECTOR);
 }
 
 /**
