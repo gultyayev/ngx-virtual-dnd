@@ -1,3 +1,5 @@
+import { closestAcrossShadow } from './composed-dom';
+
 /**
  * Editable elements. `contenteditable="false"` (in any letter case) marks an element as not
  * editable, so it doesn't count.
@@ -67,6 +69,11 @@ export function findNoDragElement(target: Element, draggable: Element): Element 
  */
 export function isInTextEntryDraggable(draggable: Element, handle: Element | null): boolean {
   return draggable.matches(TEXT_ENTRY_SELECTOR) && (handle === null || handle === draggable);
+}
+
+/** Whether `draggable` is in a `[contenteditable]` editor, or is one */
+export function isInEditor(draggable: Element): boolean {
+  return closestAcrossShadow(draggable, EDITABLE_SELECTOR) !== null;
 }
 
 /** Whether `element` is in the tab order without a `tabindex`, such as a button or a link */

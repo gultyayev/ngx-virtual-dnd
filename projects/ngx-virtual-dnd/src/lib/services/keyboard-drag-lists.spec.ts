@@ -291,6 +291,21 @@ describe('KeyboardDragService (in each kind of list)', () => {
     },
   );
 
+  it('leaves the list where it is when the app takes the focus as the drag is cancelled', async () => {
+    await pickUp('vdnd-virtual-viewport');
+    press('End');
+    await settle();
+    const { scrollTop } = scroller();
+    expect(scrollTop).toBeGreaterThan(0);
+
+    press('Escape');
+    document.querySelector<HTMLElement>('[data-draggable-id="guest"]')!.focus();
+    await settle();
+
+    expect(focused().id).toBe('guest');
+    expect(scroller().scrollTop).toBe(scrollTop);
+  });
+
   // Before the browser takes the focus from the item, which the drag hides
   describe.each(['Enter', 'Escape'])('%s in the frame of the pick-up', (key) => {
     it.each([...VIRTUAL_LISTS, ...PLAIN_LISTS])('focuses the item in %s', async (kind) => {

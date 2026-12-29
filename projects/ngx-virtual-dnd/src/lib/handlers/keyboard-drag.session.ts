@@ -1,5 +1,6 @@
 import { afterNextRender } from '@angular/core';
 import { queryByAttribute } from '../utils/attribute-selectors';
+import { focusedElement, hasFocusMoved } from '../utils/focus';
 import type { DragEnd } from './drag-end';
 import { DragSession } from './drag-session';
 import { createDraggedItem, measureDragSource } from './drag-source';
@@ -131,8 +132,8 @@ export class KeyboardDragSession extends DragSession {
   /** End the drag, then focus the item (by the ID it renders now) in `droppableId`, where it is */
   #endIn(droppableId: string | null, end: DragEnd): void {
     const draggableId = this.host.draggableId();
-    const { activeElement } = document;
-    this.end(end, () => this.#restoreFocus(draggableId, droppableId, activeElement));
+    const focused = focusedElement();
+    this.end(end, () => this.#restoreFocus(draggableId, droppableId, focused));
   }
 
   /**
@@ -154,22 +155,18 @@ export class KeyboardDragSession extends DragSession {
     framesLeft = MAX_FRAMES_TO_RENDER,
   ): void {
     const { dragIndexCalculator, envInjector, ngZone, positionCalculator } = this.services;
-    const isFocusTaken = (): boolean => {
-      const { activeElement, body } = document;
-      return activeElement !== null && activeElement !== body && activeElement !== focused;
-    };
     afterNextRender(
       {
         // In the first phase, so the rows it renders run every phase of their own render hooks
         earlyRead: () => {
-          if (isFocusTaken()) return null;
+          if (hasFocusMoved(focused)) return null;
           const list = droppableId ? positionCalculator.getDroppableById(droppableId) : null;
           const isRevealed = list !== null && dragIndexCalculator.revealItem(list, draggableId);
           return { list, isRevealed };
         },
         mixedReadWrite: (revealed) => {
           // The app can take it in a hook between the two
-          if (!revealed || isFocusTaken()) return;
+          if (!revealed || hasFocusMoved(focused)) return;
           const { list, isRevealed } = revealed;
           // The list comes from the droppable registry, so the item is found inside a shadow root
           // too; a document query covers an item rendered outside its list

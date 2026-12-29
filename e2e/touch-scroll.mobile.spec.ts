@@ -95,7 +95,7 @@ test.describe('Touch (Mobile)', () => {
     ['an item', {}],
     ['a drag handle with a delay', { dragHandle: true, dragDelay: 200 }],
   ] as const) {
-    test(`a tap on ${name} clicks it`, async () => {
+    test(`a tap on ${name} clicks it, and gives the item the focus`, async () => {
       await demoPage.goto(settings);
       const item = demoPage.list1Items.nth(1);
       const target = 'dragHandle' in settings ? item.getByTestId('demo-item-handle') : item;
@@ -108,6 +108,7 @@ test.describe('Touch (Mobile)', () => {
       await target.tap();
 
       await expect.poll(() => clicked.evaluate(({ count }) => count)).toBe(1);
+      await expect(item).toBeFocused();
       await expect(demoPage.dragPreview).toBeHidden();
     });
   }

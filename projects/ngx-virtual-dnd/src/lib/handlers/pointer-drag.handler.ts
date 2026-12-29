@@ -1,10 +1,12 @@
 import { NgZone } from '@angular/core';
 import { CursorPosition } from '../models/drag-drop.models';
+import { clickFocus } from '../utils/focus';
 import {
   findDragHandle,
   findNoDragElement,
   hasTapAction,
   isFromNestedControl,
+  isInEditor,
   isInTextEntryDraggable,
 } from '../utils/interactive-elements';
 import { blockLongPress } from '../utils/long-press';
@@ -38,6 +40,7 @@ export interface PointerDragDeps {
  * - Which presses count: the button, the handle, the controls inside the draggable
  * - The drag threshold, and for a touch the drag delay, after which it starts the drag
  * - The pointer's moves during the drag, and the release that drops
+ * - The release without a drag, a click, which gives the item the focus (see `clickFocus`)
  * - A release that can't arrive any more, which cancels: the window loses focus, the page is
  *   hidden, a mouse move arrives with the button already up (the release was missed) or the system
  *   cancels the touch
@@ -67,6 +70,9 @@ export class PointerDragHandler {
 
   /** Whether the tracked press is a touch (which shows no cursor) */
   #isTouch = false;
+
+  /** Moves the focus when the tracked press is released without a drag, unless it stays */
+  #focusClicked: (() => void) | null = null;
 
   /** Timer ID of the drag delay of a touch */
   #delayTimerId: ReturnType<typeof setTimeout> | null = null;
@@ -142,6 +148,12 @@ export class PointerDragHandler {
     // clicks, and a swipe scrolls. Without one the press is the drag's: a mouse would select text,
     // and iOS may scroll before the first move, which starts the drag, is cancelled.
     const delay = isTouch ? host.dragDelay(handle !== null && hasTapAction(event, handle)) : 0;
+    // That keeps the focus where it is, too: a click moves it, at the release. At the press, what
+    // closes as it loses the focus could move the rows before the drag starts. An editor around
+    // the item keeps it, and so does whatever has it when the app has cancelled the press. (A tap
+    // is a mouse press as well, after the touch.)
+    const staysFocused = isTouch || event.defaultPrevented || isInEditor(element);
+    const focusClicked = staysFocused ? null : clickFocus(event, element);
     if (delay === 0) {
       event.preventDefault();
     }
@@ -162,6 +174,7 @@ export class PointerDragHandler {
     this.#isTracking = true;
     this.#pressedId = host.draggableId();
     this.#isTouch = isTouch;
+    this.#focusClicked = focusClicked;
     if (touch) {
       this.#touchId = touch.identifier;
       this.#startPosition = { x: touch.clientX, y: touch.clientY };
@@ -243,6 +256,7 @@ export class PointerDragHandler {
     this.#startPosition = null;
     this.#touchId = null;
     this.#isTouch = false;
+    this.#focusClicked = null;
     this.#deps.host.setPending(false);
     this.#cancelDelayTimer();
 
@@ -371,11 +385,14 @@ export class PointerDragHandler {
       return;
     }
 
+    const isDragging = this.#deps.callbacks.isDragging();
+    const focusClicked = isDragging || this.#isStalePress() ? null : this.#focusClicked;
+
     // Only prevent default if we were actually dragging
     // Otherwise, allow native touch behavior (like scroll momentum) to complete
     // The drag end runs consumer handlers (dragEnd, drop); stop tracking even if one throws
     try {
-      if (this.#deps.callbacks.isDragging()) {
+      if (isDragging) {
         event.preventDefault();
         // The system took the touch (an incoming call, an OS gesture, too many fingers): the
         // user never released, so this is a cancel, not a drop
@@ -384,6 +401,8 @@ export class PointerDragHandler {
     } finally {
       this.cleanup();
     }
+
+    focusClicked?.();
   };
 
   /**

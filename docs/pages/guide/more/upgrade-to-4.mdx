@@ -176,6 +176,15 @@ A finger has to hold a row for 200 ms before it can drag it. One that moves earl
 - For the behavior of 3.x, set `[dragDelay]="0"`. A plain `dragHandle`, such as a grip, has it already. One that is a link or a control, such as a `<button>`, waits too, so that a tap works it.
 - `dragDelay` is for touch only. In 3.x the mouse waited too.
 
+## Focus
+
+A click or a tap on a row gives it the focus, as on a button. In 3.x the focus stayed where it was: what the user typed next went into the field they had edited before, and an editor that closes when it loses the focus stayed open.
+
+- After a click, <kbd>Space</kbd> picks the row up.
+- Style the focus ring of your rows with `:focus-visible`. With `:focus`, a click shows it too.
+- An element in a row that has to leave the focus where it is, such as a formatting button, calls `preventDefault()` on its `mousedown`, as elsewhere on the web.
+- A row that has to do so itself, or an element around the list, such as the panel with the results of a search field, needs a listener that runs before those of the rows, which stop the event: `addEventListener('mousedown', (event) => event.preventDefault(), { capture: true })`. The rows still drag.
+
 ## Controls in rows
 
 A row leaves presses and <kbd>Space</kbd> to more of the controls in it: a `<summary>`, elements with the role of a control, such as `role="button"` or `role="switch"`, and controls in the shadow DOM of a web component. [Interactive children](/guide/features/drag-behavior#interactive-children) lists them all. A `no-drag` class that did this for them can go.

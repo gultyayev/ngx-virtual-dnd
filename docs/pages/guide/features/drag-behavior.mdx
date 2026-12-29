@@ -42,7 +42,7 @@ Only the primary mouse button starts a drag. To turn dragging off completely, us
 
 ### Editable content
 
-Rows inside a `[contenteditable]` editor drag like any other row, so pressing one starts a drag instead of placing the caret. To keep their text editable with the mouse, give them a drag handle. In Chromium, <kbd>Space</kbd> on such a row goes to the editor instead of picking the row up; Firefox and Safari pick it up.
+Rows inside a `[contenteditable]` editor drag like any other row, so pressing one starts a drag instead of placing the caret, and a click leaves the focus where it is. To keep their text editable with the mouse, give them a drag handle. In Chromium, <kbd>Space</kbd> on such a row goes to the editor instead of picking the row up; Firefox and Safari pick it up.
 
 A block that is its own editing host moves only by a handle. Make the handle `contenteditable="false"`, and focusable so keyboard users can reach it:
 
@@ -79,7 +79,7 @@ What starts a drag depends on where the pointer press lands, or on which element
 
 ## Threshold and delay
 
-The mouse drags a row once it has moved a few pixels. A finger has to hold the row first: one that moves earlier scrolls the page, and a tap clicks the row.
+The mouse drags a row once it has moved a few pixels. A finger has to hold the row first: one that moves earlier scrolls the page, and a tap clicks the row. A click gives the row [the focus](/guide/features/accessibility#managed-for-you).
 
 ```angular-html
 <div [vdndDraggable]="task.id" [dragThreshold]="10" [dragDelay]="300">{{ task.title }}</div>

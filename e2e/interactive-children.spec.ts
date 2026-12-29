@@ -254,6 +254,29 @@ test.describe('Interactive children', () => {
     await expect(page.getByTestId('vdnd-drag-preview')).toBeHidden();
   });
 
+  test('a click on a row takes the focus from a field, and a drag leaves it there', async ({
+    page,
+  }) => {
+    const comment = page.getByTestId('comment');
+    const row = page.locator('[data-draggable-id="button-1"]');
+    const ids = ['button-1', 'button-2', 'button-3'];
+
+    await comment.click();
+    await dragFirstRowToEnd(page, 'buttons', ids);
+    await expect.poll(() => rowIds(page, 'buttons')).toEqual([...ids.slice(1), ids[0]]);
+    await expect(comment).toBeFocused();
+
+    await row.click();
+    await expect(row).toBeFocused();
+    // By the mouse, so without the focus ring
+    expect(await row.evaluate((element) => element.matches(':focus-visible'))).toBe(false);
+
+    await page.keyboard.press('Space');
+    await expect(row).toContainClass('vdnd-draggable-dragging');
+    await page.keyboard.press('Escape');
+    await expect(row).toBeFocused();
+  });
+
   test('typing into a field outside the lists during a keyboard drag goes into the field', async ({
     page,
   }) => {

@@ -885,6 +885,214 @@ describe('VdndDraggable', () => {
       expect(mousedown.defaultPrevented).toBe(true);
     });
 
+    describe('the focus after a press', () => {
+      let field: HTMLInputElement;
+
+      function press(target: Element = draggableNative): void {
+        target.dispatchEvent(
+          new MouseEvent('mousedown', {
+            clientX: 100,
+            clientY: 100,
+            button: 0,
+            bubbles: true,
+            cancelable: true,
+          }),
+        );
+      }
+
+      function release(): void {
+        document.dispatchEvent(new MouseEvent('mouseup', { clientX: 100, clientY: 100 }));
+      }
+
+      /** Adds an element to the item */
+      function append(html: string): HTMLElement {
+        draggableNative.insertAdjacentHTML('beforeend', html);
+        return draggableNative.lastElementChild as HTMLElement;
+      }
+
+      beforeEach(() => {
+        field = document.createElement('input');
+        document.body.append(field);
+        field.focus();
+      });
+
+      afterEach(() => field.remove());
+
+      it('should go to the item on a click, without a focus ring', () => {
+        press();
+        // Not yet: what closes as it loses the focus could move the rows before the drag starts
+        expect(document.activeElement).toBe(field);
+
+        release();
+
+        expect(document.activeElement).toBe(draggableNative);
+        expect(draggableNative.matches(':focus-visible')).toBe(false);
+      });
+
+      it('should not scroll the list to an item that is partly in view', () => {
+        const list = draggableNative.parentElement!;
+        draggableNative.style.marginBottom = '1000px';
+        list.scrollTop = 40;
+
+        press();
+        release();
+
+        expect(document.activeElement).toBe(draggableNative);
+        expect(list.scrollTop).toBe(40);
+      });
+
+      it('should stay where it is when the press becomes a drag', () => {
+        attemptPointerDrag(draggableNative);
+        expect(dragStateService.isDragging()).toBe(true);
+
+        release();
+        fixture.detectChanges();
+
+        expect(dragStateService.isDragging()).toBe(false);
+        expect(document.activeElement).toBe(field);
+      });
+
+      it('should stay where it is when the drag was cancelled before the release', () => {
+        attemptPointerDrag(draggableNative);
+        document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+        expect(dragStateService.isDragging()).toBe(false);
+
+        release();
+
+        expect(document.activeElement).toBe(field);
+      });
+
+      it.each<[string, () => HTMLElement, string?]>([
+        ['a link', () => append('<a href="#">Open</a>')],
+        ['a part that scrolls', () => append('<p style="height: 1em; overflow: auto">1<br>2</p>')],
+        ['a focusable handle', () => append('<i class="grip" tabindex="0">::</i>'), '.grip'],
+      ])('should go to the item when %s in it is clicked', (_, pressed, dragHandle) => {
+        component.dragHandle.set(dragHandle);
+        fixture.detectChanges();
+
+        press(pressed());
+        release();
+
+        expect(document.activeElement).toBe(draggableNative);
+      });
+
+      it('should not go to what is around the item, such as a dialog', () => {
+        draggableNative.parentElement!.tabIndex = -1;
+        draggableNative.addEventListener('focus', () => field.focus());
+
+        press();
+        release();
+
+        expect(document.activeElement).toBe(field);
+      });
+
+      it('should stay on a handle that has it', () => {
+        const handle = draggableNative.querySelector('button')!;
+        component.dragHandle.set('button');
+        fixture.detectChanges();
+        handle.focus();
+
+        press(handle);
+        release();
+
+        expect(document.activeElement).toBe(handle);
+      });
+
+      it('should go to the item when what had it is gone by then', () => {
+        press();
+        field.remove();
+        release();
+
+        expect(document.activeElement).toBe(draggableNative);
+      });
+
+      it('should stay in an editor that the app has opened since the press', () => {
+        const editor = document.createElement('input');
+        field.after(editor);
+
+        press();
+        editor.focus();
+        release();
+
+        expect(document.activeElement).toBe(editor);
+        editor.remove();
+      });
+
+      it('should stay in one that the app has opened in the web component that had it', () => {
+        const host = document.createElement('div');
+        const root = host.attachShadow({ mode: 'open' });
+        root.innerHTML = '<input class="search" /><input class="editor" />';
+        field.after(host);
+        root.querySelector<HTMLElement>('.search')!.focus();
+
+        press();
+        root.querySelector<HTMLElement>('.editor')!.focus();
+        release();
+
+        expect(root.activeElement).toBe(root.querySelector('.editor'));
+        host.remove();
+      });
+
+      it('should stay where it is when something in the item cancels the press', () => {
+        const content = draggableNative.querySelector('.content')!;
+        content.addEventListener('mousedown', (event) => event.preventDefault());
+
+        press(content);
+        release();
+
+        expect(document.activeElement).toBe(field);
+      });
+
+      it.each([
+        ['an item', null],
+        ['an item that is not editable itself', 'false'],
+      ])('should stay in the editor around %s', (_, contentEditable) => {
+        const editor = draggableNative.parentElement!;
+        editor.setAttribute('contenteditable', 'true');
+        if (contentEditable) draggableNative.setAttribute('contenteditable', contentEditable);
+        editor.focus();
+
+        press();
+        release();
+
+        expect(document.activeElement).toBe(editor);
+      });
+
+      it('should stay in the editor around a list in a web component', () => {
+        const editor = document.createElement('div');
+        editor.setAttribute('contenteditable', 'true');
+        editor.attachShadow({ mode: 'open' }).append(draggableNative.parentElement!);
+        document.body.append(editor);
+        editor.focus();
+
+        press();
+        release();
+
+        expect(editor.shadowRoot!.activeElement).toBeNull();
+        expect(document.activeElement).toBe(editor);
+        editor.remove();
+      });
+
+      it('should stay where it is when the row renders another item by then', () => {
+        press();
+        component.draggableId.set('another-item');
+        fixture.detectChanges();
+        release();
+
+        expect(document.activeElement).toBe(field);
+      });
+
+      it("should stay where it is after a touch that is the drag's from the start", () => {
+        component.dragDelay.set(0);
+        fixture.detectChanges();
+
+        touchDown();
+        document.dispatchEvent(new TouchEvent('touchend'));
+
+        expect(document.activeElement).toBe(field);
+      });
+    });
+
     it('should not mark a mouse drag as a touch drag', () => {
       attemptPointerDrag(draggableNative);
       fixture.detectChanges();
@@ -1763,9 +1971,11 @@ describe('VdndDraggable', () => {
       });
 
       draggableNative.dispatchEvent(press);
+      document.dispatchEvent(new MouseEvent('mouseup', { clientX: 100, clientY: 100 }));
 
       // A focused item would take the next Space and end the keyboard drag in its own name
       expect(press.defaultPrevented).toBe(true);
+      expect(document.activeElement).not.toBe(draggableNative);
       expect(dragStateService.isKeyboardDrag()).toBe(true);
     });
 
