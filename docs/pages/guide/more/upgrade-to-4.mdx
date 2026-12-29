@@ -76,6 +76,8 @@ readonly trackById = (_index: number, task: Task): string => task.id;
 readonly taskId = (task: Task): string => task.id;
 ```
 
+If two items of a list have the same ID, only the first one renders, with a warning in the console. `<vdnd-sortable-list>` and `<vdnd-virtual-scroll>` rendered both in 3.x.
+
 ## Events
 
 | Removed                                                | Use instead                                       |
@@ -99,7 +101,7 @@ readonly taskId = (task: Task): string => task.id;
 
 Rows with Ionic components need it: they draw themselves a moment after Angular creates them, so [new rows would first show without them](/guide/features/page-scroll#ionic).
 
-`provideVdndRecycleRows(true)` in the app's providers turns recycling on for every list. `<vdnd-sortable-list>` and `<vdnd-virtual-scroll>` did not recycle by default in 3.x either, so set `[recycleRows]="false"` on those whose rows have state of their own.
+`provideVdndRecycleRows(true)` in the app's providers turns recycling on for every list. `<vdnd-sortable-list>` did not recycle by default in 3.x either, so set `[recycleRows]="false"` on those whose rows have state of their own.
 
 ## Sortable list
 
@@ -122,6 +124,48 @@ Check the styles you have on the element:
 - Styles for the class `vdnd-virtual-viewport` apply to it too: it has that class as well.
 
 A server knows no CSS heights. There the list renders its first few rows, and the rest once the app runs in the browser. Neither does jsdom, so a unit test there finds only those rows, unless it mocks the `clientHeight` of the list.
+
+## Low-level scroller
+
+`<vdnd-virtual-scroll>` (`VirtualScrollContainerComponent`) is removed. `<vdnd-sortable-list>` is the droppable and the scroller in one element:
+
+```angular-html
+<!-- 3.x -->
+<div vdndDroppable="tasks" (drop)="onDrop($event)">
+  <vdnd-virtual-scroll
+    [items]="tasks()"
+    [itemHeight]="48"
+    [containerHeight]="400"
+    [itemIdFn]="taskId"
+    [itemTemplate]="taskTpl"
+  />
+</div>
+
+<!-- 4.0 -->
+<vdnd-sortable-list
+  style="height: 400px"
+  droppableId="tasks"
+  [items]="tasks()"
+  [itemHeight]="48"
+  [itemIdFn]="taskId"
+  [itemTemplate]="taskTpl"
+  (itemDrop)="onDrop($event)"
+/>
+```
+
+If the droppable holds more than the scroller, such as the header of a board column, or if you use `stickyItemIds`, put a [`<vdnd-virtual-viewport>` with `*vdndVirtualFor`](/guide/essentials/choosing-a-component#virtual-viewport) in it instead.
+
+| Removed                                                | Use instead                                                                                                                     |
+| ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------- |
+| `[containerHeight]="400"`                              | a CSS height                                                                                                                    |
+| `[stickyItemIds]="ids()"`                              | `stickyItemIds: ids()` in [`*vdndVirtualFor`](/api/directives#vdndvirtualfor)                                                   |
+| `autoStickyDraggedItem`                                | nothing: the row of the dragged item always stays rendered                                                                      |
+| `isSticky` in the item template                        | nothing                                                                                                                         |
+| `scrollTo(400)`                                        | `scrollTo({ top: 400 })` of [`VdndSortableList` or `VdndVirtualViewport`](/api/components)                                      |
+| `scrollToIndex(5)`                                     | the same method of [`VdndSortableList`](/api/components#vdndsortablelist) or [`VdndVirtualFor`](/api/directives#vdndvirtualfor) |
+| `getScrollTop()`, `getScrollHeight()`                  | `scrollTop` and `scrollHeight` of the component's `nativeElement`                                                               |
+| `VirtualScrollItemContext`                             | `VirtualForContext`                                                                                                             |
+| `<vdnd-drag-placeholder>` (`DragPlaceholderComponent`) | nothing. The placeholder is a `div` with the same [classes](/guide/features/styling#classes)                                    |
 
 ## First and last row
 

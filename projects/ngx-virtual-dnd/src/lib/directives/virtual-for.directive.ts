@@ -355,7 +355,7 @@ export class VdndVirtualFor<T> implements OnInit, DoCheck, AfterContentChecked, 
     strategy: this.#strategy,
     enabled: () =>
       this.vdndVirtualForDynamicItemHeight() || this.#strategy() instanceof DynamicHeightStrategy,
-    rows: () => this.#rowRenderer.measurableRows(({ key }) => key),
+    rows: () => this.#rowRenderer.measurableRows(),
     updateScrollRange: () => this.#updateScrollRange(),
   });
 

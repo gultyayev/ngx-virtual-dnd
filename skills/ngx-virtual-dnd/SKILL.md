@@ -36,7 +36,7 @@ These mistakes produce no build error, only a list that does not drag or drops w
 
 3. **Render `<vdnd-drag-preview />` once** (anywhere — it moves itself to a body-level overlay). Without it, drag works but nothing follows the pointer (dev mode warns at the first drag).
 
-4. **Give every virtual list a CSS height**, on the element that scrolls: `vdnd-sortable-list`, `vdnd-virtual-viewport`, `vdnd-virtual-scroll` or the `vdndScrollable` element. Virtual content is absolutely positioned, so a list without a height collapses to 0 px and renders nothing. For the same reason padding on the first three does not move the rows. Set no `overflow` on them: they scroll, and clip their rows at round corners too.
+4. **Give every virtual list a CSS height**, on the element that scrolls: `vdnd-sortable-list`, `vdnd-virtual-viewport` or the `vdndScrollable` element. Virtual content is absolutely positioned, so a list without a height collapses to 0 px and renders nothing. For the same reason padding on the first two does not move the rows. Set no `overflow` on them: they scroll, and clip their rows at round corners too.
 
 5. **Put `[vdndDraggable]` on the root element of the item template, and keep that element for the row's life.** The draggable element is what gets hidden during drag; a wrapper around it would stay in the list and leave a gap. Virtual lists also measure (and `*vdndVirtualFor` positions) the element they rendered: put an `@if` inside the root element, not around it, or the element it swaps in isn't measured or positioned until the list renders again.
 
@@ -175,42 +175,43 @@ onDrop(event: DropEvent): void {
 | Approach | Building blocks | When |
 |---|---|---|
 | Sortable list | `<vdnd-sortable-list>` | Default. Least code. |
-| Low-level | `vdndDroppable` + `<vdnd-virtual-scroll>` | Your own markup around the scroller, or options the sortable list doesn't expose (`stickyItemIds`, `scrollContainerId`, programmatic scrolling). |
 | Page / external scroll | `vdndScrollable` + `<vdnd-virtual-content>` + `*vdndVirtualFor` | The list scrolls with the page or a shared container (e.g. Ionic `ion-content`) together with headers and footers. |
+| Virtual viewport | `<vdnd-virtual-viewport>` + `*vdndVirtualFor` + `vdndDroppable` | The parts of the sortable list, for a drop target larger than the list (a board column with its header) or rows that stay rendered out of view (`stickyItemIds`). |
 
-All of them support dynamic heights, auto-scroll, keyboard dragging and cross-list drag. `<vdnd-virtual-viewport>` is a lower-level building block: a self-scrolling viewport for `*vdndVirtualFor`; put `vdndDroppable` on the viewport, or on an element around it (a board column with its header) to make all of that the drop target (see the API reference).
+All of them support dynamic heights, auto-scroll, keyboard dragging and cross-list drag.
 
-### Low-level
+### Virtual viewport
 
 ```typescript
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    VirtualScrollContainerComponent,
+    VdndVirtualViewport,
+    VdndVirtualFor,
     VdndDroppable,
     VdndDraggable,
     VdndDragPreview,
   ],
   template: `
-    <ng-template #itemTpl let-item>
-      <div class="item" [vdndDraggable]="item.id">{{ item.name }}</div>
-    </ng-template>
-
-    <div vdndDroppable="list-1" (itemDrop)="onDrop($event)">
-      <vdnd-virtual-scroll
-        [items]="items()"
-        [itemHeight]="50"
-        [containerHeight]="400"
-        [itemIdFn]="getItemId"
-        [itemTemplate]="itemTpl"
-      />
-    </div>
+    <!-- The whole column takes the drops, its header too -->
+    <section vdndDroppable="todo" (itemDrop)="onDrop($event)">
+      <h2>To do</h2>
+      <vdnd-virtual-viewport class="viewport" [itemHeight]="50">
+        <ng-container
+          *vdndVirtualFor="let item of items(); itemIdFn: getItemId; stickyItemIds: editing()"
+        >
+          <div class="item" [vdndDraggable]="item.id">{{ item.name }}</div>
+        </ng-container>
+      </vdnd-virtual-viewport>
+    </section>
 
     <vdnd-drag-preview />
   `,
+  styles: `.viewport { height: 400px; }`,
 })
-export class ListComponent {
+export class ColumnComponent {
   readonly items = signal<Task[]>([]);
+  readonly editing = signal<string[]>([]);
   readonly getItemId = (item: Task): string => item.id;
 
   onDrop(event: DropEvent): void {
@@ -219,7 +220,11 @@ export class ListComponent {
 }
 ```
 
-The scroller inherits the enclosing `vdndDroppable` ID. `vdnd-virtual-scroll` also exposes `scrollTo(px)`, `scrollBy(delta)`, `getScrollTop()` and `getScrollHeight()` (get it with `viewChild(VirtualScrollContainerComponent)`). Every virtual list has `scrollToIndex(i)`: on `VdndSortableList`, `VirtualScrollContainerComponent` or `VdndVirtualFor`. Call it right after changing the items: it goes by the ones the list renders next. The row is there after that render, so focus it in `afterNextRender()`.
+Without a header, put `vdndDroppable` on the viewport itself. One viewport per droppable.
+
+### Scrolling from code
+
+Every virtual list has `scrollToIndex(i)`: on `VdndSortableList` or `VdndVirtualFor` (get it with `viewChild()`). Call it right after changing the items: it goes by the ones the list renders next. The row is there after that render, so focus it in `afterNextRender()`. `VdndSortableList` and `VdndVirtualViewport` also have `scrollTo({ top })` and `scrollBy(delta)`.
 
 ### Page-level scroll
 
@@ -279,7 +284,7 @@ export class PageComponent {
 
   With Ionic components in the rows, set `recycleRows: true` on `*vdndVirtualFor`: they draw themselves a moment after Angular creates them, so new rows would first show without them and could then change height.
 
-- **Sticky header or footer inside the scroll container:** pass the heights they cover as `[scrollInsetTop]` / `[scrollInsetBottom]` on `vdndScrollable`. You measure them (e.g. with a `ResizeObserver`); the drag then treats only the uncovered part as the container (constraint, auto-scroll edges, hit-testing, keyboard reveal). `vdnd-sortable-list`, `vdnd-virtual-scroll` and `vdnd-virtual-viewport` take the same inputs for content overlaid on their own rows. Details and a measuring example: [guides](references/guides.md#sticky-headers-and-scroll-insets).
+- **Sticky header or footer inside the scroll container:** pass the heights they cover as `[scrollInsetTop]` / `[scrollInsetBottom]` on `vdndScrollable`. You measure them (e.g. with a `ResizeObserver`); the drag then treats only the uncovered part as the container (constraint, auto-scroll edges, hit-testing, keyboard reveal). `vdnd-sortable-list` and `vdnd-virtual-viewport` take the same inputs for content overlaid on their own rows. Details and a measuring example: [guides](references/guides.md#sticky-headers-and-scroll-insets).
 
 ## Dynamic item heights
 
@@ -297,7 +302,7 @@ Set `[dynamicItemHeight]="true"`; `itemHeight` becomes the estimate for unmeasur
   (itemDrop)="onDrop($event)"
 />
 
-<!-- Same input on vdnd-virtual-scroll, vdnd-virtual-content, vdnd-virtual-viewport -->
+<!-- Same input on vdnd-virtual-content, vdnd-virtual-viewport -->
 <vdnd-virtual-content [itemHeight]="80" [dynamicItemHeight]="true" vdndDroppable="notes">
   ...
 </vdnd-virtual-content>
@@ -372,7 +377,7 @@ These inputs exist on `vdndDroppable` and on `vdnd-sortable-list`:
   ```
 
 - **`constrainToContainer`** — clamps the preview and the drop position to the container: the nearest `vdndScrollable` ancestor if there is one, otherwise the droppable. Holding the preview at the top or bottom edge drops at the first or last position once the list is scrolled to that end. Sticky content inside a `vdndScrollable` is excluded via its scroll insets.
-- **`autoScrollEnabled`** (default `true`) and **`autoScrollConfig`** — edge scrolling while dragging near the edge of a scrollable container, on both axes. Also on `vdnd-virtual-scroll`, `vdnd-virtual-viewport` and `vdndScrollable`. Nested containers scroll innermost first, then the outer one once the inner reaches its end.
+- **`autoScrollEnabled`** (default `true`) and **`autoScrollConfig`** — edge scrolling while dragging near the edge of a scrollable container, on both axes. Also on `vdnd-virtual-viewport` and `vdndScrollable`. Nested containers scroll innermost first, then the outer one once the inner reaches its end.
 
 | `autoScrollConfig` key | Default | Meaning |
 |---|---|---|
@@ -382,8 +387,8 @@ These inputs exist on `vdndDroppable` and on `vdnd-sortable-list`:
 
 List rendering options:
 
-- **`overscan`** (default `3`) — extra items rendered above and below the viewport. On `vdnd-sortable-list`, `vdnd-virtual-scroll` and `*vdndVirtualFor` (`overscan: 5` in the microsyntax).
-- **`stickyItemIds`** (`vdnd-virtual-scroll`, and `*vdndVirtualFor` with `stickyItemIds: ids()` in the microsyntax) — IDs of rows to keep mounted offscreen, for example one with an open editor (its field keeps the focus and unsaved text). They still scroll with the list. The dragged item is kept rendered automatically (`autoStickyDraggedItem` of `vdnd-virtual-scroll`, default `true`).
+- **`overscan`** (default `3`) — extra items rendered above and below the viewport. On `vdnd-sortable-list` and `*vdndVirtualFor` (`overscan: 5` in the microsyntax).
+- **`stickyItemIds`** (`*vdndVirtualFor`: `stickyItemIds: ids()` in the microsyntax) — IDs of rows to keep mounted offscreen, for example one with an open editor (its field keeps the focus and unsaved text). They still scroll with the list. The dragged item is kept rendered automatically.
 - **`recycleRows`** (default `false`; every virtual list, `recycleRows: true` in the microsyntax of `*vdndVirtualFor`) — rows that scroll in reuse the views of rows that scroll out, so scrolling creates few components and elements. Enable it only for rows that render purely from their item: a recycled row's components are not created again (`ngOnInit` runs once), and state no binding sets (component fields, unbound input values, classes set from code) carries over to the next item. Read item-dependent signal inputs in a row component's template, not its host bindings. `provideVdndRecycleRows(true)` in the providers of the app or a component turns it on for all its lists; a list's own `recycleRows` wins. Details: [guides](references/guides.md#row-recycling).
 
 ## Drag preview and placeholder
@@ -435,7 +440,7 @@ The config is read each time an animation starts, so getters can switch it at ru
 
 **Shift animation** — rows displaced by the placeholder slide into place:
 
-- Works in `vdnd-sortable-list`, `vdnd-virtual-scroll` and every `*vdndVirtualFor` list, with virtual scrolling and dynamic heights. A new move mid-slide continues from the current spot. When the drag ends, rows slide into the committed order (after a cancel they slide back).
+- Works in `vdnd-sortable-list` and every `*vdndVirtualFor` list, with virtual scrolling and dynamic heights. A new move mid-slide continues from the current spot. When the drag ends, rows slide into the committed order (after a cancel they slide back).
 - It animates the separate `translate` property, so it runs on the compositor and keeps a consumer `transform` on rows. A consumer `translate` on rows is kept too, but the slide then becomes additive and runs on the main thread — prefer `transform` for your own row offsets.
 - Don't add your own CSS `transition` on row `transform` / `translate` / `top` to get this effect: rows are repositioned by layout (or inline `top` for a bare `*vdndVirtualFor`), and such a transition competes with the slide.
 
@@ -529,7 +534,7 @@ On release, `(dragEnd)` fires first, then `(itemDrop)` on the destination, both 
 | `vdnd-overlay-container` | Body-level container for the preview | Once `<vdnd-drag-preview>` has rendered |
 | `vdnd-dragging` | `<body>` | While any drag is in progress |
 | `vdnd-dragging-touch` | `<body>` | While a touch drag is in progress |
-| `vdnd-sortable-list`, `vdnd-virtual-scroll`, `vdnd-virtual-viewport`, `vdnd-virtual-content`, `vdnd-scrollable`, `vdnd-placeholder` | Their host elements | Always |
+| `vdnd-sortable-list`, `vdnd-virtual-viewport`, `vdnd-virtual-content`, `vdnd-scrollable`, `vdnd-placeholder` | Their host elements | Always |
 
 - Put these rules in a global stylesheet: the library renders the preview, the placeholder and the lists' inner elements, so component-scoped styles don't reach them.
 - The only built-in style is a `grabbing` cursor on `vdnd-droppable` and `vdnd-draggable` elements during mouse and keyboard drags (not touch drags). Elements inside them that set their own `cursor` (handles, buttons) keep it; `body.vdnd-dragging .vdnd-draggable { pointer-events: none; }` covers those inside items. Its `<style>` element carries the app's CSP nonce (`ngCspNonce` / `CSP_NONCE`), so it works with a `style-src` policy without `'unsafe-inline'`.

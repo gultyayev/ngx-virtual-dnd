@@ -4,8 +4,8 @@ import { scrollAtOnce } from './scroll-at-once';
 
 /**
  * The space (px) content pinned over a scroll container's top and bottom edges covers, such as a
- * sticky header or footer inside it. `vdndScrollable`, `vdnd-virtual-scroll` and
- * `vdnd-virtual-viewport` mark their element with their `scrollInsetTop` and `scrollInsetBottom`
+ * sticky header or footer inside it. `vdndScrollable` and `vdnd-virtual-viewport` (so also
+ * `vdnd-sortable-list`) mark their element with their `scrollInsetTop` and `scrollInsetBottom`
  * inputs while they are not 0.
  */
 export const SCROLL_INSET_TOP_ATTR = 'data-scroll-inset-top';
@@ -13,7 +13,7 @@ export const SCROLL_INSET_BOTTOM_ATTR = 'data-scroll-inset-bottom';
 
 /**
  * The scroll containers a drag clips lists to: `vdndScrollable` elements, and any element with
- * scroll insets (a `vdnd-virtual-scroll` or `vdnd-virtual-viewport` that sets them).
+ * scroll insets (a `vdnd-virtual-viewport` that sets them).
  */
 const SCROLL_CONTAINER_SELECTOR = `.vdnd-scrollable, [${SCROLL_INSET_TOP_ATTR}], [${SCROLL_INSET_BOTTOM_ATTR}]`;
 

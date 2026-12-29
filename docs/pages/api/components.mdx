@@ -48,41 +48,6 @@ Get the instance with `viewChild(VdndSortableList)`. You can call `scrollToIndex
 
 The item template context is that of [`*vdndVirtualFor`](/api/directives#vdndvirtualfor) (`VirtualForContext<T>`): `$implicit` (the item), `index`, `first`, `last` and `count`.
 
-## VirtualScrollContainerComponent
-
-**Selector:** `vdnd-virtual-scroll`
-
-Low-level virtual scroller. Place it inside an element with `vdndDroppable`. See [Choosing a component](/guide/essentials/choosing-a-component#low-level-scroller).
-
-| Input                   | Type                                       | Default      | Description                                                                                             |
-| ----------------------- | ------------------------------------------ | ------------ | ------------------------------------------------------------------------------------------------------- |
-| `items`                 | `T[]`                                      | **required** | Items to render                                                                                         |
-| `itemHeight`            | `number`                                   | **required** | Row height in px                                                                                        |
-| `itemIdFn`              | `(item: T) => string`                      | **required** | Returns an item's ID; must equal its `vdndDraggable` value                                              |
-| `itemTemplate`          | `TemplateRef<VirtualScrollItemContext<T>>` | **required** | Row template                                                                                            |
-| `droppableId`           | `string`                                   | inherited    | Defaults to the enclosing `vdndDroppable` ID                                                            |
-| `containerHeight`       | `number`                                   | —            | Height in px. Without it, give the element a CSS height                                                 |
-| `dynamicItemHeight`     | `boolean`                                  | `false`      | Measure rows                                                                                            |
-| `overscan`              | `number`                                   | `3`          | Extra rows rendered above and below                                                                     |
-| `recycleRows`           | `boolean`                                  | `false`      | Reuse the views of rows that scroll out                                                                 |
-| `stickyItemIds`         | `string[]`                                 | `[]`         | Keep these rows mounted offscreen, for example to preserve an editor’s focus. They scroll with the list |
-| `autoStickyDraggedItem` | `boolean`                                  | `true`       | Keep the dragged item rendered while it is out of view                                                  |
-| `scrollContainerId`     | `string`                                   | —            | ID used to register the container for auto-scroll                                                       |
-| `autoScrollEnabled`     | `boolean`                                  | `true`       | Scroll when dragging near the edges                                                                     |
-| `autoScrollConfig`      | `Partial<AutoScrollConfig>`                | `{}`         | Auto-scroll tuning                                                                                      |
-| `scrollInsetTop`        | `number`                                   | `0`          | Height (px) of content overlaid on the top of the rows; they start below it                             |
-| `scrollInsetBottom`     | `number`                                   | `0`          | Height (px) of content overlaid on the bottom of the rows; the last one scrolls clear of it             |
-
-| Method            | Signature                    | Description                                                                        |
-| ----------------- | ---------------------------- | ---------------------------------------------------------------------------------- |
-| `scrollTo`        | `(position: number) => void` | Scroll to an absolute offset                                                       |
-| `scrollToIndex`   | `(index: number) => void`    | Scroll an item to the top of the list, at once even where the CSS scrolls smoothly |
-| `scrollBy`        | `(delta: number) => void`    | Scroll by a relative amount                                                        |
-| `getScrollTop`    | `() => number`               | Current scroll offset. Not a signal: to show it in a template, listen for `scroll` |
-| `getScrollHeight` | `() => number`               | Total scroll height                                                                |
-
-Get the instance with `viewChild(VirtualScrollContainerComponent)`. You can call `scrollToIndex()` right after changing the items: the list goes by the ones it renders next. The item's row is there after that render, so focus it in `afterNextRender()`.
-
 ## VdndVirtualViewport
 
 **Selector:** `vdnd-virtual-viewport`
@@ -99,6 +64,13 @@ Self-scrolling container for `*vdndVirtualFor`. Positions all rows with one GPU-
 | `autoScrollConfig`  | `Partial<AutoScrollConfig>` | `{}`         | Auto-scroll tuning                                                                                                  |
 | `scrollInsetTop`    | `number`                    | `0`          | Height (px) of content pinned over the top edge; the rows start below it, or `contentOffset` down when that is more |
 | `scrollInsetBottom` | `number`                    | `0`          | Height (px) of content pinned over the bottom edge; the last row scrolls clear of it                                |
+
+| Method     | Signature                            | Description                |
+| ---------- | ------------------------------------ | -------------------------- |
+| `scrollTo` | `(options: ScrollToOptions) => void` | Scroll to a position in px |
+| `scrollBy` | `(delta: number) => void`            | Scroll by a distance in px |
+
+Get the instance with `viewChild(VdndVirtualViewport)`. To scroll to an item, call `scrollToIndex()` of its [`*vdndVirtualFor`](/api/directives#vdndvirtualfor).
 
 ## VdndVirtualContent
 
@@ -127,19 +99,9 @@ Renders the element that follows the pointer, or the target position of a keyboa
 
 **Selector:** `vdnd-placeholder`
 
-A drop-position indicator you render yourself. The built-in lists do not use it; they render `DragPlaceholderComponent`.
+A drop-position indicator you render yourself. The built-in lists do not use it: they render an empty element with the class [`vdnd-drag-placeholder`](/guide/features/preview-and-placeholder#placeholder).
 
 | Input      | Type                              | Default | Description                |
 | ---------- | --------------------------------- | ------- | -------------------------- |
 | `height`   | `number`                          | `50`    | Height in px               |
 | `template` | `TemplateRef<PlaceholderContext>` | —       | Custom placeholder content |
-
-## DragPlaceholderComponent
-
-**Selector:** `vdnd-drag-placeholder`
-
-The empty placeholder that the lists render at the drop position, sized to the dragged item. You rarely use it directly; style it through `.vdnd-drag-placeholder`.
-
-| Input        | Type     | Default      | Description  |
-| ------------ | -------- | ------------ | ------------ |
-| `itemHeight` | `number` | **required** | Height in px |

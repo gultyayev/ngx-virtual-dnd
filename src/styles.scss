@@ -1131,7 +1131,7 @@ ion-checkbox.task-check {
 }
 
 /* ══════════ LIBRARY DRAG PLACEHOLDER (the slot) ══════════ */
-/* The library renders <vdnd-drag-placeholder> with its height set to itemHeight. Render it as
+/* The library renders an empty element, as tall as the row dropped there will be. Render it as
    the slot: a 1.5px dashed accent-line card on accent-tint, inset like the row cards. */
 .vdnd-drag-placeholder-visible {
   display: block;

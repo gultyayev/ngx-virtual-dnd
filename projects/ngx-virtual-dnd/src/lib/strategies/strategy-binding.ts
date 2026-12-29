@@ -78,8 +78,8 @@ export interface ListStrategySource {
 
 /**
  * Keep a virtual list's strategy and its drags in step with the list, in four effects (call it
- * from the constructor of `vdnd-virtual-scroll` or `*vdndVirtualFor`, before the effects that
- * render rows, which read the strategy these update):
+ * from the constructor of `*vdndVirtualFor`, before the effect that renders the rows, which reads
+ * the strategy these update):
  *
  * 1. Items: the strategy gets the item count, or their keys (see `setStrategyItems`). Kept apart
  *    from the exclusion, so a drag starting or ending never enumerates the keys again.

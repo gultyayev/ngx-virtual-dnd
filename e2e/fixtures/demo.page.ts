@@ -354,18 +354,17 @@ export class DemoPage {
    */
   async getRenderedItemsWithContent(
     list: ListName,
-  ): Promise<{ text: string; tagName: string; isPlaceholder: boolean }[]> {
+  ): Promise<{ text: string; isPlaceholder: boolean }[]> {
     return this.container(list).evaluate((el) => {
       const elements = el.querySelectorAll(
-        '[data-draggable-id]:not([style*="display: none"]), vdnd-drag-placeholder',
+        '[data-draggable-id]:not([style*="display: none"]), .vdnd-drag-placeholder-visible',
       );
       return Array.from(elements).map((element) => {
-        const tagName = element.tagName.toLowerCase();
-        const isPlaceholder = tagName === 'vdnd-drag-placeholder';
+        const isPlaceholder = element.classList.contains('vdnd-drag-placeholder-visible');
         const text = isPlaceholder
           ? ''
           : (element.querySelector('[data-testid="demo-item-text"]')?.textContent?.trim() ?? '');
-        return { text, tagName, isPlaceholder };
+        return { text, isPlaceholder };
       });
     });
   }

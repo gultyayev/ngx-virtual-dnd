@@ -82,8 +82,8 @@ it('registers a virtual-for strategy under its viewport’s generated ID', () =>
 @Component({
   template: `
     <vdnd-virtual-viewport [itemHeight]="50" style="height: 200px;">
-      <ng-container *vdndVirtualFor="let item of items(); itemIdFn: itemId">
-        <div class="item" [attr.data-id]="item.id">
+      <ng-container *vdndVirtualFor="let item of items(); let i = index; itemIdFn: itemId">
+        <div class="item" [attr.data-id]="item.id" [attr.data-index]="i">
           <span class="label">{{ item.label }}</span>
           <div class="parts">
             @for (part of item.parts; track part) {
@@ -533,6 +533,7 @@ describe('VdndVirtualFor', () => {
         'item-2',
         'item-1',
       ]);
+      expect(afterElements.map((el) => el.getAttribute('data-index'))).toEqual(['0', '1', '2']);
     });
 
     it('should update context when item data changes but key remains the same', () => {
@@ -590,14 +591,29 @@ describe('VdndVirtualFor (item IDs)', () => {
     fixture.debugElement.query(By.directive(VdndVirtualViewport)).componentInstance
       .strategy as VdndVirtualViewport['strategy'];
 
-  const startDragOf = (id: string): void => {
-    dragState.startDrag({
-      draggableId: id,
-      droppableId: 'list',
-      element: document.createElement('div'),
-      height: 50,
-      width: 100,
-    });
+  /** Drag an item of the list, which the drag found at `sourceIndex` */
+  const startDragOf = (id: string, sourceIndex: number | null = null): void => {
+    dragState.startDrag(
+      {
+        draggableId: id,
+        droppableId: 'list',
+        element: document.createElement('div'),
+        height: 50,
+        width: 100,
+      },
+      undefined,
+      undefined,
+      null,
+      'list',
+      null,
+      sourceIndex,
+    );
+    fixture.detectChanges();
+  };
+
+  const moveFirstToEnd = (): void => {
+    const [first, ...rest] = host.items();
+    host.items.set([...rest, first]);
     fixture.detectChanges();
   };
 
@@ -623,14 +639,35 @@ describe('VdndVirtualFor (item IDs)', () => {
   it('computes only the IDs of the rendered rows when fixed-height items change', () => {
     host.idCalls = 0;
 
-    const [first, ...rest] = host.items();
-    host.items.set([...rest, first]);
-    fixture.detectChanges();
+    moveFirstToEnd();
 
     expect(renderedIds()).toEqual(Array.from({ length: 8 }, (_, i) => `item-${i + 1}`));
     // Not one per item: a fixed-height strategy needs only the count
     expect(host.idCalls).toBeLessThan(100);
     expect(strategy()?.getItemCount()).toBe(1000);
+  });
+
+  it('computes each item ID once when dynamic-height items change', () => {
+    host.dynamic.set(true);
+    fixture.detectChanges();
+    host.idCalls = 0;
+
+    moveFirstToEnd();
+
+    // The height cache needs every ID, and gets them once
+    expect(host.idCalls).toBeGreaterThanOrEqual(1000);
+    expect(host.idCalls).toBeLessThan(1100);
+  });
+
+  it('gives a dynamic-height strategy the item IDs in their new order', () => {
+    host.dynamic.set(true);
+    fixture.detectChanges();
+
+    moveFirstToEnd();
+    strategy()?.setMeasuredHeight('item-0', 200);
+
+    expect(strategy()?.getItemHeight(999)).toBe(200);
+    expect(strategy()?.getItemHeight(0)).toBe(50);
   });
 
   it('finds the dragged item without computing the IDs again (dynamic heights)', () => {
@@ -662,25 +699,17 @@ describe('VdndVirtualFor (item IDs)', () => {
   it('finds the dragged item at the source index of the drag without computing every key', () => {
     host.idCalls = 0;
 
-    dragState.startDrag(
-      {
-        draggableId: 'item-5',
-        droppableId: 'list',
-        element: document.createElement('div'),
-        height: 50,
-        width: 100,
-      },
-      undefined,
-      undefined,
-      null,
-      'list',
-      null,
-      5,
-    );
-    fixture.detectChanges();
+    startDragOf('item-5', 5);
 
     expect(host.idCalls).toBeLessThan(100);
     expect(strategy()?.getOffsetForIndex(6)).toBe(250);
+  });
+
+  it('finds the dragged item when the source index of the drag is not its index', () => {
+    startDragOf('item-5', 7);
+
+    expect(strategy()?.getOffsetForIndex(6)).toBe(250);
+    expect(strategy()?.getOffsetForIndex(8)).toBe(350);
   });
 
   it('does not look for the item of a drag from another list', () => {
@@ -1006,6 +1035,23 @@ describe('VdndVirtualFor (dynamicItemHeight toggled at runtime)', () => {
     fixture.detectChanges();
 
     expect(renderedItems().length).toBe(2);
+    expect([...observer.observed]).toEqual(renderedItems());
+  });
+
+  // The browser can report sizes before the next change detection
+  it('should measure the items of a scroll, and no others, from its scroll event on', () => {
+    const items = Array.from({ length: 100 }, (_, i) => ({ key: `key-${i}` }));
+    fixture.componentInstance.items.set(items);
+    setDynamic(true);
+    const [observer] = RecordingResizeObserver.measuringRows();
+    const before = renderedItems();
+
+    const viewport = fixture.debugElement.query(By.directive(VdndVirtualViewport))
+      .nativeElement as HTMLElement;
+    viewport.scrollTop = 2000;
+    viewport.dispatchEvent(new Event('scroll'));
+
+    expect(renderedItems().filter((item) => before.includes(item))).toEqual([]);
     expect([...observer.observed]).toEqual(renderedItems());
   });
 
@@ -2449,6 +2495,13 @@ describe('VdndVirtualFor (placeholder slot outside the rows of a vdnd-virtual-vi
     scrollTo(1500);
 
     expect([whatCovers(1550), whatCovers(1600)]).toEqual(['k31', 'placeholder']);
+  });
+
+  it('renders the placeholder after the last row when its index is past it', () => {
+    scrollTo(2700);
+    holdItemFromAnotherList(50, 60);
+
+    expect([whatCovers(2950), whatCovers(3000)]).toEqual(['k59', 'placeholder']);
   });
 
   it('renders the row at the top edge when the slot moves from below the rows to above them', () => {

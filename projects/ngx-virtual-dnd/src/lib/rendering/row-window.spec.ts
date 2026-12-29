@@ -209,14 +209,11 @@ describe('createRowWindow', () => {
       expect(rows.range()).toEqual({ start: 0, end: 2 });
     });
 
-    it('scrolls into the space below the rows', () => {
-      const strategy = strategyOf(30);
-
+    it('renders the last rows when scrolled into what comes after them', () => {
       // The rows end at 1500px, the scroll range 100px further down
-      expect(windowOf(strategy, { scrollTop: () => 1400 }).range().start).toBe(26);
-      expect(
-        windowOf(strategy, { scrollTop: () => 1400, spaceBelow: () => 100 }).range().start,
-      ).toBe(28);
+      const rows = windowOf(strategyOf(30), { scrollTop: () => 1400 });
+
+      expect(rows.range()).toEqual({ start: 26, end: 29 });
     });
   });
 

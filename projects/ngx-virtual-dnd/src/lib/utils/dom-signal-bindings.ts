@@ -1,5 +1,11 @@
 import { NgZone, type WritableSignal } from '@angular/core';
 
+/** How far the element has to scroll for its new position to be committed */
+const SCROLL_THRESHOLD_PX = 5;
+
+/** How much its height has to change for the new one to be committed: more than a rounding */
+const RESIZE_TOLERANCE_PX = 1;
+
 /** A layout value, or 0 where there is no layout (server rendering leaves them undefined). */
 function layoutValue(value: number): number {
   return Number.isFinite(value) ? value : 0;
@@ -23,8 +29,8 @@ export interface HeightBinding {
 
 /**
  * Keep `scrollTop` in step with the element's scroll position: committed in the scroll event
- * itself, after a move of `thresholdPx` or more, and handed to `onCommit` right away. `onMove` hears
- * of each position before that, and of the first one: a list goes by it without tracking the signal.
+ * itself, after a move of a few pixels, and handed to `onCommit` right away. `onMove` hears of each
+ * position before that, and of the first one: a list goes by it without tracking the signal.
  *
  * Browsers dispatch scroll events once per frame, in the frame whose scroll position they report,
  * before its animation frame callbacks, layout and paint. Whatever `onCommit` renders therefore
@@ -37,11 +43,10 @@ export function bindScrollTopSignal(options: {
   element: HTMLElement;
   ngZone: NgZone;
   scrollTop: WritableSignal<number>;
-  thresholdPx?: number;
   onMove?: () => void;
   onCommit?: () => void;
 }): () => void {
-  const { element, ngZone, scrollTop, thresholdPx = 5, onMove, onCommit } = options;
+  const { element, ngZone, scrollTop, onMove, onCommit } = options;
 
   // The threshold is measured from the signal, which is also set elsewhere (a resize re-reads the
   // offset, programmatic scrolls set it), and from this listener's last commit: those who set the
@@ -49,7 +54,8 @@ export function bindScrollTopSignal(options: {
   let committed = layoutValue(element.scrollTop);
   const onScroll = () => {
     const currentScrollTop = element.scrollTop;
-    const isNear = (position: number) => Math.abs(currentScrollTop - position) < thresholdPx;
+    const isNear = (position: number) =>
+      Math.abs(currentScrollTop - position) < SCROLL_THRESHOLD_PX;
     if (isNear(scrollTop()) && isNear(committed)) {
       return;
     }
@@ -92,12 +98,11 @@ export function bindResizeObserverHeightSignal(options: {
   element: HTMLElement;
   ngZone: NgZone;
   height: WritableSignal<number>;
-  minDeltaPx?: number;
   scrollTop?: WritableSignal<number>;
   onMove?: () => void;
   onCommit?: () => void;
 }): HeightBinding {
-  const { element, ngZone, height, minDeltaPx = 1, scrollTop, onMove, onCommit } = options;
+  const { element, ngZone, height, scrollTop, onMove, onCommit } = options;
   let observer: ResizeObserver | null = null;
   /** Whether commit() took over something `onCommit` has yet to hear of */
   let isUntold = false;
@@ -109,7 +114,7 @@ export function bindResizeObserverHeightSignal(options: {
     // The height the element shows (its padding box), as the first read below: rows scroll
     // through a scroll container's padding too, which the observer's content rect leaves out
     const nextHeight = layoutValue(element.clientHeight);
-    const isResized = Math.abs(nextHeight - height()) > minDeltaPx;
+    const isResized = Math.abs(nextHeight - height()) > RESIZE_TOLERANCE_PX;
     if (isResized) height.set(nextHeight);
     const isScrolled = scrollTop !== undefined && element.scrollTop !== scrollTop();
     if (isScrolled) {

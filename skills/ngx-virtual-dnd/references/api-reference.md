@@ -4,7 +4,7 @@ All exports are from `'ngx-virtual-dnd'`. Setup rules, recipes, CSS classes, and
 
 ## Contents
 
-- [Components](#components): VdndSortableList, VirtualScrollContainerComponent, VdndVirtualViewport, VdndVirtualContent, VdndDragPreview, VdndPlaceholder, DragPlaceholderComponent
+- [Components](#components): VdndSortableList, VdndVirtualViewport, VdndVirtualContent, VdndDragPreview, VdndPlaceholder
 - [Directives](#directives): VdndDraggable, VdndDroppable, VdndGroup, VdndScrollable, VdndVirtualFor, VdndContentHeader
 - [Events](#events): DragStartEvent, DropEvent, DragEndEvent, PlaceholderMoveEvent
 - [Utilities](#utilities)
@@ -59,47 +59,6 @@ High-level component combining droppable, virtual scroll, and placeholder in one
 
 ---
 
-### VirtualScrollContainerComponent
-
-**Selector:** `vdnd-virtual-scroll`
-
-Low-level virtual scroll container. Use with `VdndDroppable` for custom layouts.
-
-**Inputs:**
-
-| Input | Type | Default | Required | Description |
-|-------|------|---------|----------|-------------|
-| `items` | `T[]` | - | Yes | Array of items to render |
-| `itemHeight` | `number` | - | Yes | Item height in pixels |
-| `itemIdFn` | `(item: T) => string` | - | Yes | Returns each item's ID. Must equal the `vdndDraggable` value rendered for that item |
-| `itemTemplate` | `TemplateRef<VirtualScrollItemContext<T>>` | - | Yes | Template for rendering each item |
-| `droppableId` | `string` | inherited | No | Defaults to the enclosing `vdndDroppable` ID |
-| `scrollContainerId` | `string` | `undefined` | No | ID for auto-scroll registration |
-| `autoScrollEnabled` | `boolean` | `true` | No | Enable edge auto-scrolling |
-| `autoScrollConfig` | `Partial<AutoScrollConfig>` | `{}` | No | Auto-scroll configuration |
-| `scrollInsetTop` | `number` | `0` | No | Height (px) of content pinned over the top of the rows (e.g. an overlaid header); the rows start below it. See VdndScrollable |
-| `scrollInsetBottom` | `number` | `0` | No | Height (px) of content pinned over the bottom of the rows; the last row scrolls clear of it |
-| `dynamicItemHeight` | `boolean` | `false` | No | Enable auto-measured variable heights |
-| `containerHeight` | `number` | `undefined` | No | Container height in pixels. Without it, give the element a CSS height (measured via ResizeObserver) |
-| `overscan` | `number` | `3` | No | Items to render beyond visible viewport |
-| `recycleRows` | `boolean` | `false` | No | Render rows that scroll in with the views of rows that scroll out (see `vdnd-sortable-list`) |
-| `stickyItemIds` | `string[]` | `[]` | No | IDs of rows to keep mounted offscreen, for example a focused editor |
-| `autoStickyDraggedItem` | `boolean` | `true` | No | Auto-stick dragged item during drag |
-
-**Outputs:** None
-
-**Public Methods** (access via `viewChild(VirtualScrollContainerComponent)`):
-
-| Method | Signature | Description |
-|--------|-----------|-------------|
-| `scrollTo` | `(position: number) => void` | Scroll to absolute position |
-| `scrollToIndex` | `(index: number) => void` | Scroll an item to the top of the list, at once even where the CSS scrolls smoothly. Goes by the items the list renders next, so call it right after changing them. The row is there after that render: focus it in `afterNextRender()` |
-| `scrollBy` | `(delta: number) => void` | Scroll by relative delta |
-| `getScrollTop` | `() => number` | Get current scroll position. Not a signal: to show it in a template, listen for `scroll` |
-| `getScrollHeight` | `() => number` | Get total scroll height |
-
----
-
 ### VdndVirtualViewport
 
 **Selector:** `vdnd-virtual-viewport`
@@ -128,6 +87,13 @@ Self-scrolling viewport for `*vdndVirtualFor` content, positioned with a single 
 | `scrollInsetBottom` | `number` | `0` | No | Height (px) of content pinned over the bottom of the rows; the last row scrolls clear of it |
 
 **Outputs:** None
+
+**Public Methods** (access via `viewChild(VdndVirtualViewport)`; `scrollToIndex()` is on its `VdndVirtualFor`):
+
+| Method | Signature | Description |
+|--------|-----------|-------------|
+| `scrollTo` | `(options: ScrollToOptions) => void` | Scroll to a position in px |
+| `scrollBy` | `(delta: number) => void` | Scroll by a distance in px |
 
 ---
 
@@ -172,7 +138,7 @@ Renders the dragged item preview, at the pointer or on the target slot of a keyb
 
 **Selector:** `vdnd-placeholder`
 
-Standalone drop-position indicator you can render yourself (host class `vdnd-placeholder`). **Not** used by the built-in lists — they render `DragPlaceholderComponent`; style that via `.vdnd-drag-placeholder`.
+Standalone drop-position indicator you can render yourself (host class `vdnd-placeholder`). **Not** used by the built-in lists: they render an empty `div` at the drop position, as tall as the dropped row will be. Style that via `.vdnd-drag-placeholder` (it also has the class `vdnd-drag-placeholder-visible`).
 
 **Inputs:**
 
@@ -180,22 +146,6 @@ Standalone drop-position indicator you can render yourself (host class `vdnd-pla
 |-------|------|---------|----------|-------------|
 | `height` | `number` | `50` | No | Placeholder height in pixels |
 | `template` | `TemplateRef<PlaceholderContext>` | `undefined` | No | Custom placeholder template |
-
-**Outputs:** None
-
----
-
-### DragPlaceholderComponent
-
-**Selector:** `vdnd-drag-placeholder`
-
-Empty placeholder rendered at the drop position in the target list during drag, sized to the dragged item. Rendered automatically by `vdnd-virtual-scroll` (hence `vdnd-sortable-list`); `*vdndVirtualFor` inserts an equivalent `div` with the same classes. Host classes: `vdnd-drag-placeholder vdnd-drag-placeholder-visible`.
-
-**Inputs:**
-
-| Input | Type | Default | Required | Description |
-|-------|------|---------|----------|-------------|
-| `itemHeight` | `number` | - | Yes | Height of the placeholder in pixels |
 
 **Outputs:** None
 
@@ -299,7 +249,7 @@ Marks a scrollable element (it must have `overflow: auto`/`scroll` and a height)
 | `scrollInsetTop` | `number` | `0` | No | Height (px) of content pinned over the top edge (e.g. a sticky header inside it) |
 | `scrollInsetBottom` | `number` | `0` | No | Height (px) of content pinned over the bottom edge (e.g. a sticky footer inside it) |
 
-The consumer measures the insets, from the element's border box; they are re-read mid-drag when they change. During a drag, the element counts as the part between them (constraint, auto-scroll edges, hit-testing, keyboard reveal; lists in nested scroll containers too). Adds `data-scroll-inset-top` / `data-scroll-inset-bottom` while non-zero. `vdnd-sortable-list`, `vdnd-virtual-scroll` and `vdnd-virtual-viewport` take the same two inputs for content overlaid on their own rows. Details: [guides.md](guides.md#sticky-headers-and-scroll-insets).
+The consumer measures the insets, from the element's border box; they are re-read mid-drag when they change. During a drag, the element counts as the part between them (constraint, auto-scroll edges, hit-testing, keyboard reveal; lists in nested scroll containers too). Adds `data-scroll-inset-top` / `data-scroll-inset-bottom` while non-zero. `vdnd-sortable-list` and `vdnd-virtual-viewport` take the same two inputs for content overlaid on their own rows. Details: [guides.md](guides.md#sticky-headers-and-scroll-insets).
 
 **Outputs:** None
 
@@ -590,16 +540,6 @@ interface PlaceholderContext {
 }
 ```
 
-### VirtualScrollItemContext
-
-```typescript
-interface VirtualScrollItemContext<T> {
-  $implicit: T;
-  index: number;
-  isSticky: boolean;
-}
-```
-
 ### VirtualForContext
 
 ```typescript
@@ -791,7 +731,7 @@ interface VdndAnimationConfig {
 
 Provided by: the consumer (opt-in), app-wide or per component subtree (it is resolved through the element injector). Values are read each time an animation starts, so getters can toggle it at runtime. Skipped under `prefers-reduced-motion: reduce`. When present:
 
-- items displaced by the placeholder slide via a `translate` animation in `vdnd-virtual-scroll` / `vdnd-sortable-list` and `*vdndVirtualFor` lists, including into the committed order when the drag ends (item `transform`s are preserved; an item's own `translate` makes the effect additive and main-thread);
+- items displaced by the placeholder slide via a `translate` animation in `vdnd-sortable-list` and `*vdndVirtualFor` lists, including into the committed order when the drag ends (item `transform`s are preserved; an item's own `translate` makes the effect additive and main-thread);
 - on drop or cancel, `VdndDragPreview` keeps the preview up (class `vdnd-drag-preview-dropping`) and glides it onto the item's rendered position after the `itemDrop` handler ran (fading out in place if the item is not visible), hiding the real item until it lands. Events are not delayed, and a new drag cancels it.
 
 ---

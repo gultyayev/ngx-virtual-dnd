@@ -33,7 +33,9 @@ If you are unsure, go lower rather than higher. The estimate decides how many ro
 The same input exists on every virtual container:
 
 ```angular-html
-<vdnd-virtual-scroll [itemHeight]="80" [dynamicItemHeight]="true" ... />
+<vdnd-virtual-viewport [itemHeight]="80" [dynamicItemHeight]="true" vdndDroppable="notes">
+  ...
+</vdnd-virtual-viewport>
 
 <vdnd-virtual-content [itemHeight]="80" [dynamicItemHeight]="true" vdndDroppable="notes">
   ...

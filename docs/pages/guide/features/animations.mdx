@@ -75,7 +75,7 @@ With the same config, releasing an item no longer makes the preview vanish. The 
 
 ### Where it applies
 
-Rows animate in `<vdnd-sortable-list>`, `<vdnd-virtual-scroll>` and every `*vdndVirtualFor` list, including those inside `<vdnd-virtual-viewport>` and `<vdnd-virtual-content>`.
+Rows animate in `<vdnd-sortable-list>` and every `*vdndVirtualFor` list, including those inside `<vdnd-virtual-viewport>` and `<vdnd-virtual-content>`.
 
 :::warning
 Do not add your own CSS `transition` on the rows' `transform`, `translate` or `top` to get this effect. Rows are repositioned by layout (or by an inline `top` in a `*vdndVirtualFor` placed directly in a `vdndScrollable`), and a transition on any of them competes with the built-in slide.

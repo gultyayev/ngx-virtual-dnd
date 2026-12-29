@@ -68,11 +68,11 @@ The drag then treats only the uncovered part as the container:
 - a keyboard drag keeps the placeholder clear of them;
 - a list in a scroll container nested inside this one is treated the same way where it scrolls under them: not targeted there, auto-scroll over them scrolls the outer container, and its constrained preview and keyboard placeholder stay clear of them.
 
-`vdnd-sortable-list`, `vdnd-virtual-scroll` and `vdnd-virtual-viewport` take the same two inputs for content overlaid on their own rows (such as a header positioned over the top of the list). They also leave that space around their rows: the first row starts below the top inset (in `vdnd-virtual-viewport`, `contentOffset` down when that is more), and the list scrolls far enough for the last row to clear the bottom one.
+`vdnd-sortable-list` and `vdnd-virtual-viewport` take the same two inputs for content overlaid on their own rows (such as a header positioned over the top of the list). They also leave that space around their rows: the first row starts below the top inset (in `vdnd-virtual-viewport`, `contentOffset` down when that is more), and the list scrolls far enough for the last row to clear the bottom one.
 
 ## Row recycling
 
-With `[recycleRows]="true"` on `vdnd-sortable-list` or `vdnd-virtual-scroll` (`recycleRows: true` in `*vdndVirtualFor`), or `provideVdndRecycleRows(true)` for all lists of the app or a component, the view of a row that scrolls out renders a row that scrolls in, so scrolling creates few components and elements. A row keeps its view while its item stays rendered, as without recycling. A recycled view renders another item, and keeps whatever does not come from its bindings:
+With `[recycleRows]="true"` on `vdnd-sortable-list` (`recycleRows: true` in `*vdndVirtualFor`), or `provideVdndRecycleRows(true)` for all lists of the app or a component, the view of a row that scrolls out renders a row that scrolls in, so scrolling creates few components and elements. A row keeps its view while its item stays rendered, as without recycling. A recycled view renders another item, and keeps whatever does not come from its bindings:
 
 - **Components in the row are not created again.** Their constructor and `ngOnInit` run once, for the first item; later items only change their inputs. Derive what a row shows from `input()` / `computed()`, not from values read once in `ngOnInit`.
 - **Local state stays with the view:** a component's own fields and signals, and the value of an input field that is not bound to the item.

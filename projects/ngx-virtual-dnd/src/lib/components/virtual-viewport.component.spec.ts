@@ -123,6 +123,43 @@ describe('VdndVirtualViewport', () => {
       {},
     );
   });
+
+  it('should register again with a new autoScrollConfig', () => {
+    hostComponent.autoScrollEnabled.set(true);
+    fixture.detectChanges();
+    const registerSpy = vi.spyOn(autoScrollService, 'registerContainer');
+
+    hostComponent.autoScrollConfig.set({ threshold: 90 });
+    fixture.detectChanges();
+
+    expect(registerSpy).toHaveBeenCalledWith('viewport-scroll', component.nativeElement, {
+      threshold: 90,
+    });
+  });
+
+  it('should not register while autoScrollEnabled is false', () => {
+    const registerSpy = vi.spyOn(autoScrollService, 'registerContainer');
+
+    hostComponent.autoScrollConfig.set({ threshold: 90 });
+    hostComponent.scrollContainerId.set('updated-viewport-scroll');
+    fixture.detectChanges();
+
+    expect(registerSpy).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['autoScrollEnabled changes to false', () => hostComponent.autoScrollEnabled.set(false)],
+    ['it is destroyed', () => fixture.destroy()],
+  ])('should unregister when %s', (_, stop) => {
+    hostComponent.autoScrollEnabled.set(true);
+    fixture.detectChanges();
+    const unregisterSpy = vi.spyOn(autoScrollService, 'unregisterContainer');
+
+    stop();
+    TestBed.tick();
+
+    expect(unregisterSpy).toHaveBeenCalledWith('viewport-scroll', component.nativeElement);
+  });
   describe('scroll insets', () => {
     it('should mark its element with the space covered at its edges, while there is any', () => {
       const element = fixture.debugElement.query(By.directive(VdndVirtualViewport))

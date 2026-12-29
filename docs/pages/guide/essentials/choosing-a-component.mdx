@@ -1,18 +1,17 @@
 ---
 title: Choosing a component
-description: Pick between the sortable list, the low-level scroller, page-level scrolling and the virtual viewport.
+description: Pick between the sortable list, page-level scrolling and the virtual viewport.
 ---
 
 # Choosing a component
 
-All four support dynamic heights, auto-scroll, keyboard dragging and moving items between lists. They differ in how much markup you control and in which element scrolls.
+All three support dynamic heights, auto-scroll, keyboard dragging and moving items between lists. They differ in how much markup you control and in which element scrolls.
 
 | You want                                                         | Use                                                                |
 | ---------------------------------------------------------------- | ------------------------------------------------------------------ |
 | A sortable list with the least code                              | [`<vdnd-sortable-list>`](#sortable-list)                           |
-| Your own markup around the scroller, or programmatic scrolling   | [`vdndDroppable` + `<vdnd-virtual-scroll>`](#low-level-scroller)   |
 | A list that scrolls with the page, or inside Ionic `ion-content` | [`vdndScrollable` + `<vdnd-virtual-content>`](#page-level-scroll)  |
-| A self-scrolling building block for a structural directive       | [`<vdnd-virtual-viewport>` + `*vdndVirtualFor`](#virtual-viewport) |
+| A drop target larger than the list, or rows that stay rendered   | [`<vdnd-virtual-viewport>` + `*vdndVirtualFor`](#virtual-viewport) |
 
 ## Sortable list
 
@@ -29,35 +28,18 @@ The default. One element combines the droppable, the virtual scroller and the pl
 />
 ```
 
-## Low-level scroller
-
-Put `vdndDroppable` on your own element and place `<vdnd-virtual-scroll>` inside it. Use this when you need a wrapper with its own layout, the `stickyItemIds` input, or methods to scroll by pixels (`scrollTo`, `scrollBy`).
-
-```angular-html
-<ng-template #taskTpl let-task>
-  <div class="row" [vdndDraggable]="task.id">{{ task.title }}</div>
-</ng-template>
-
-<div class="panel" vdndDroppable (itemDrop)="onDrop($event)">
-  <vdnd-virtual-scroll
-    [items]="tasks()"
-    [itemHeight]="48"
-    [containerHeight]="400"
-    [itemIdFn]="taskId"
-    [itemTemplate]="taskTpl"
-  />
-</div>
-```
-
-The scroller inherits the ID of its enclosing `vdndDroppable`. Use `vdndDroppable="tasks"` to name the list explicitly. To scroll from code, get the component with `viewChild(VirtualScrollContainerComponent)`.
-
 ## Page-level scroll
 
 When the list scrolls together with the page, headers and footers, the scroll container is an element you own. Mark it with `vdndScrollable` and render items with `<vdnd-virtual-content>` and `*vdndVirtualFor`. See [Page-level scrolling](/guide/features/page-scroll).
 
 ## Virtual viewport
 
-`<vdnd-virtual-viewport>` is a lower-level building block: a self-scrolling container for `*vdndVirtualFor` that positions all rows with a single transform. Children inherit `itemHeight` and `dynamicItemHeight` from it. For drag and drop, put `vdndDroppable` on the viewport, or on an element around it that takes the drops too, such as a board column with its header; `*vdndVirtualFor` inherits its ID.
+`<vdnd-virtual-viewport>` is the element that scrolls, and `*vdndVirtualFor` renders the visible rows in it. `<vdnd-sortable-list>` is made of the same two. Use them yourself when:
+
+- the drop target is larger than the list, such as a board column with its header
+- some rows have to [stay rendered](/guide/features/performance#keep-a-row-rendered) while they are out of view
+
+Put `vdndDroppable` on the viewport:
 
 ```angular-html
 <vdnd-virtual-viewport class="viewport" vdndDroppable [itemHeight]="48" (itemDrop)="onDrop($event)">
@@ -67,4 +49,17 @@ When the list scrolls together with the page, headers and footers, the scroll co
 </vdnd-virtual-viewport>
 ```
 
-Give the viewport a height with CSS (for example `.viewport { height: 400px; }`).
+Or put it on an element around the viewport, and all of that takes the drops:
+
+```angular-html
+<section class="column" vdndDroppable (itemDrop)="onDrop($event)">
+  <h2>To do</h2>
+  <vdnd-virtual-viewport class="viewport" [itemHeight]="48">
+    <ng-container *vdndVirtualFor="let task of tasks(); itemIdFn: taskId">
+      <div class="row" [vdndDraggable]="task.id">{{ task.title }}</div>
+    </ng-container>
+  </vdnd-virtual-viewport>
+</section>
+```
+
+Give the viewport a height with CSS (for example `.viewport { height: 400px; }`). `*vdndVirtualFor` takes the row height from the viewport, and the ID from the droppable.

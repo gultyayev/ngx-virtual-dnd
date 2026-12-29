@@ -26,13 +26,10 @@ export { KeyboardDragService } from './services/keyboard-drag.service';
 export { OverlayContainerService } from './services/overlay-container.service';
 
 // Components
-export { VirtualScrollContainerComponent } from './components/virtual-scroll-container.component';
-export type { VirtualScrollItemContext } from './components/virtual-scroll-container.component';
 export { VdndDragPreview } from './components/drag-preview.component';
 export type { DragPreviewContext } from './components/drag-preview.component';
 export { VdndPlaceholder } from './components/placeholder.component';
 export type { PlaceholderContext } from './components/placeholder.component';
-export { DragPlaceholderComponent } from './components/drag-placeholder.component';
 export { VdndSortableList } from './components/virtual-sortable-list.component';
 export { VdndVirtualViewport } from './components/virtual-viewport.component';
 export { VdndVirtualContent } from './components/virtual-content.component';

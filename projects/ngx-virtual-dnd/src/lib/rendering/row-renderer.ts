@@ -9,7 +9,7 @@ interface RowContext {
   index: number;
 }
 
-/** A row to render: its item's ID as its key, and what its template shows. */
+/** A row to render: its item's ID as its key, which no other has, and what its template shows. */
 export interface RowEntry<C> {
   readonly key: unknown;
   /** A view created for the row takes it as its own context, which later renders write to */
@@ -18,18 +18,16 @@ export interface RowEntry<C> {
 
 /** A rendered row: a view of the template and the key it renders. */
 export interface RenderedRow<C> {
-  key: unknown;
+  readonly key: unknown;
   readonly view: EmbeddedViewRef<C>;
 }
 
 /** What the renderer asks of the list that owns it. */
-export interface RowRendererHost<C> {
+export interface RowRendererHost {
   /** Slides displaced rows; a pooled row's animation is cancelled */
   readonly shiftAnimator: ShiftAnimator | null;
   /** The dragged element, if any: the row that holds it is never pooled */
   draggedElement(): HTMLElement | undefined;
-  /** Whether a row shows the dragged item, for a list that can tell without the element */
-  showsDraggedItem?(context: C): boolean;
 }
 
 /**
@@ -56,18 +54,6 @@ function firstInDocumentOrder(nodes: Node[]): Node | null {
   return first;
 }
 
-/** Copy the fields of `next` that differ into `context`. Returns whether any did. */
-function updateContext<C extends object>(context: C, next: C): boolean {
-  let changed = false;
-  for (const field in next) {
-    if (!Object.is(context[field], next[field])) {
-      context[field] = next[field];
-      changed = true;
-    }
-  }
-  return changed;
-}
-
 /** The root elements of a row's view (its other root nodes are text and comments). */
 export function rootElements(view: EmbeddedViewRef<unknown>): HTMLElement[] {
   return view.rootNodes.filter((node: Node): node is HTMLElement => node instanceof HTMLElement);
@@ -92,27 +78,23 @@ function measuredElement(view: EmbeddedViewRef<unknown>): HTMLElement | undefine
 }
 
 /**
- * The rows of a virtual list (`vdnd-virtual-scroll` or `*vdndVirtualFor`): a view of its template
- * per entry, keyed by item ID. Which rows those are, and their layout and measuring, is up to
- * the list. The renderer's rules:
+ * The rows of a virtual list (`*vdndVirtualFor`): a view of its template per entry, keyed by item
+ * ID. Which rows those are, and their layout and measuring, is up to the list. The renderer's
+ * rules:
  * - Identity: a row keeps its view (and the components in it) while its key stays rendered,
  *   as with `@for`. A new template renders every row anew.
- * - Duplicate keys: every entry renders, a view each (an entry takes the first view left for its
- *   key).
  * - Order: only the rows out of order move, around a longest increasing run that stays in place.
- * - Checks: only new, pooled and changed rows are checked, with `detectChanges()`:
- *   `markForCheck()` would mark every ancestor view up to the root too.
+ * - Checks: only the rows that come in are checked, with `detectChanges()`: `markForCheck()` would
+ *   mark every ancestor view up to the root too. What a row that stays shows changes only with the
+ *   list's inputs: in a check of the view the rows are in, which checks them all.
  * - Recycling: a row that leaves is destroyed, or pooled for a row that comes in. Never the
  *   dragged item's (destroying it cancels the drag) or one a leave animation keeps in the DOM.
  */
 export class RowRenderer<C extends RowContext> {
-  readonly #host: RowRendererHost<C>;
+  readonly #host: RowRendererHost;
 
   /** Rendered rows, in DOM order */
   #rows: RenderedRow<C>[] = [];
-
-  /** The entries the rendered rows show */
-  #entries: readonly RowEntry<C>[] | null = null;
 
   /** The template the rendered rows were created from */
   #template: TemplateRef<C> | null = null;
@@ -123,7 +105,7 @@ export class RowRenderer<C extends RowContext> {
   /** The placeholder while it renders among the rows */
   #placeholder: HTMLElement | null = null;
 
-  constructor(host: RowRendererHost<C>) {
+  constructor(host: RowRendererHost) {
     this.#host = host;
   }
 
@@ -136,21 +118,16 @@ export class RowRenderer<C extends RowContext> {
    * Give each entry a view of the template, in order: its own, one from the pool or a new one.
    * With `recycle`, the views of the rows that leave are pooled. With `viewCheckPending`, no row
    * is checked: the view the rows are in is checked later in this pass, and that checks them all.
-   *
-   * Returns whether there was anything to render: with the entries and template of the last render,
-   * as on a placeholder move, the rows stay as they are.
    */
   render(
     outlet: ViewContainerRef,
     template: TemplateRef<C> | null,
     entries: readonly RowEntry<C>[],
     { recycle, viewCheckPending }: { recycle: boolean; viewCheckPending: boolean },
-  ): boolean {
+  ): void {
     if (!recycle) {
       this.#destroyPool();
     }
-
-    if (entries === this.#entries && template === this.#template) return false;
 
     // A new template renders every row anew; without one there is no row (as ngTemplateOutlet)
     if (template !== this.#template) {
@@ -161,27 +138,23 @@ export class RowRenderer<C extends RowContext> {
       this.#destroyPool();
       this.#template = template;
     }
-    if (!template) return true;
+    if (!template) return;
 
-    // The last render's rows by key, in order: an entry takes the first one left for its key
-    const previous = new Map<unknown, RenderedRow<C>[]>();
+    // The last render's rows by key, until an entry takes them
+    const left = new Map<unknown, RenderedRow<C>>();
     for (const row of this.#rows) {
-      if (row.view.destroyed) continue;
-      const sameKey = previous.get(row.key);
-      if (sameKey) {
-        sameKey.push(row);
-      } else {
-        previous.set(row.key, [row]);
-      }
+      if (!row.view.destroyed) left.set(row.key, row);
     }
-    const rows = entries.map(({ key }) => previous.get(key)?.shift());
+    const rows = entries.map(({ key }) => {
+      const row = left.get(key);
+      left.delete(key);
+      return row;
+    });
 
     // Take out the rows that left, then keep in place the longest run of kept rows that is
     // already in order (their positions in the outlet, which now holds only kept rows)
-    for (const left of previous.values()) {
-      for (const { view } of left) {
-        this.#takeOut(outlet, view, recycle);
-      }
+    for (const { view } of left.values()) {
+      this.#takeOut(outlet, view, recycle);
     }
     const positions = new Map<unknown, number>();
     for (let i = 0; i < outlet.length; i++) {
@@ -194,7 +167,7 @@ export class RowRenderer<C extends RowContext> {
     // From the first row down, so each row goes right after the previous one, already in place.
     // Top down because hydration gives each view the outlet creates the first server-rendered
     // row left: created bottom up, the last row would take the first one's nodes.
-    const toCheck: EmbeddedViewRef<C>[] = [];
+    const cameIn: EmbeddedViewRef<C>[] = [];
     let previousView: EmbeddedViewRef<C> | null = null;
     try {
       for (let i = 0; i < entries.length; i++) {
@@ -204,21 +177,18 @@ export class RowRenderer<C extends RowContext> {
           if (!inPlace[i]) {
             moveViewAfter(outlet, row.view, previousView);
           }
-          if (updateContext(row.view.context, context)) {
-            toCheck.push(row.view);
-          }
+          Object.assign(row.view.context, context);
         } else {
           const index: number = previousView ? outlet.indexOf(previousView) + 1 : 0;
-          // A pooled view is checked whatever its context: nothing checked it while detached
           let view = this.#pool.pop();
           if (view) {
-            updateContext(view.context, context);
+            Object.assign(view.context, context);
             outlet.insert(view, index);
           } else {
             view = outlet.createEmbeddedView(template, context, index);
           }
           row = rows[i] = { key, view };
-          toCheck.push(view);
+          cameIn.push(view);
         }
         previousView = row.view;
       }
@@ -228,7 +198,7 @@ export class RowRenderer<C extends RowContext> {
       if (!viewCheckPending) {
         // Untracked: the signals the rows read must not become dependencies of the list's effect
         untracked(() => {
-          for (const view of toCheck) {
+          for (const view of cameIn) {
             view.detectChanges();
           }
         });
@@ -236,15 +206,6 @@ export class RowRenderer<C extends RowContext> {
     }
     while (this.#pool.length > MAX_POOLED_ROWS) {
       this.#pool.pop()!.destroy();
-    }
-    this.#entries = entries;
-    return true;
-  }
-
-  /** Give the rendered rows the keys of a new `itemIdFn`: they keep their views. */
-  rekey(keyOf: (context: C) => unknown): void {
-    for (const row of this.#rows) {
-      row.key = keyOf(row.view.context);
     }
   }
 
@@ -285,11 +246,11 @@ export class RowRenderer<C extends RowContext> {
     }
   }
 
-  /** The rows for the row measurer, each with the key `keyOf` gives it. */
-  *measurableRows(keyOf: (row: RenderedRow<C>) => unknown): Iterable<MeasurableRow> {
-    for (const row of this.#rows) {
-      const element = measuredElement(row.view);
-      if (element) yield [keyOf(row), element];
+  /** The rows for the row measurer, by their keys. */
+  *measurableRows(): Iterable<MeasurableRow> {
+    for (const { key, view } of this.#rows) {
+      const element = measuredElement(view);
+      if (element) yield [key, element];
     }
   }
 
@@ -348,12 +309,8 @@ export class RowRenderer<C extends RowContext> {
     this.#pool.push(view);
   }
 
-  /**
-   * Whether a row's view renders the dragged item: the list says so, or the view holds the dragged
-   * element (its draggable ID need not be the row's key or item ID).
-   */
+  /** Whether a row's view holds the dragged element. */
   #rendersDraggedItem(view: EmbeddedViewRef<C>): boolean {
-    if (this.#host.showsDraggedItem?.(view.context)) return true;
     const element = this.#host.draggedElement();
     return element !== undefined && view.rootNodes.some((node: Node) => node.contains(element));
   }

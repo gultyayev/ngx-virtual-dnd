@@ -32,8 +32,6 @@ export interface RowWindowSource {
   scrollTop: () => number;
   /** The height of the scroll container */
   viewportHeight: () => number;
-  /** The space the list keeps after its rows (a bottom scroll inset), if any */
-  spaceBelow?: () => number;
   /** Where the placeholder goes among the items, or -1 without one */
   placeholderIndex: () => number;
   /** The placeholder's height, only read while there is one */
@@ -73,7 +71,7 @@ export interface RowWindow {
 }
 
 /**
- * The range and gap math of `vdnd-virtual-scroll` and `*vdndVirtualFor`.
+ * The range and gap math of `*vdndVirtualFor`.
  *
  * The placeholder moves the rows after its slot down by its height, also when that slot is above
  * the rendered rows: in the flow it then renders before them all, and rows positioned absolutely
@@ -118,12 +116,11 @@ export function createRowWindow(source: RowWindowSource): RowWindow {
    * past where the scroll range now ends. Items that shrink to end above the scroll position (a
    * filter) leave it past the end until the browser lays the shorter list out and clamps it, and
    * the scroll event of that clamp comes a frame later: rendered for the old position, that frame
-   * shows no row. Scrolled into content after the rows (a footer), the rows in view are the last
-   * ones either way.
+   * shows no row. Scrolled into what comes after the rows (a footer, a bottom scroll inset), the
+   * rows in view are the last ones either way.
    */
   const clampedScrollTop = (): number => {
-    const spaceBelow = source.spaceBelow?.() ?? 0;
-    const maxScrollTop = rowsHeight() + spaceBelow - source.viewportHeight();
+    const maxScrollTop = rowsHeight() - source.viewportHeight();
     return Math.max(0, Math.min(source.scrollTop(), maxScrollTop));
   };
 

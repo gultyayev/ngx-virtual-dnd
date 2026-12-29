@@ -418,17 +418,12 @@ Why this works:
 
 ## Component Gotchas
 
-### Two Placeholder Components
+### Two Placeholders
 
-The library has **two different** placeholder-related components:
-
-| Component                  | Selector                | Key Class                        |
-| -------------------------- | ----------------------- | -------------------------------- |
-| `DragPlaceholderComponent` | `vdnd-drag-placeholder` | `.vdnd-drag-placeholder-visible` |
-| `VdndPlaceholder`          | `vdnd-placeholder`      | _(none relevant for tests)_      |
-
-Tests should use `.vdnd-drag-placeholder-visible` (documented public API) to
-locate the visible placeholder. Never mix selectors between these components.
+The lists render theirs as an empty `div` with the class
+`vdnd-drag-placeholder-visible` (documented public API): locate it by that class.
+`<vdnd-placeholder>` (`VdndPlaceholder`) is another one, which an app renders
+itself and no list uses. Never mix their selectors.
 
 ### Angular `@if` Component Tree Swaps
 

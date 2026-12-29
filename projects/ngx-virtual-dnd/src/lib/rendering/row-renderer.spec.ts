@@ -37,7 +37,13 @@ describe('RowRenderer', () => {
     rows().map(({ textContent }) => textContent?.trim() ?? null);
 
   /** Render a row per key, which it shows: recycled ones, unless told otherwise */
-  const render = (keys: string[], { recycle = true, template = host.template() } = {}): void => {
+  const render = (
+    keys: string[],
+    {
+      recycle = true,
+      template = host.template(),
+    }: { recycle?: boolean; template?: TemplateRef<LabelContext> | null } = {},
+  ): void => {
     const entries = keys.map((key, index) => ({ key, context: { $implicit: key, index } }));
     renderer.render(host.outlet(), template, entries, { recycle, viewCheckPending: false });
   };
@@ -61,15 +67,6 @@ describe('RowRenderer', () => {
     // The five rows that stayed and the ten spare ones
     expect(rows().length).toBe(30);
     expect(rows().filter((row) => rendered.includes(row)).length).toBe(15);
-  });
-
-  it('gives each of the rows that share a key its own view back', () => {
-    render(['a', 'a', 'b']);
-    const rendered = rows();
-
-    render(['b', 'a', 'a']);
-
-    expect(rows().map((row) => rendered.indexOf(row))).toEqual([2, 0, 1]);
   });
 
   // Removals, insertions and moves, the same ones in every run
@@ -129,6 +126,18 @@ describe('RowRenderer', () => {
     expect(labels()).toEqual(['a', 'b', 'c']);
   });
 
+  // An app can find its template only later, or take it away
+  it('has no rows without a template', () => {
+    render(['a', 'b']);
+
+    render(['a', 'b'], { template: null });
+
+    expect(rows()).toEqual([]);
+    expect([...renderer.measurableRows()]).toEqual([]);
+    render(['a', 'b']);
+    expect(labels()).toEqual(['a', 'b']);
+  });
+
   it('takes over the rows of a render that a failing row cut short', () => {
     const outlet = host.outlet();
     const create = outlet.createEmbeddedView.bind(outlet);
@@ -155,9 +164,9 @@ describe('RowRenderer', () => {
     vi.spyOn(renderer.rows[1].view, 'rootNodes', 'get').mockReturnValue([header, b]);
     b.setAttribute('data-draggable-id', 'b');
 
-    expect([...renderer.measurableRows(({ key }) => `${key}!`)]).toEqual([
-      ['a!', a],
-      ['b!', b],
+    expect([...renderer.measurableRows()]).toEqual([
+      ['a', a],
+      ['b', b],
     ]);
   });
 

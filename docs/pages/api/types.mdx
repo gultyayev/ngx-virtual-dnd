@@ -27,13 +27,6 @@ interface VdndAnimationConfig {
 ## Template contexts
 
 ```ts
-// <vdnd-virtual-scroll> itemTemplate
-interface VirtualScrollItemContext<T> {
-  $implicit: T;
-  index: number;
-  isSticky: boolean;
-}
-
 // *vdndVirtualFor, <vdnd-sortable-list> itemTemplate
 interface VirtualForContext<T> {
   $implicit: T;
