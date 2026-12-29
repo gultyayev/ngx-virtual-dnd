@@ -17,7 +17,7 @@ test.describe('Auto Scroll', () => {
   });
 
   test('should auto-scroll when dragging near bottom edge', async ({ page }) => {
-    const containerBox = await demoPage.list1VirtualScroll.boundingBox();
+    const containerBox = await demoPage.list1Container.boundingBox();
     if (!containerBox) throw new Error('Could not get the container bounding box');
 
     await demoPage.startDrag(demoPage.list1Items.first());
@@ -49,7 +49,7 @@ test.describe('Auto Scroll', () => {
       sourceBox = await demoPage.getLastVisibleItemBox('list1');
       expect(sourceBox).not.toBeNull();
     }).toPass({ timeout: 3000 });
-    const containerBox = await demoPage.list1VirtualScroll.boundingBox();
+    const containerBox = await demoPage.list1Container.boundingBox();
     if (!sourceBox || !containerBox) {
       throw new Error('Could not get source/container bounding boxes');
     }
@@ -73,7 +73,7 @@ test.describe('Auto Scroll', () => {
     await demoPage.startDrag(demoPage.list1Items.first());
 
     // Move near bottom edge
-    const containerBox = await demoPage.list1VirtualScroll.boundingBox();
+    const containerBox = await demoPage.list1Container.boundingBox();
     if (!containerBox) throw new Error('Could not get the container bounding box');
     const nearBottomX = containerBox.x + containerBox.width / 2;
     const nearBottomY = containerBox.y + containerBox.height - 25;
@@ -97,7 +97,7 @@ test.describe('Auto Scroll', () => {
   });
 
   test('should not scroll when cursor is not near edge', async ({ page }) => {
-    const containerBox = await demoPage.list1VirtualScroll.boundingBox();
+    const containerBox = await demoPage.list1Container.boundingBox();
     if (!containerBox) throw new Error('Could not get the container bounding box');
 
     await demoPage.startDrag(demoPage.list1Items.first());

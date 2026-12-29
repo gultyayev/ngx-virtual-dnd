@@ -93,7 +93,7 @@ test.describe('Drag and Drop', () => {
     }).toPass({ timeout: 2000 });
 
     const sourceBox = await sourceItem.boundingBox();
-    const targetBox = await demoPage.list2VirtualScroll.boundingBox();
+    const targetBox = await demoPage.list2Container.boundingBox();
     if (!sourceBox || !targetBox) {
       throw new Error('Could not get bounding boxes for rapid cross-list drag');
     }
@@ -121,8 +121,8 @@ test.describe('Drag and Drop', () => {
     const movedId = await demoPage.getItemId('list1', 0);
 
     const sourceItem = demoPage.list1Items.first();
-    await demoPage.list2VirtualScroll.scrollIntoViewIfNeeded();
-    const targetBox = await demoPage.list2VirtualScroll.boundingBox();
+    await demoPage.list2Container.scrollIntoViewIfNeeded();
+    const targetBox = await demoPage.list2Container.boundingBox();
     if (!targetBox) {
       throw new Error('Could not get the target list bounding box');
     }
@@ -145,8 +145,8 @@ test.describe('Drag and Drop', () => {
   });
 
   test('hit-tests a list where it is after it moved without resizing', async ({ page }) => {
-    await demoPage.list2VirtualScroll.scrollIntoViewIfNeeded();
-    const targetBox = (await demoPage.list2VirtualScroll.boundingBox())!;
+    await demoPage.list2Container.scrollIntoViewIfNeeded();
+    const targetBox = (await demoPage.list2Container.boundingBox())!;
     await demoPage.startDrag(demoPage.list1Items.first());
     // Let the drag's observers report the layout it started with
     await waitForFrames(page, 5);
@@ -181,7 +181,7 @@ test.describe('Drag and Drop - Simplified API Mode', () => {
     const movedId = await demoPage.getItemId('list1', 0);
     const list2Before = await demoPage.getItemIds('list2');
 
-    const targetContainer = demoPage.list2VirtualScroll;
+    const targetContainer = demoPage.list2Container;
     await targetContainer.scrollIntoViewIfNeeded();
     const targetBox = await targetContainer.boundingBox();
     if (!targetBox) {
@@ -229,8 +229,8 @@ test.describe('Drag and Drop - Simplified API Mode', () => {
       expect(await demoPage.getScrollTop('list2')).toBe(scrollAmount);
     }).toPass({ timeout: 2000 });
 
-    await demoPage.list2VirtualScroll.scrollIntoViewIfNeeded();
-    const targetBox = await demoPage.list2VirtualScroll.boundingBox();
+    await demoPage.list2Container.scrollIntoViewIfNeeded();
+    const targetBox = await demoPage.list2Container.boundingBox();
     if (!targetBox) {
       throw new Error('Could not get the target list bounding box');
     }
@@ -254,8 +254,8 @@ test.describe('Drag and Drop - Simplified API Mode', () => {
       expect(await demoPage.getScrollTop('list2')).toBe(scrollAmount);
     }).toPass({ timeout: 2000 });
 
-    await demoPage.list2VirtualScroll.scrollIntoViewIfNeeded();
-    const verifyBox = await demoPage.list2VirtualScroll.boundingBox();
+    await demoPage.list2Container.scrollIntoViewIfNeeded();
+    const verifyBox = await demoPage.list2Container.boundingBox();
     if (!verifyBox) throw new Error('Could not get list2 bounding box for verification');
 
     const verifyX = verifyBox.x + verifyBox.width / 2;
@@ -276,8 +276,8 @@ test.describe('Drag and Drop - Simplified API Mode', () => {
   test('should reorder item with autoscroll in simplified mode', async ({ page }) => {
     const [firstId, secondId] = await demoPage.getItemIds('list2');
 
-    await demoPage.list2VirtualScroll.scrollIntoViewIfNeeded();
-    const containerBox = await demoPage.list2VirtualScroll.boundingBox();
+    await demoPage.list2Container.scrollIntoViewIfNeeded();
+    const containerBox = await demoPage.list2Container.boundingBox();
     if (!containerBox) {
       throw new Error('Could not get container bounding box');
     }

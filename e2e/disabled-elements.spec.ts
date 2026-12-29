@@ -66,8 +66,8 @@ test.describe('Disabled Elements', () => {
       const draggedId = await demoPage.getItemId('list1', 0);
 
       const sourceItem = demoPage.list1Items.first();
-      await demoPage.list2VirtualScroll.scrollIntoViewIfNeeded();
-      const targetBox = await demoPage.list2VirtualScroll.boundingBox();
+      await demoPage.list2Container.scrollIntoViewIfNeeded();
+      const targetBox = await demoPage.list2Container.boundingBox();
       if (!targetBox) {
         throw new Error('Could not get the target list bounding box');
       }

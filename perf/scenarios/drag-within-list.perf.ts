@@ -19,7 +19,7 @@ test.describe('Drag Within List Performance', () => {
     await collector.init();
     await collector.setCpuThrottling(CPU_THROTTLE);
 
-    await perfPage.goto();
+    await perfPage.goto('/?api=simplified');
     await perfPage.setItemCount(ITEM_COUNT);
 
     const results: ScenarioMetrics[] = [];
@@ -27,7 +27,7 @@ test.describe('Drag Within List Performance', () => {
 
     for (let i = 0; i < totalRuns; i++) {
       // Reload page to get a clean state for each drag iteration
-      await perfPage.goto();
+      await perfPage.goto('/?api=simplified');
       await perfPage.setItemCount(ITEM_COUNT);
       await page.waitForTimeout(300);
 

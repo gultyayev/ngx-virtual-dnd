@@ -14,7 +14,7 @@ const CPU_THROTTLE = 4;
 const TARGET_INDEX = 4;
 
 /**
- * The other drag scenarios drag in `vdnd-virtual-scroll` lists. This one drags in a
+ * The other drag scenarios drag in `vdnd-sortable-list`s. This one drags in a
  * `vdnd-virtual-viewport` that renders its rows with `*vdndVirtualFor` (#93), crossing a few
  * rows so placeholder moves and cursor-only frames are both measured.
  */

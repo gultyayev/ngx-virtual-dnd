@@ -35,11 +35,12 @@ interface ContainerMetrics {
 async function getDriftSnapshot(page: Page, list: ListName): Promise<DriftSnapshot> {
   const droppableId = list === 'list1' ? 'list-1' : 'list-2';
   const { metrics, rawDragState } = await page.evaluate((id) => {
-    const el = document.querySelector(`[data-droppable-id="${id}"] [data-item-height]`);
-    if (!el) throw new Error(`No virtual scroll container in ${id}`);
+    const el = document.querySelector(`[data-droppable-id="${id}"]`);
+    if (!el) throw new Error(`No list ${id}`);
     const rect = el.getBoundingClientRect();
     const itemHeight = parseFloat(el.getAttribute('data-item-height') ?? '50');
-    const totalItems = parseInt(el.getAttribute('data-total-items') ?? '0', 10);
+    const count = document.querySelector(`[data-testid="${id}-count"]`)?.textContent;
+    const totalItems = parseInt(count ?? '0', 10);
     return {
       metrics: {
         rectTop: rect.top,
@@ -132,7 +133,7 @@ test.describe('Autoscroll Placeholder Drift', () => {
     demoPage = new DemoPage(page);
     // Item count defaults to 100 in the demo (50 per list)
     await demoPage.goto();
-    await demoPage.list1VirtualScroll.evaluate((el) =>
+    await demoPage.list1Container.evaluate((el) =>
       el.scrollIntoView({ block: 'center', inline: 'nearest' }),
     );
   });
@@ -144,7 +145,7 @@ test.describe('Autoscroll Placeholder Drift', () => {
     // default test timeout allows
     test.slow();
     // User's scenario: drag the first item of List 2 and autoscroll down
-    const containerBox = await demoPage.list2VirtualScroll.boundingBox();
+    const containerBox = await demoPage.list2Container.boundingBox();
     if (!containerBox) throw new Error('Could not get the container bounding box');
 
     await demoPage.startDrag(demoPage.list2Items.first());
@@ -153,7 +154,7 @@ test.describe('Autoscroll Placeholder Drift', () => {
     const nearBottomY = containerBox.y + containerBox.height - 15;
     await page.mouse.move(containerBox.x + 100, nearBottomY, { steps: 10 });
     await page.mouse.move(containerBox.x + 100, nearBottomY);
-    await waitForAutoscroll(demoPage.list2VirtualScroll, 'down', 1200);
+    await waitForAutoscroll(demoPage.list2Container, 'down', 1200);
 
     const snapshot = await waitForDriftSnapshot(
       page,
@@ -169,7 +170,7 @@ test.describe('Autoscroll Placeholder Drift', () => {
   test('placeholder should stay aligned with drag preview during autoscroll down', async ({
     page,
   }, testInfo) => {
-    const containerBox = await demoPage.list1VirtualScroll.boundingBox();
+    const containerBox = await demoPage.list1Container.boundingBox();
     if (!containerBox) throw new Error('Could not get the container bounding box');
 
     await demoPage.startDrag(demoPage.list1Items.first());
@@ -177,7 +178,7 @@ test.describe('Autoscroll Placeholder Drift', () => {
     const nearBottomY = containerBox.y + containerBox.height - 25;
     await page.mouse.move(containerBox.x + 100, nearBottomY, { steps: 10 });
     await page.mouse.move(containerBox.x + 100, nearBottomY);
-    await waitForAutoscroll(demoPage.list1VirtualScroll, 'down', 500);
+    await waitForAutoscroll(demoPage.list1Container, 'down', 500);
 
     const snapshot = await waitForDriftSnapshot(
       page,
@@ -196,7 +197,7 @@ test.describe('Autoscroll Placeholder Drift', () => {
     // Extended autoscroll to catch cumulative drift bugs. At a few frames per second (WebKit
     // under load) it takes longer than the default test timeout allows.
     test.slow();
-    const containerBox = await demoPage.list1VirtualScroll.boundingBox();
+    const containerBox = await demoPage.list1Container.boundingBox();
     if (!containerBox) throw new Error('Could not get the container bounding box');
 
     await demoPage.startDrag(demoPage.list1Items.first());
@@ -204,7 +205,7 @@ test.describe('Autoscroll Placeholder Drift', () => {
     const nearBottomY = containerBox.y + containerBox.height - 25;
     await page.mouse.move(containerBox.x + 100, nearBottomY, { steps: 10 });
     await page.mouse.move(containerBox.x + 100, nearBottomY);
-    await waitForAutoscroll(demoPage.list1VirtualScroll, 'down', 1500);
+    await waitForAutoscroll(demoPage.list1Container, 'down', 1500);
 
     const snapshot = await waitForDriftSnapshot(
       page,
@@ -227,7 +228,7 @@ test.describe('Autoscroll Placeholder Drift', () => {
       expect(await demoPage.getScrollTop('list1')).toBeGreaterThan(1500);
     }).toPass({ timeout: 2000 });
 
-    const containerBox = await demoPage.list1VirtualScroll.boundingBox();
+    const containerBox = await demoPage.list1Container.boundingBox();
     if (!containerBox) throw new Error('Could not get the container bounding box');
 
     let sourceBox: Box | null = null;
@@ -241,7 +242,7 @@ test.describe('Autoscroll Placeholder Drift', () => {
     const nearTopY = containerBox.y + 15;
     await page.mouse.move(containerBox.x + 100, nearTopY, { steps: 10 });
     await page.mouse.move(containerBox.x + 100, nearTopY);
-    await waitForAutoscroll(demoPage.list1VirtualScroll, 'up', 1000);
+    await waitForAutoscroll(demoPage.list1Container, 'up', 1000);
 
     const snapshot = await waitForDriftSnapshot(
       page,
@@ -259,7 +260,7 @@ test.describe('Autoscroll Placeholder Drift', () => {
     // than the default test timeout allows
     test.slow();
     // Boundary condition: autoscroll to the very end of the list
-    const containerBox = await demoPage.list1VirtualScroll.boundingBox();
+    const containerBox = await demoPage.list1Container.boundingBox();
     if (!containerBox) throw new Error('Could not get the container bounding box');
 
     await demoPage.startDrag(demoPage.list1Items.first());
@@ -267,7 +268,7 @@ test.describe('Autoscroll Placeholder Drift', () => {
     const nearBottomY = containerBox.y + containerBox.height - 20;
     await page.mouse.move(containerBox.x + 100, nearBottomY, { steps: 10 });
     await page.mouse.move(containerBox.x + 100, nearBottomY);
-    await waitForAutoscroll(demoPage.list1VirtualScroll, 'down', 'end');
+    await waitForAutoscroll(demoPage.list1Container, 'down', 'end');
 
     // At the end, the placeholder index matches the pointer exactly and stays in bounds
     const snapshot = await waitForDriftSnapshot(
@@ -291,7 +292,7 @@ test.describe('Autoscroll Placeholder Drift', () => {
     test.slow();
     // User-reported scenario: drag item to bottom, then to top, repeat several times
     // Drift should not accumulate with each cycle
-    const containerBox = await demoPage.list1VirtualScroll.boundingBox();
+    const containerBox = await demoPage.list1Container.boundingBox();
     if (!containerBox) throw new Error('Could not get the container bounding box');
 
     await demoPage.startDrag(demoPage.list1Items.first());
@@ -308,7 +309,7 @@ test.describe('Autoscroll Placeholder Drift', () => {
       const bottomStartScrollTop = await demoPage.getScrollTop('list1');
       await page.mouse.move(centerX, nearBottomY, { steps: 5 });
       await waitForAutoscroll(
-        demoPage.list1VirtualScroll,
+        demoPage.list1Container,
         'down',
         Math.max(bottomStartScrollTop + 300, 1000),
       );
@@ -316,7 +317,7 @@ test.describe('Autoscroll Placeholder Drift', () => {
 
       // Move to top, wait for autoscroll to go up
       await page.mouse.move(centerX, nearTopY, { steps: 5 });
-      await waitForAutoscroll(demoPage.list1VirtualScroll, 'up', bottomScroll - 300);
+      await waitForAutoscroll(demoPage.list1Container, 'up', bottomScroll - 300);
 
       cycleData.push({
         cycle: cycle + 1,
@@ -337,7 +338,7 @@ test.describe('Autoscroll Placeholder Drift', () => {
     );
 
     // The content height is intact (50 items * 50px; the dragged item still counts)
-    const scrollHeight = await demoPage.list1VirtualScroll.evaluate((el) => el.scrollHeight);
+    const scrollHeight = await demoPage.list1Container.evaluate((el) => el.scrollHeight);
     expect(scrollHeight).toBeGreaterThanOrEqual(2450);
     expect(scrollHeight).toBeLessThanOrEqual(2500);
     await expect(demoPage.list1Items.first()).toBeAttached();
@@ -352,7 +353,7 @@ test.describe('Autoscroll Placeholder Drift', () => {
   }, testInfo) => {
     test.slow();
     // More realistic test: slowly approach edges like a real user
-    const containerBox = await demoPage.list2VirtualScroll.boundingBox();
+    const containerBox = await demoPage.list2Container.boundingBox();
     if (!containerBox) throw new Error('Could not get the container bounding box');
 
     const start = await demoPage.startDrag(demoPage.list2Items.first());
@@ -372,7 +373,7 @@ test.describe('Autoscroll Placeholder Drift', () => {
       // Stay at bottom edge for autoscroll
       const bottomStartScroll = await demoPage.getScrollTop('list2');
       await page.mouse.move(start.x, bottomEdge - 15, { steps: 3 });
-      await waitForAutoscroll(demoPage.list2VirtualScroll, 'down', bottomStartScroll + 500);
+      await waitForAutoscroll(demoPage.list2Container, 'down', bottomStartScroll + 500);
 
       // Slowly approach top edge
       for (let y = bottomEdge - 15; y > topEdge + 15; y -= 20) {
@@ -383,7 +384,7 @@ test.describe('Autoscroll Placeholder Drift', () => {
       // Stay at top edge for autoscroll
       const topStartScroll = await demoPage.getScrollTop('list2');
       await page.mouse.move(start.x, topEdge + 15, { steps: 3 });
-      await waitForAutoscroll(demoPage.list2VirtualScroll, 'up', topStartScroll - 300);
+      await waitForAutoscroll(demoPage.list2Container, 'up', topStartScroll - 300);
       const driftSnapshot = await waitForDriftSnapshot(
         page,
         'list2',
@@ -404,7 +405,7 @@ test.describe('Autoscroll Placeholder Drift', () => {
     }, testInfo) => {
       // Catches Safari's hit-test caching: elementFromPoint results are only invalidated on
       // user scroll
-      const containerBox = await demoPage.list1VirtualScroll.boundingBox();
+      const containerBox = await demoPage.list1Container.boundingBox();
       if (!containerBox) throw new Error('Could not get the container bounding box');
 
       await demoPage.startDrag(demoPage.list1Items.first());
@@ -461,7 +462,7 @@ test.describe('Autoscroll Placeholder Drift', () => {
     await expect(demoPage.dragPreview).not.toBeVisible();
 
     // No gap at the bottom: scrollTop stays at (or near) the maximum
-    const metrics = await demoPage.list1VirtualScroll.evaluate((el) => ({
+    const metrics = await demoPage.list1Container.evaluate((el) => ({
       scrollTop: el.scrollTop,
       maxScroll: el.scrollHeight - el.clientHeight,
     }));

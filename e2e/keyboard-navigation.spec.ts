@@ -55,7 +55,7 @@ test.describe('Keyboard Navigation', () => {
     const scrollPositions = () =>
       page.evaluate(() => ({
         page: document.scrollingElement?.scrollTop ?? 0,
-        list: document.querySelector('[data-droppable-id="list-1"] [data-item-height]')?.scrollTop,
+        list: document.querySelector('[data-droppable-id="list-1"]')?.scrollTop,
       }));
     const before = await scrollPositions();
 

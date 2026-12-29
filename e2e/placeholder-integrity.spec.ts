@@ -18,7 +18,7 @@ test.describe('Placeholder Rendering Integrity', () => {
    * position is processed and rendered (exactly one placeholder, in `target`).
    */
   async function dragFirstItemOver(source: ListName, target: ListName): Promise<void> {
-    const targetBox = await demoPage.virtualScroll(target).boundingBox();
+    const targetBox = await demoPage.container(target).boundingBox();
     if (!targetBox) throw new Error('Could not get the target list bounding box');
 
     await demoPage.startDrag(demoPage.items(source).first());

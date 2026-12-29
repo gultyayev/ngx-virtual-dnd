@@ -14,7 +14,7 @@ test.describe('Constrain to Container', () => {
   test.beforeEach(async ({ page }) => {
     demoPage = new DemoPage(page);
     await demoPage.goto({ constrainToContainer: true });
-    await demoPage.list1VirtualScroll.evaluate((el) =>
+    await demoPage.list1Container.evaluate((el) =>
       el.scrollIntoView({ block: 'center', inline: 'nearest' }),
     );
   });
@@ -63,7 +63,7 @@ test.describe('Constrain to Container', () => {
 
   test('bottom drag stays in droppable and drop succeeds', async ({ page }) => {
     const expectedFirstId = await demoPage.getItemId('list1', 1);
-    const containerBox = await demoPage.list1VirtualScroll.boundingBox();
+    const containerBox = await demoPage.list1Container.boundingBox();
     if (!containerBox) {
       throw new Error('Could not get the container bounding box');
     }
@@ -95,7 +95,7 @@ test.describe('Constrain to Container', () => {
   });
 
   test('preview is pinned inside the container at its top boundary', async ({ page }) => {
-    const containerBox = await demoPage.list1VirtualScroll.boundingBox();
+    const containerBox = await demoPage.list1Container.boundingBox();
     if (!containerBox) {
       throw new Error('Could not get the container bounding box');
     }
@@ -120,7 +120,7 @@ test.describe('Constrain to Container', () => {
   });
 
   test('autoscroll works at both edges with constrainToContainer', async ({ page }) => {
-    const containerBox = await demoPage.list1VirtualScroll.boundingBox();
+    const containerBox = await demoPage.list1Container.boundingBox();
     if (!containerBox) throw new Error('Could not get container box');
 
     // Grab the first item near its bottom edge (non-trivial grabOffset.y)
@@ -167,7 +167,7 @@ test.describe('Constrain to Container', () => {
   });
 
   test('preview is pinned inside the container at its bottom boundary', async ({ page }) => {
-    const containerBox = await demoPage.list1VirtualScroll.boundingBox();
+    const containerBox = await demoPage.list1Container.boundingBox();
     if (!containerBox) {
       throw new Error('Could not get the container bounding box');
     }
@@ -213,7 +213,7 @@ for (const api of ['verbose', 'simplified'] as const) {
     });
 
     async function listBox(): Promise<{ x: number; y: number; width: number; height: number }> {
-      const box = await demoPage.list1VirtualScroll.boundingBox();
+      const box = await demoPage.list1Container.boundingBox();
       if (!box) throw new Error('Could not get the list bounding box');
       return box;
     }
@@ -229,7 +229,7 @@ for (const api of ['verbose', 'simplified'] as const) {
     async function rowBoxAt(offset: number): Promise<{ x: number; y: number; height: number }> {
       let box: { x: number; y: number; height: number } | null = null;
       await expect(async () => {
-        box = await demoPage.list1VirtualScroll.evaluate((list, rowOffset) => {
+        box = await demoPage.list1Container.evaluate((list, rowOffset) => {
           const listTop = list.getBoundingClientRect().top;
           for (const row of list.querySelectorAll('[data-draggable-id]')) {
             const rect = row.getBoundingClientRect();
@@ -250,10 +250,7 @@ for (const api of ['verbose', 'simplified'] as const) {
     ): Promise<{ placeholderIndex: number | null; scrollTop: number }> {
       return page.evaluate(() => {
         const raw = document.querySelector('[data-testid="drag-state-debug"]')?.textContent;
-        // The scroller of the simplified API's list is the droppable itself
-        const list = document.querySelector(
-          '[data-droppable-id="list-1"][data-item-height], [data-droppable-id="list-1"] [data-item-height]',
-        ) as HTMLElement | null;
+        const list = document.querySelector('[data-droppable-id="list-1"]');
         const state = raw ? (JSON.parse(raw) as { placeholderIndex: number | null }) : null;
         return {
           placeholderIndex: state?.placeholderIndex ?? null,

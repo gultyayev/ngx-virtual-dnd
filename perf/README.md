@@ -72,9 +72,9 @@ including the consumer row templates it renders.
 
 | Scenario                             | Page                           | Interaction                                                    |
 | ------------------------------------ | ------------------------------ | -------------------------------------------------------------- |
-| `scroll-2000-items`                  | `/`                            | Smooth-scroll a `vdnd-virtual-scroll` list                     |
-| `drag-within-list-1000`              | `/`                            | Drag within a `vdnd-virtual-scroll` list                       |
-| `drag-between-lists-autoscroll-1000` | `/`                            | Drag to the other list and hold at its edge (autoscroll)       |
+| `scroll-2000-items`                  | `/?api=simplified`             | Smooth-scroll a `vdnd-sortable-list`                           |
+| `drag-within-list-1000`              | `/?api=simplified`             | Drag within a `vdnd-sortable-list`                             |
+| `drag-between-lists-autoscroll-1000` | `/?api=simplified`             | Drag to the other list and hold at its edge (autoscroll)       |
 | `drag-within-virtual-for-list`       | `/virtual-viewport`            | Drag within a `vdnd-virtual-viewport` list (`*vdndVirtualFor`) |
 | `dynamic-height-scroll`              | `/dynamic-height`              | Smooth-scroll a dynamic-height `*vdndVirtualFor` list          |
 | `dynamic-height-long-list-scroll`    | `/dynamic-height?count=100000` | Scroll through rows never measured before                      |

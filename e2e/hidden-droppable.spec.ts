@@ -25,8 +25,8 @@ test.describe('visibility: hidden droppable', () => {
     await demoPage.goto();
     list2Card = page.getByTestId('list-2-card');
 
-    await demoPage.list2VirtualScroll.scrollIntoViewIfNeeded();
-    const box = await demoPage.list2VirtualScroll.boundingBox();
+    await demoPage.list2Container.scrollIntoViewIfNeeded();
+    const box = await demoPage.list2Container.boundingBox();
     if (!box) {
       throw new Error('Could not get the List 2 bounding box');
     }

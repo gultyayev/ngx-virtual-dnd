@@ -123,12 +123,11 @@ export class PerfPage {
   }
 
   /**
-   * Get bounding box of a virtual scroll container.
+   * Get bounding box of a list.
    */
   async getContainerBox(list: 'list1' | 'list2') {
     const droppableId = list === 'list1' ? 'list-1' : 'list-2';
-    const container = this.page.locator(`[data-droppable-id="${droppableId}"] vdnd-virtual-scroll`);
-    return container.boundingBox();
+    return this.page.locator(`[data-droppable-id="${droppableId}"]`).boundingBox();
   }
 
   /**
@@ -148,9 +147,7 @@ export class PerfPage {
   async resetScrollPositions(): Promise<void> {
     for (const id of ['list-1', 'list-2']) {
       await this.page.evaluate((droppableId) => {
-        const el = document.querySelector(
-          `[data-droppable-id="${droppableId}"] vdnd-virtual-scroll`,
-        ) as HTMLElement;
+        const el = document.querySelector(`[data-droppable-id="${droppableId}"]`);
         if (el) el.scrollTop = 0;
       }, id);
     }

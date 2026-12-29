@@ -183,9 +183,7 @@ test.describe('Drop animation', () => {
     const draggedId = (await demoPage.getItemId('list1', 0))!;
     await expect(async () => {
       await demoPage.scrollList('list2', 1_000_000);
-      const max = await demoPage.list2VirtualScroll.evaluate(
-        (el) => el.scrollHeight - el.clientHeight,
-      );
+      const max = await demoPage.list2Container.evaluate((el) => el.scrollHeight - el.clientHeight);
       expect(max).toBeGreaterThan(0);
       expect(await demoPage.getScrollTop('list2')).toBe(max);
     }).toPass({ timeout: 2000 });
@@ -197,7 +195,7 @@ test.describe('Drop animation', () => {
     const dropped = demoPage.list2Container.locator(`[data-draggable-id="${draggedId}"]`);
     await expect(demoPage.dropGhost).toBeVisible();
     const droppedBox = (await dropped.boundingBox())!;
-    const listBox = (await demoPage.list2VirtualScroll.boundingBox())!;
+    const listBox = (await demoPage.list2Container.boundingBox())!;
     expect(droppedBox.y).toBeGreaterThanOrEqual(listBox.y - 1);
     expect(droppedBox.y + droppedBox.height).toBeLessThanOrEqual(listBox.y + listBox.height + 1);
     expectSameBox(await boxAt(demoPage.dropGhost, 1), droppedBox);

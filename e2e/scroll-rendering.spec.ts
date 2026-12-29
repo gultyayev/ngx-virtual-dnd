@@ -22,7 +22,7 @@ function listLocator(page: Page, list: List) {
   );
 }
 
-/** The docs' Quick start: 48px rows, overscan 3 (144px), a fixed containerHeight */
+/** The docs' Quick start: 48px rows, overscan 3 (144px) */
 const SORTABLE_LIST: List = {
   name: 'vdnd-sortable-list',
   path: '/examples/quick-start',
@@ -176,7 +176,7 @@ test.describe('Showing and resizing', () => {
     });
   }
 
-  test('vdnd-virtual-scroll paints the rows its items end with, in the frame they shrink', async ({
+  test('vdnd-virtual-viewport paints the rows its items end with, in the frame they shrink', async ({
     page,
   }) => {
     // Scrolled to 40,000px of 1,000 items, the main demo regenerates 50: they end far above the

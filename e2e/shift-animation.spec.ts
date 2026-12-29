@@ -97,7 +97,7 @@ test.describe('Shift animation', () => {
     const demoPage = new DemoPage(page);
     await demoPage.goto({ shiftAnimation: SHIFT_MS });
     const secondItem = demoPage.list1Items.nth(1);
-    const scroll = demoPage.list1VirtualScroll;
+    const scroll = demoPage.list1Container;
     const itemHeight = 50;
     const initialTop = await contentTop(secondItem, scroll);
 
@@ -130,7 +130,7 @@ test.describe('Shift animation', () => {
     const demoPage = new DemoPage(page);
     await demoPage.goto({ shiftAnimation: SHIFT_MS });
     const secondItem = demoPage.list1Items.nth(1);
-    const scroll = demoPage.list1VirtualScroll;
+    const scroll = demoPage.list1Container;
     const initialTop = await contentTop(secondItem, scroll);
 
     await demoPage.startKeyboardDrag('list1', 0);
@@ -191,7 +191,7 @@ test.describe('Shift animation', () => {
     const demoPage = new DemoPage(page);
     await demoPage.goto({ shiftAnimation: SHIFT_MS });
     const secondItem = demoPage.list1Items.nth(1);
-    const scroll = demoPage.list1VirtualScroll;
+    const scroll = demoPage.list1Container;
     const itemHeight = 50;
     // Same box as without it, but an offset applied after it would point the other way.
     await secondItem.evaluate((el) => (el.style.transform = 'rotate(180deg)'));
@@ -215,7 +215,7 @@ test.describe('Shift animation', () => {
     const demoPage = new DemoPage(page);
     await demoPage.goto({ shiftAnimation: SHIFT_MS });
     const secondItem = demoPage.list1Items.nth(1);
-    const scroll = demoPage.list1VirtualScroll;
+    const scroll = demoPage.list1Container;
     const itemHeight = 50;
     await secondItem.evaluate((el) => (el.style.translate = '8px 0px'));
     const initialTop = await contentTop(secondItem, scroll);
@@ -255,7 +255,7 @@ test.describe('Shift animation', () => {
     await demoPage.list1Container.evaluate((el) =>
       el.getAnimations({ subtree: true }).forEach((animation) => animation.finish()),
     );
-    const scroll = demoPage.list1VirtualScroll;
+    const scroll = demoPage.list1Container;
     const firstTop = await contentTop(demoPage.list1Items.nth(0), scroll);
     expect((await contentTop(displaced, scroll)) - firstTop).toBeCloseTo(100, 0);
   });
@@ -310,7 +310,7 @@ test.describe('Shift animation', () => {
       ).toBe(true);
 
       await demoPage.startDrag(box);
-      const targetBox = (await demoPage.list2VirtualScroll.boundingBox())!;
+      const targetBox = (await demoPage.list2Container.boundingBox())!;
       const targetX = targetBox.x + targetBox.width / 2;
       const targetY = targetBox.y + 25;
       await page.mouse.move(targetX, targetY, { steps: 10 });

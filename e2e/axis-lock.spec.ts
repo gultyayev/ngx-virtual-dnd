@@ -116,7 +116,7 @@ test.describe('Axis Lock', () => {
 
     const sourceItem = demoPage.list1Items.first();
     const sourceBox = await sourceItem.boundingBox();
-    const list2Box = await demoPage.list2VirtualScroll.boundingBox();
+    const list2Box = await demoPage.list2Container.boundingBox();
     if (!sourceBox || !list2Box) throw new Error('Could not get bounding boxes');
 
     // Start dragging from list1
@@ -144,10 +144,10 @@ test.describe('Axis Lock', () => {
   }) => {
     await demoPage.goto({ lockAxis: 'y' });
 
-    await demoPage.list1VirtualScroll.scrollIntoViewIfNeeded();
-    await demoPage.list2VirtualScroll.scrollIntoViewIfNeeded();
+    await demoPage.list1Container.scrollIntoViewIfNeeded();
+    await demoPage.list2Container.scrollIntoViewIfNeeded();
 
-    const list2Box = await demoPage.list2VirtualScroll.boundingBox();
+    const list2Box = await demoPage.list2Container.boundingBox();
     if (!list2Box) throw new Error('Could not get list2 bounding box');
 
     const findSourceItemWithinList2Y = async () => {

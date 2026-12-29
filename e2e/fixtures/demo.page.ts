@@ -44,8 +44,6 @@ export class DemoPage {
   readonly dragPreview: Locator;
   /** The preview while it plays the drop animation (after the drag has ended) */
   readonly dropGhost: Locator;
-  readonly list1VirtualScroll: Locator;
-  readonly list2VirtualScroll: Locator;
   readonly settingsCollapse: Locator;
   readonly lockAxisSelect: Locator;
   readonly placeholder: Locator;
@@ -54,16 +52,9 @@ export class DemoPage {
 
   constructor(page: Page) {
     this.page = page;
+    // Each scrolls its own rows
     this.list1Container = page.locator('[data-droppable-id="list-1"]');
     this.list2Container = page.locator('[data-droppable-id="list-2"]');
-    // The verbose lists have their scroll element inside; a vdnd-sortable-list is it itself
-    const scroller = page.locator('[data-item-height]');
-    this.list1VirtualScroll = this.list1Container
-      .locator(scroller)
-      .or(this.list1Container.and(scroller));
-    this.list2VirtualScroll = this.list2Container
-      .locator(scroller)
-      .or(this.list2Container.and(scroller));
     this.list1Items = this.list1Container.locator('[data-draggable-id]');
     this.list2Items = this.list2Container.locator('[data-draggable-id]');
     // Use data-testid for library components (stable selectors)
@@ -113,8 +104,8 @@ export class DemoPage {
     // Items can be visible before the virtual scroll computes its content height.
     // Verify BOTH scroll areas are ready (scrollHeight > containerHeight of 400px).
     await expect(async () => {
-      const h1 = await this.list1VirtualScroll.evaluate((el) => el.scrollHeight);
-      const h2 = await this.list2VirtualScroll.evaluate((el) => el.scrollHeight);
+      const h1 = await this.list1Container.evaluate((el) => el.scrollHeight);
+      const h2 = await this.list2Container.evaluate((el) => el.scrollHeight);
       expect(h1).toBeGreaterThan(400);
       expect(h2).toBeGreaterThan(400);
     }).toPass({ timeout: 2000 });
@@ -126,10 +117,6 @@ export class DemoPage {
 
   container(list: ListName): Locator {
     return list === 'list1' ? this.list1Container : this.list2Container;
-  }
-
-  virtualScroll(list: ListName): Locator {
-    return list === 'list1' ? this.list1VirtualScroll : this.list2VirtualScroll;
   }
 
   /**
@@ -157,7 +144,7 @@ export class DemoPage {
    * scroll content), or null when it is not rendered. Works wherever the list is scrolled.
    */
   async getRenderedIndexOf(list: ListName, id: string): Promise<number | null> {
-    return this.virtualScroll(list).evaluate((container, draggableId) => {
+    return this.container(list).evaluate((container, draggableId) => {
       const item = container.querySelector(`[data-draggable-id="${draggableId}"]`);
       if (!item) return null;
       const itemHeight = Number(container.getAttribute('data-item-height'));
@@ -174,7 +161,7 @@ export class DemoPage {
    * or bottom), which a virtual list must maintain after scrolling or resizing.
    */
   async coversVisibleArea(list: ListName): Promise<boolean> {
-    return this.virtualScroll(list).evaluate((container) => {
+    return this.container(list).evaluate((container) => {
       const view = container.getBoundingClientRect();
       const rects = Array.from(container.querySelectorAll('[data-draggable-id]'))
         .map((item) => item.getBoundingClientRect())
@@ -189,7 +176,7 @@ export class DemoPage {
 
   /** Whether the visible placeholder lies fully inside the list's visible scroll area. */
   async isPlaceholderInView(list: ListName): Promise<boolean> {
-    return this.virtualScroll(list).evaluate((container) => {
+    return this.container(list).evaluate((container) => {
       const placeholder = container.querySelector('.vdnd-drag-placeholder-visible');
       if (!placeholder) return false;
       const rect = placeholder.getBoundingClientRect();
@@ -230,7 +217,7 @@ export class DemoPage {
    * viewport, clipped to its visible part (a safe grab point after programmatic scrolling).
    */
   async getLastVisibleItemBox(list: ListName): Promise<Box | null> {
-    return this.virtualScroll(list).evaluate((container) => {
+    return this.container(list).evaluate((container) => {
       const containerRect = container.getBoundingClientRect();
       const viewportBottom = window.innerHeight;
       let lastVisible: { x: number; y: number; width: number; height: number } | null = null;
@@ -254,7 +241,7 @@ export class DemoPage {
     targetIndex: number,
   ): Promise<void> {
     const sourceItem = this.items(sourceList).nth(itemIndex);
-    const targetContainer = this.virtualScroll(targetList);
+    const targetContainer = this.container(targetList);
 
     await sourceItem.scrollIntoViewIfNeeded();
     await targetContainer.scrollIntoViewIfNeeded();
@@ -315,14 +302,14 @@ export class DemoPage {
   }
 
   async scrollList(list: ListName, scrollTop: number): Promise<void> {
-    await this.virtualScroll(list).evaluate((el, top) => {
+    await this.container(list).evaluate((el, top) => {
       el.scrollTop = top;
       el.dispatchEvent(new Event('scroll'));
     }, scrollTop);
   }
 
   async getScrollTop(list: ListName): Promise<number> {
-    return this.virtualScroll(list).evaluate((el) => el.scrollTop);
+    return this.container(list).evaluate((el) => el.scrollTop);
   }
 
   /** Change the lock axis at runtime through the settings panel. */
@@ -368,7 +355,7 @@ export class DemoPage {
   async getRenderedItemsWithContent(
     list: ListName,
   ): Promise<{ text: string; tagName: string; isPlaceholder: boolean }[]> {
-    return this.virtualScroll(list).evaluate((el) => {
+    return this.container(list).evaluate((el) => {
       const elements = el.querySelectorAll(
         '[data-draggable-id]:not([style*="display: none"]), vdnd-drag-placeholder',
       );

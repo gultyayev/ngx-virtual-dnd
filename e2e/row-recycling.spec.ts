@@ -14,7 +14,7 @@ for (const api of ['verbose', 'simplified'] as const) {
 
     /** Tag the row elements rendered now, to recognize them after a scroll */
     async function tagRenderedRows(list: ListName): Promise<number> {
-      return demoPage.virtualScroll(list).evaluate((container) => {
+      return demoPage.container(list).evaluate((container) => {
         const rows = Array.from(container.querySelectorAll('[data-draggable-id]'));
         rows.forEach((row) => row.setAttribute('data-test-tagged', ''));
         return rows.length;
@@ -32,7 +32,7 @@ for (const api of ['verbose', 'simplified'] as const) {
 
     /** ID of a tagged row (so a recycled one, after a scroll) fully in the list's visible area */
     async function visibleTaggedRowId(list: ListName): Promise<string> {
-      const id = await demoPage.virtualScroll(list).evaluate((container) => {
+      const id = await demoPage.container(list).evaluate((container) => {
         const view = container.getBoundingClientRect();
         const row = Array.from(container.querySelectorAll('[data-test-tagged]')).find((element) => {
           const rect = element.getBoundingClientRect();
@@ -174,7 +174,7 @@ test.describe('Row recycling during the drop animation', () => {
 
 /** IDs of the rows of list1 that an animation to `opacity: 0` hides */
 async function hiddenRowIds(demoPage: DemoPage): Promise<string[]> {
-  return demoPage.virtualScroll('list1').evaluate((container) =>
+  return demoPage.container('list1').evaluate((container) =>
     Array.from(container.querySelectorAll('[data-draggable-id]'))
       .filter((row) =>
         row

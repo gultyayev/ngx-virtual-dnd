@@ -675,19 +675,10 @@ select.input {
   font-variant-numeric: tabular-nums;
 }
 
-/* Droppable body. No padding, so the droppable's bounds match the inner scroller exactly
-   (constrain-to-container clamps against these bounds); the margin gives the first and last
-   rows the card's breathing room outside the droppable. Row insets come from the rows
-   themselves, keeping the itemHeight math intact. */
+/* Droppable body. The margin gives the first and last rows the card's breathing room outside the
+   droppable. Row insets come from the rows themselves, keeping the itemHeight math intact. */
 .list {
   margin: 8px 0;
-}
-.virtual-scroll-container {
-  display: block;
-  height: 400px;
-  overflow-y: auto;
-  overflow-x: hidden;
-  background: transparent;
 }
 .empty {
   min-height: 120px;

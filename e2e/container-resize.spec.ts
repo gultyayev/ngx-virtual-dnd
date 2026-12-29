@@ -16,10 +16,10 @@ test.describe('Container Resize', () => {
   });
 
   async function setListHeight(height: number): Promise<void> {
-    await demoPage.list1VirtualScroll.evaluate((el, h) => {
+    await demoPage.list1Container.evaluate((el, h) => {
       el.style.height = `${h}px`;
     }, height);
-    await poll(async () => (await demoPage.list1VirtualScroll.boundingBox())?.height).toBe(height);
+    await poll(async () => (await demoPage.list1Container.boundingBox())?.height).toBe(height);
   }
 
   test('should render more items when the container grows', async () => {
@@ -75,7 +75,7 @@ test.describe('Container Resize', () => {
     await setListHeight(500);
 
     // Continue the drag and drop
-    const targetBox = await demoPage.list2VirtualScroll.boundingBox();
+    const targetBox = await demoPage.list2Container.boundingBox();
     if (!targetBox) throw new Error('Could not get the target list bounding box');
     const targetX = targetBox.x + targetBox.width / 2;
     const targetY = Math.min(targetBox.y + 25, targetBox.y + targetBox.height - 10);
@@ -92,7 +92,7 @@ test.describe('Container Resize', () => {
   });
 
   test('should render correctly after multiple rapid resizes', async ({ page }) => {
-    const container = demoPage.list1VirtualScroll;
+    const container = demoPage.list1Container;
 
     for (const height of [300, 500, 200, 600, 900]) {
       await container.evaluate((el, h) => {

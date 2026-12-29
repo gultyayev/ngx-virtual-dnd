@@ -55,9 +55,7 @@ test.describe('Drop Position Accuracy', () => {
       let bottom = 0;
       await expect(async () => {
         await demoPage.scrollList(list, 1_000_000);
-        bottom = await demoPage
-          .virtualScroll(list)
-          .evaluate((el) => el.scrollHeight - el.clientHeight);
+        bottom = await demoPage.container(list).evaluate((el) => el.scrollHeight - el.clientHeight);
         expect(bottom).toBeGreaterThan(0);
         expect(await demoPage.getScrollTop(list)).toBe(bottom);
       }).toPass({ timeout: 2000 });
@@ -66,7 +64,7 @@ test.describe('Drop Position Accuracy', () => {
 
     /** Top and bottom of an element of list2, relative to its visible scroll area. */
     const rectInList2 = (selector: string): Promise<{ top: number; bottom: number } | null> =>
-      demoPage.list2VirtualScroll.evaluate((container, sel) => {
+      demoPage.list2Container.evaluate((container, sel) => {
         const element = container.querySelector(sel);
         if (!element) return null;
         const rect = element.getBoundingClientRect();
@@ -84,7 +82,7 @@ test.describe('Drop Position Accuracy', () => {
       const source = demoPage.list1Items.first();
       const movedId = (await source.getAttribute('data-draggable-id')) ?? '';
       await demoPage.startDrag(source);
-      const view = await demoPage.list2VirtualScroll.boundingBox();
+      const view = await demoPage.list2Container.boundingBox();
       if (!view) throw new Error('Could not get the list2 bounding box');
       const x = view.x + view.width / 2;
       const y = view.y + offsetY(view.height);
@@ -130,7 +128,7 @@ test.describe('Drop Position Accuracy', () => {
 
       // Scrolled by exactly the new row's height
       expect(await demoPage.getScrollTop('list2')).toBe(bottom + 50);
-      const viewHeight = await demoPage.list2VirtualScroll.evaluate((el) => el.clientHeight);
+      const viewHeight = await demoPage.list2Container.evaluate((el) => el.clientHeight);
       const dropped = await rectInList2(`[data-draggable-id="${movedId}"]`);
       expect(dropped).not.toBeNull();
       expect(dropped!.top).toBeGreaterThanOrEqual(-1);

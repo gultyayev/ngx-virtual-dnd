@@ -11,9 +11,9 @@ import { poll } from './fixtures/polling';
  */
 const CONTAINERS = [
   {
-    name: 'vdnd-virtual-scroll',
-    url: '/',
-    scroller: '[data-droppable-id="list-1"] [data-item-height]',
+    name: 'vdnd-sortable-list',
+    url: '/?api=simplified',
+    scroller: '[data-droppable-id="list-1"]',
   },
   {
     name: 'vdndScrollable',

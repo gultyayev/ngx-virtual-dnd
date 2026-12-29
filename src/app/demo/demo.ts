@@ -7,7 +7,7 @@ import {
   signal,
   viewChildren,
 } from '@angular/core';
-import { JsonPipe } from '@angular/common';
+import { JsonPipe, NgTemplateOutlet } from '@angular/common';
 import { ActivatedRoute, ParamMap } from '@angular/router';
 import {
   applyMove,
@@ -22,7 +22,8 @@ import {
   VdndDroppable,
   VdndGroup,
   VdndSortableList,
-  VirtualScrollContainerComponent,
+  VdndVirtualFor,
+  VdndVirtualViewport,
 } from 'ngx-virtual-dnd';
 import { TopBarComponent } from '../top-bar/top-bar';
 import {
@@ -71,13 +72,15 @@ interface DemoSettings {
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     JsonPipe,
+    NgTemplateOutlet,
     TopBarComponent,
     VdndDragPreview,
     VdndDraggable,
     VdndDroppable,
     VdndGroup,
-    VirtualScrollContainerComponent,
     VdndSortableList,
+    VdndVirtualFor,
+    VdndVirtualViewport,
   ],
   templateUrl: './demo.html',
   styleUrl: './demo.scss',

@@ -452,8 +452,8 @@ Then verify functional readiness by checking `scrollHeight`:
 await expect(this.list1Items.first()).toBeVisible();
 // Items visible but virtual scroll may not have computed content height yet
 await expect(async () => {
-  const h1 = await list1VirtualScroll.evaluate((el) => el.scrollHeight);
-  const h2 = await list2VirtualScroll.evaluate((el) => el.scrollHeight);
+  const h1 = await list1Container.evaluate((el) => el.scrollHeight);
+  const h2 = await list2Container.evaluate((el) => el.scrollHeight);
   expect(h1).toBeGreaterThan(400);
   expect(h2).toBeGreaterThan(400);
 }).toPass({ timeout: 2000 });

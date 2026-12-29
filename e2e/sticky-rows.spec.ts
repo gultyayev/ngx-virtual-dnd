@@ -24,11 +24,11 @@ test.describe('Sticky rows', () => {
     await row.evaluate((el) => Object.assign(el.style, { position: 'relative', left: '3px' }));
     await demo.startKeyboardDrag('list1', 1);
     await expect(demo.dragPreview).toBeVisible();
-    await demo.list1VirtualScroll.evaluate((el) => (el.scrollTop = el.scrollHeight));
+    await demo.list1Container.evaluate((el) => (el.scrollTop = el.scrollHeight));
     await expect(demo.list1Container.locator('[data-draggable-id="list1-49"]')).toBeVisible();
     const position = () => row.evaluate((el) => [el.style.position, el.style.left]);
     expect(await position()).toEqual(['relative', '3px']);
-    await demo.list1VirtualScroll.evaluate((el) => (el.scrollTop = 0));
+    await demo.list1Container.evaluate((el) => (el.scrollTop = 0));
     await expect(demo.list1Container.locator('[data-draggable-id="list1-0"]')).toBeVisible();
     await demo.keyboardCancel();
     await expect(row).toBeVisible();
@@ -45,14 +45,14 @@ test.describe('Sticky rows', () => {
       Object.assign(el.style, { position: 'relative', left: '3px', right: 'auto' });
       el.style.setProperty('top', '1px', 'important');
     });
-    await demo.list1VirtualScroll.evaluate((el) => (el.scrollTop = el.scrollHeight));
+    await demo.list1Container.evaluate((el) => (el.scrollTop = el.scrollHeight));
     await expect(demo.list1Container.locator('[data-draggable-id="list1-49"]')).toBeVisible();
     await row.evaluate((el) => {
       el.style.opacity = '0.5';
       // A newer app binding must survive the return to normal flow.
       el.style.right = '6px';
     });
-    await demo.list1VirtualScroll.evaluate((el) => (el.scrollTop = 0));
+    await demo.list1Container.evaluate((el) => (el.scrollTop = 0));
     await expect(demo.list1Container.locator('[data-draggable-id="list1-0"]')).toBeVisible();
     expect(
       await row.evaluate(({ style }) => [
@@ -72,7 +72,7 @@ test.describe('Sticky rows', () => {
   }) => {
     const demo = new DemoPage(page);
     await demo.goto({ sticky: 'list1-2' });
-    const scroller = demo.list1VirtualScroll;
+    const scroller = demo.list1Container;
     const sticky = demo.list1Container.locator('[data-draggable-id="list1-2"]');
     await sticky.evaluate((row) => (row.dataset['kept'] = 'true'));
 
@@ -109,7 +109,7 @@ test.describe('Sticky rows', () => {
 
     // In steps, so the row leaves while those below it stay rendered
     for (let index = 2; index <= 16; index += 2) {
-      await demo.list1VirtualScroll.evaluate((el, top) => (el.scrollTop = top), index * 50);
+      await demo.list1Container.evaluate((el, top) => (el.scrollTop = top), index * 50);
       await expect(
         demo.list1Container.locator(`[data-draggable-id="list1-${index}"]`),
       ).toBeInViewport();

@@ -4,6 +4,11 @@
   display: block;
 }
 
+/* Each list is one element: it scrolls its rows and takes the drops. */
+.list {
+  height: 400px;
+}
+
 /* vd-panel__chev: points down while the panel is open, right while it is closed. */
 .chev {
   display: grid;

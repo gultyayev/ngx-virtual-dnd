@@ -8,10 +8,10 @@ import {
   VdndDroppable,
   VdndGroup,
   VdndScrollable,
+  VdndSortableList,
   VdndVirtualContent,
   VdndVirtualFor,
   VdndVirtualViewport,
-  VirtualScrollContainerComponent,
 } from 'ngx-virtual-dnd';
 import { DragStateDebugComponent } from '../drag-state-debug/drag-state-debug';
 
@@ -25,7 +25,7 @@ const createRows = (list: string, count: number, height: (index: number) => numb
 
 /**
  * E2E fixture for a card several rows tall dragged into lists of short rows, one of each kind:
- * `fixed` and `dynamic` (a `vdnd-virtual-scroll`), `viewport`, `footer` (a viewport with a footer
+ * `fixed` and `dynamic` (a `vdnd-sortable-list`), `viewport`, `footer` (a viewport with a footer
  * below it, both inside the droppable), and `page` (page scroll, with content below the list).
  * `?rows=3` makes them short enough not to scroll. In a fixed-height list, a card becomes a row
  * like the others.
@@ -40,9 +40,9 @@ const createRows = (list: string, count: number, height: (index: number) => numb
     VdndDragPreview,
     DragStateDebugComponent,
     VdndScrollable,
+    VdndSortableList,
     VdndVirtualContent,
     VdndVirtualFor,
-    VirtualScrollContainerComponent,
     VdndVirtualViewport,
   ],
   template: `
@@ -55,17 +55,16 @@ const createRows = (list: string, count: number, height: (index: number) => numb
         }
       </div>
 
-      <div class="tc-list" vdndDroppable="fixed" (itemDrop)="onDrop($event)">
-        <vdnd-virtual-scroll
-          data-scroller="fixed"
-          droppableId="fixed"
-          [items]="fixed()"
-          [itemHeight]="50"
-          [containerHeight]="300"
-          [itemIdFn]="idOf"
-          [itemTemplate]="fixedRow"
-        />
-      </div>
+      <vdnd-sortable-list
+        class="tc-list tc-viewport"
+        data-scroller="fixed"
+        droppableId="fixed"
+        [items]="fixed()"
+        [itemHeight]="50"
+        [itemIdFn]="idOf"
+        [itemTemplate]="fixedRow"
+        (itemDrop)="onDrop($event)"
+      />
 
       <div class="tc-list" vdndDroppable="footer" (itemDrop)="onDrop($event)">
         <vdnd-virtual-viewport class="tc-viewport" data-scroller="footer" [itemHeight]="50">
@@ -76,18 +75,17 @@ const createRows = (list: string, count: number, height: (index: number) => numb
         <div class="tc-footer">Add a row</div>
       </div>
 
-      <div class="tc-list" vdndDroppable="dynamic" (itemDrop)="onDrop($event)">
-        <vdnd-virtual-scroll
-          data-scroller="dynamic"
-          droppableId="dynamic"
-          [items]="dynamic()"
-          [itemHeight]="50"
-          [dynamicItemHeight]="true"
-          [containerHeight]="300"
-          [itemIdFn]="idOf"
-          [itemTemplate]="dynamicRow"
-        />
-      </div>
+      <vdnd-sortable-list
+        class="tc-list tc-viewport"
+        data-scroller="dynamic"
+        droppableId="dynamic"
+        [items]="dynamic()"
+        [itemHeight]="50"
+        [dynamicItemHeight]="true"
+        [itemIdFn]="idOf"
+        [itemTemplate]="dynamicRow"
+        (itemDrop)="onDrop($event)"
+      />
 
       <vdnd-virtual-viewport
         class="tc-list tc-viewport"

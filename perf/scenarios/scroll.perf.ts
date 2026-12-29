@@ -20,7 +20,7 @@ test.describe('Scroll Performance', () => {
     await collector.init();
     await collector.setCpuThrottling(CPU_THROTTLE);
 
-    await perfPage.goto();
+    await perfPage.goto('/?api=simplified');
     await perfPage.setItemCount(ITEM_COUNT);
 
     const results: ScenarioMetrics[] = [];
@@ -33,11 +33,7 @@ test.describe('Scroll Performance', () => {
 
       const maxScroll = (ITEM_COUNT / 2) * 50 - 400; // half items * height - container
       const metrics = await collector.measureScenario(async () => {
-        await perfPage.smoothScroll(
-          '[data-droppable-id="list-1"] vdnd-virtual-scroll',
-          maxScroll,
-          SCROLL_DURATION_MS,
-        );
+        await perfPage.smoothScroll('[data-droppable-id="list-1"]', maxScroll, SCROLL_DURATION_MS);
       });
 
       // Skip warmup iterations
