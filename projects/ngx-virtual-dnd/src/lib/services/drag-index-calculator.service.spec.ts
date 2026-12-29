@@ -2,6 +2,7 @@ import { onTestFinished, type Mock } from 'vitest';
 import { ChangeDetectionStrategy, Component, signal, type Type } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { VdndVirtualContent } from '../components/virtual-content.component';
+import { VdndVirtualViewport } from '../components/virtual-viewport.component';
 import { VdndContentHeader } from '../directives/content-header.directive';
 import { VdndDraggable } from '../directives/draggable.directive';
 import { VdndDroppable } from '../directives/droppable.directive';
@@ -2090,6 +2091,66 @@ describe('DragIndexCalculatorService (over a list of its own in vdnd-virtual-con
     // The last row's is within a row of the end of the list
     expect(slots).toEqual([0, 1, 3]);
     expect(service.getTotalItemCount(pinned)).toBe(3);
+  });
+});
+
+@Component({
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [VdndDraggable, VdndDroppable, VdndVirtualFor, VdndVirtualViewport],
+  template: `
+    <section vdndDroppable="column" style="display: block; margin-top: 100px">
+      @if (ids().length > 5) {
+        <vdnd-virtual-viewport [itemHeight]="50" style="height: 300px">
+          <ng-container *vdndVirtualFor="let id of ids(); itemIdFn: idOf">
+            <div [vdndDraggable]="id" style="height: 50px">{{ id }}</div>
+          </ng-container>
+        </vdnd-virtual-viewport>
+      } @else {
+        @for (id of ids(); track id) {
+          <div [vdndDraggable]="id" style="height: 50px">{{ id }}</div>
+        } @empty {
+          <p style="height: 300px; margin: 0">Nothing here</p>
+        }
+      }
+    </section>
+  `,
+})
+class ColumnComponent {
+  readonly ids = signal<string[]>([]);
+  readonly idOf = (id: string): string => id;
+}
+
+describe('DragIndexCalculatorService (over a column that shows a virtual list for many rows)', () => {
+  it('goes by the rows it shows now, when that list comes in or goes during the drag', async () => {
+    const fixture = TestBed.createComponent(ColumnComponent);
+    await fixture.whenStable();
+    const service = TestBed.inject(DragIndexCalculatorService);
+    const column = fixture.nativeElement.querySelector('section') as HTMLElement;
+    const { top } = column.getBoundingClientRect();
+    const show = async (count: number, scrollTop = 0): Promise<void> => {
+      fixture.componentInstance.ids.set(Array.from({ length: count }, (_, i) => `${i}`));
+      await fixture.whenStable();
+      const viewport = column.querySelector('vdnd-virtual-viewport');
+      if (viewport) viewport.scrollTop = scrollTop;
+    };
+    /** The slot of an item whose middle is over the third row shown */
+    const slot = (): number =>
+      service.calculatePlaceholderIndex({
+        droppableElement: column,
+        position: { x: 10, y: top + 125 },
+        grabOffset: { x: 0, y: 25 },
+        draggedItemHeight: 50,
+        sourceDroppableId: 'other',
+        sourceIndex: 0,
+      });
+
+    expect(slot()).toBe(0);
+    await show(40, 500);
+    expect(slot()).toBe(12);
+    await show(5);
+    expect(slot()).toBe(2);
+    await show(30, 200);
+    expect(slot()).toBe(6);
   });
 });
 

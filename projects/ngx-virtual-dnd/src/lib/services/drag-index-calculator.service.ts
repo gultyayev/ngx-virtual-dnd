@@ -100,7 +100,10 @@ export class DragIndexCalculatorService {
    */
   readonly #virtualLists = new Map<string, readonly VirtualListRegistration[]>();
 
-  /** Cached droppable metadata to avoid repeated DOM queries during drag */
+  /**
+   * Cached droppable metadata to avoid repeated DOM queries during drag. Found again when a virtual
+   * list comes or goes: a column can show one only while it has items.
+   */
   readonly #droppableCache = new Map<HTMLElement, DroppableCache>();
 
   /**
@@ -116,8 +119,10 @@ export class DragIndexCalculatorService {
   ): () => void {
     const list: VirtualListRegistration = { ...rest, strategy };
     this.#virtualLists.set(droppableId, [...(this.#virtualLists.get(droppableId) ?? []), list]);
+    this.clearCache();
 
     return () => {
+      this.clearCache();
       const others = this.#virtualLists.get(droppableId)?.filter((other) => other !== list) ?? [];
       if (others.length > 0) {
         this.#virtualLists.set(droppableId, others);
