@@ -11,7 +11,6 @@ describe('drag source', () => {
   let list: HTMLElement;
   let rows: HTMLElement[];
   let strategy: VirtualScrollStrategy | undefined;
-  let isVirtual: boolean;
   let hasTemplatePreview: boolean;
   let clone: HTMLElement;
   let warnIfNoPreview: Mock;
@@ -29,7 +28,6 @@ describe('drag source', () => {
       return row;
     });
     strategy = undefined;
-    isVirtual = false;
     hasTemplatePreview = false;
     clone = document.createElement('div');
     warnIfNoPreview = vi.fn();
@@ -41,7 +39,7 @@ describe('drag source', () => {
       },
       dragIndexCalculator: {
         // The list's rows start at 100 and it is scrolled by 400
-        getScrollGeometry: () => ({ rect: rectAt(100, 120), scrollTop: 400, isVirtual }),
+        getScrollGeometry: () => ({ rect: rectAt(100, 120), scrollTop: 400 }),
         getStrategyForDroppable: () => strategy,
         warnIfNotItemHeight,
       },
@@ -69,13 +67,6 @@ describe('drag source', () => {
       // Row top 140, list top 100, scrolled by 400
       expect(findIndexAtOffset).toHaveBeenCalledWith(440);
       expect(source.sourceIndex).toBe(11);
-    });
-
-    it('divides the row offset by the item height in a virtual list without a strategy', () => {
-      isVirtual = true;
-
-      // (140 - 100 + 400) / 40
-      expect(measureDragSource(services, rows[1]).sourceIndex).toBe(11);
     });
 
     it('starts from index 0 and no list for an item outside any list', () => {

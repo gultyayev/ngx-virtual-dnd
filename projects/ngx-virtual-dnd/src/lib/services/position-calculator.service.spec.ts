@@ -869,12 +869,13 @@ describe('PositionCalculatorService', () => {
       expect(service.findDroppableAtPoint(150, 200, 'g')).toBe(drop);
     });
 
-    it('clips a droppable to what the vdnd-virtual-scroll inside it leaves uncovered', () => {
+    it('clips a droppable to what the vdnd-virtual-viewport inside it leaves uncovered', () => {
       const drop = document.createElement('div');
       drop.setAttribute('data-droppable-id', 'list');
       drop.setAttribute('data-droppable-group', 'g');
       stubRect(drop, { top: 100, left: 100, right: 300, bottom: 300 });
-      const scroller = document.createElement('vdnd-virtual-scroll');
+      const scroller = document.createElement('vdnd-virtual-viewport');
+      scroller.setAttribute('data-virtual-viewport', '');
       scroller.setAttribute('data-scroll-inset-top', '40');
       stubRect(scroller, { top: 100, left: 100, right: 300, bottom: 300 });
       drop.appendChild(scroller);

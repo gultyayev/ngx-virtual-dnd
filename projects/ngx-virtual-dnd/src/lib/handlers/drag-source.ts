@@ -32,12 +32,8 @@ export function measureDragSource(services: DragServices, element: HTMLElement):
   const droppableId = droppableElement
     ? services.positionCalculator.getDroppableId(droppableElement)
     : null;
-  return {
-    rect,
-    droppableElement,
-    droppableId,
-    sourceIndex: measureSourceIndex(services, element, rect, droppableElement),
-  };
+  const measured = { rect, droppableElement, droppableId };
+  return { ...measured, sourceIndex: measureSourceIndex(services, element, measured) };
 }
 
 /**
@@ -104,13 +100,7 @@ export function followSourceIndex(
   cancel: () => void,
 ): void {
   const item = dragState.draggedItem();
-  if (
-    !item ||
-    !list ||
-    !droppableId ||
-    dragIndexCalculator.getStrategyForDroppable(droppableId) ||
-    dragIndexCalculator.getScrollGeometry(list).isVirtual
-  ) {
+  if (!item || !list || !droppableId || dragIndexCalculator.getStrategyForDroppable(droppableId)) {
     return;
   }
 
@@ -139,47 +129,32 @@ export function followSourceIndex(
 }
 
 /**
- * The index of `element` (measured at `rect`) in `droppableElement` (0 without a list). Uses the
- * list's strategy when it registered one, for exact lookups with variable heights.
+ * The index of `element` (measured at `rect`) in its list (0 without one). A virtual list doesn't
+ * render all of its rows: its strategy tells the index by where the element is.
  */
 function measureSourceIndex(
-  services: DragServices,
+  { dragIndexCalculator }: DragServices,
   element: HTMLElement,
-  rect: DOMRect,
-  droppableElement: HTMLElement | null,
+  { rect, droppableElement: list, droppableId }: Omit<DragSource, 'sourceIndex'>,
 ): ItemIndex {
-  if (!droppableElement) {
+  if (!list) {
     return 0;
+  }
+  const strategy = droppableId ? dragIndexCalculator.getStrategyForDroppable(droppableId) : null;
+  if (!strategy) {
+    return pageOrderIndex(list, element);
   }
 
   // The same measurement that places the placeholder: it knows each container's scroll
   // element and subtracts space reserved above the rows (contentOffset, page headers).
-  const geometry = services.dragIndexCalculator.getScrollGeometry(droppableElement);
+  const geometry = dragIndexCalculator.getScrollGeometry(list);
   // A row still sliding into its slot (shift animation) is drawn away from it: measure the slot
-  const relativeY =
-    rect.top - slideOffsetY(element, droppableElement) - geometry.rect.top + geometry.scrollTop;
+  const relativeY = rect.top - slideOffsetY(element, list) - geometry.rect.top + geometry.scrollTop;
 
-  // Try to use registered strategy for accurate offset-based lookup
-  const droppableId = services.positionCalculator.getDroppableId(droppableElement);
-  if (droppableId) {
-    const strategy = services.dragIndexCalculator.getStrategyForDroppable(droppableId);
-    if (strategy) {
-      // At the row's measured top edge. That it isn't above the row's slot is an observation, not a
-      // guarantee: it never was in over 100,000 measurements in Chromium, WebKit and Firefox, at
-      // device pixel ratios from 1 to 2.2 and under fractional transforms.
-      return strategy.findIndexAtOffset(relativeY);
-    }
-  }
-
-  // Preserve the geometry fallback for a virtual container whose strategy is unavailable.
-  if (geometry.isVirtual) {
-    const itemHeight = rect.height || 50;
-    return Math.round(relativeY / itemHeight);
-  }
-
-  // Plain rows. Geometry-based division is incorrect when the list has padding, gaps, margins,
-  // or variable-height items.
-  return pageOrderIndex(droppableElement, element);
+  // At the row's measured top edge. That it isn't above the row's slot is an observation, not a
+  // guarantee: it never was in over 100,000 measurements in Chromium, WebKit and Firefox, at
+  // device pixel ratios from 1 to 2.2 and under fractional transforms.
+  return strategy.findIndexAtOffset(relativeY);
 }
 
 /** The index of the item `element` renders in a list of plain rows: its place in page order */

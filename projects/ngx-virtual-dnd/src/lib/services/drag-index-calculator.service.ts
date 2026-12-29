@@ -4,18 +4,12 @@ import { PositionCalculatorService } from './position-calculator.service';
 import { FixedHeightStrategy } from '../strategies/fixed-height.strategy';
 import type { VirtualScrollStrategy } from '../models/virtual-scroll-strategy';
 import { closestAcrossShadow, parentAcrossShadow } from '../utils/composed-dom';
-import {
-  listItems,
-  listPlaceholder,
-  listViewport,
-  listVirtualScroll,
-} from '../utils/list-draggables';
+import { listItems, listPlaceholder, listViewport } from '../utils/list-draggables';
 import { constraintElementOf, constraintRectOf } from '../utils/constraint-rect';
 import { probePlaceholderIndex } from '../utils/placeholder-probe';
 import {
   ownUncoveredRect,
   pageHeight,
-  readScrollInset,
   revealDelta,
   revealRange,
   revealRangeAround,
@@ -43,16 +37,10 @@ function isScrolledToEdge(element: Element, edge: 'start' | 'end'): boolean {
 
 interface DroppableCache {
   droppableId: string | null;
-  containerType: 'viewport' | 'virtualScroll' | 'virtualContent' | 'fallback';
+  containerType: 'viewport' | 'virtualContent' | 'fallback';
   scrollContainer: HTMLElement;
-  virtualScrollElement: HTMLElement | null;
   virtualContentElement: HTMLElement | null;
   scrollableParent: HTMLElement | null;
-  /**
-   * The element whose `data-item-height` is the list's configured row height. Read live, as is
-   * the list's strategy: both change with the list's height inputs, during a drag too.
-   */
-  itemHeightElement: HTMLElement | null;
   isConstrainedToContainer: boolean;
 }
 
@@ -63,15 +51,9 @@ export interface DroppableScrollGeometry {
   /**
    * How far the rows are scrolled: a row's offset from the first row (as in
    * `VirtualScrollStrategy.getOffsetForIndex`) is `rowTop - rect.top + scrollTop`. Space reserved
-   * above the rows (`contentOffset`, a `vdnd-virtual-scroll`'s top inset) is already subtracted.
+   * above the rows (`contentOffset`, a viewport's top inset) is already subtracted.
    */
   scrollTop: number;
-  /**
-   * Whether the container virtualizes its rows itself (`vdnd-virtual-scroll`,
-   * `vdnd-virtual-content`), so a row's index can't be counted from the rows before it. A
-   * viewport's rows are virtualized by `*vdndVirtualFor`, which registers a strategy.
-   */
-  isVirtual: boolean;
 }
 
 /** Where the drop slot of a droppable shows. */
@@ -210,7 +192,6 @@ export class DragIndexCalculatorService {
     if (cached) return cached;
 
     const viewport = listViewport(droppableElement);
-    const virtualScrollElement = listVirtualScroll(droppableElement);
     const virtualContentElement = this.#findVirtualContent(droppableElement);
 
     let containerType: DroppableCache['containerType'];
@@ -220,9 +201,6 @@ export class DragIndexCalculatorService {
     if (viewport) {
       containerType = 'viewport';
       scrollContainer = viewport;
-    } else if (virtualScrollElement) {
-      containerType = 'virtualScroll';
-      scrollContainer = virtualScrollElement;
     } else if (virtualContentElement) {
       containerType = 'virtualContent';
       scrollableParent = closestAcrossShadow<HTMLElement>(
@@ -236,20 +214,14 @@ export class DragIndexCalculatorService {
     }
 
     const droppableId = this.#positionCalculator.getDroppableId(droppableElement);
-    const itemHeightElement = [viewport, virtualScrollElement, virtualContentElement].find(
-      (element) => element?.hasAttribute('data-item-height'),
-    );
-
     const isConstrainedToContainer = droppableElement.hasAttribute('data-constrain-to-container');
 
     const entry: DroppableCache = {
       droppableId,
       containerType,
       scrollContainer,
-      virtualScrollElement,
       virtualContentElement,
       scrollableParent,
-      itemHeightElement: itemHeightElement ?? null,
       isConstrainedToContainer,
     };
 
@@ -257,12 +229,14 @@ export class DragIndexCalculatorService {
     return entry;
   }
 
-  getTotalItemCount(args: {
-    droppableElement: HTMLElement;
-    isSameList: boolean;
-    draggedItemHeight: number;
-  }): number {
-    return this.#getTotalItemCount(args.droppableElement, args.draggedItemHeight);
+  /**
+   * The number of items in a droppable: those of its virtual list, or the rows of a plain list,
+   * which renders them all (the hidden dragged item too).
+   */
+  getTotalItemCount(droppableElement: HTMLElement): number {
+    const droppableId = this.#positionCalculator.getDroppableId(droppableElement);
+    const strategy = this.#virtualListOf(droppableId)?.strategy;
+    return strategy?.getItemCount() ?? listItems(droppableElement).length;
   }
 
   /**
@@ -286,10 +260,9 @@ export class DragIndexCalculatorService {
   /**
    * Scroll a droppable's rows so the slot of `height` px at `index` (where the placeholder renders
    * before the item at that index) shows in full: inside the part of its scroll element that
-   * shows (see `visibleRect`), below and above the content pinned over its edges. For lists that
-   * have no reveal of their own (`vdnd-virtual-scroll` has one), during a keyboard drag. When less
-   * than the slot shows of the list, the slot goes by the list's own edges; the scroll containers
-   * around it then reveal it there, and whatever of it the list's scroll range leaves hidden (see
+   * shows (see `visibleRect`), below and above the content pinned over its edges. When less than
+   * the slot shows of the list, the slot goes by the list's own edges; the scroll containers around
+   * it then reveal it there, and whatever of it the list's scroll range leaves hidden (see
    * `revealRangeAround`). A list without a registered strategy renders all its rows: see
    * #revealRenderedSlot.
    */
@@ -539,14 +512,7 @@ export class DragIndexCalculatorService {
 
     const isSameList = sourceDroppableId !== null && sourceDroppableId === currentDroppableId;
 
-    // Get total items using cached strategy to avoid duplicate DOM queries
-    let totalItems: number;
-    const cachedItemCount = strategy?.getItemCount();
-    if (cachedItemCount !== undefined && Number.isFinite(cachedItemCount)) {
-      totalItems = Math.max(0, cachedItemCount);
-    } else {
-      totalItems = this.#getTotalItemCount(droppableElement, draggedItemHeight, cache);
-    }
+    const totalItems = this.getTotalItemCount(droppableElement);
 
     // The bottom edge is that of the part of the container nothing pinned over it covers.
     const uncovered = uncoveredRect(cache.scrollContainer, rect);
@@ -672,47 +638,32 @@ export class DragIndexCalculatorService {
 
   /** The list's configured row height, or the dragged item's height (50px without one) */
   #configuredItemHeight(cache: DroppableCache, draggedItemHeight: number): number {
-    const registeredHeight = this.#virtualListOf(cache.droppableId)?.itemHeight?.();
-    if (registeredHeight !== undefined) return registeredHeight;
-    const parsedHeight = parseFloat(
-      cache.itemHeightElement?.getAttribute('data-item-height') ?? '',
+    return (
+      this.#virtualListOf(cache.droppableId)?.itemHeight?.() ??
+      this.#getDraggedItemHeightFallback(draggedItemHeight, 50)
     );
-    return Number.isFinite(parsedHeight)
-      ? parsedHeight
-      : this.#getDraggedItemHeightFallback(draggedItemHeight, 50);
   }
 
   #getScrollGeometry(cache: DroppableCache): DroppableScrollGeometry {
     const { containerType, scrollContainer } = cache;
     const rect = scrollContainer.getBoundingClientRect();
-    const isVirtual = containerType === 'virtualScroll' || containerType === 'virtualContent';
 
     switch (containerType) {
       case 'viewport':
         return {
           rect,
           scrollTop: scrollContainer.scrollTop - this.#readContentOffset(scrollContainer),
-          isVirtual,
         };
       case 'virtualContent':
         // Without a vdndScrollable parent the content element itself is measured, unscrolled
-        return cache.scrollableParent
-          ? {
-              rect,
-              scrollTop:
-                scrollContainer.scrollTop - this.#readContentOffset(cache.virtualContentElement),
-              isVirtual,
-            }
-          : { rect, scrollTop: 0, isVirtual };
-      case 'virtualScroll':
-        // Its rows start below its top inset (see vdnd-virtual-scroll's scrollInsetTop)
         return {
           rect,
-          scrollTop: scrollContainer.scrollTop - readScrollInset(scrollContainer, 'top'),
-          isVirtual,
+          scrollTop: cache.scrollableParent
+            ? scrollContainer.scrollTop - this.#readContentOffset(cache.virtualContentElement)
+            : 0,
         };
       default:
-        return { rect, scrollTop: scrollContainer.scrollTop, isVirtual };
+        return { rect, scrollTop: scrollContainer.scrollTop };
     }
   }
 
@@ -759,102 +710,6 @@ export class DragIndexCalculatorService {
   #readContentOffset(element: HTMLElement | null): number {
     const offset = parseFloat(element?.getAttribute('data-content-offset') ?? '');
     return Number.isFinite(offset) ? offset : 0;
-  }
-
-  /**
-   * The number of items in a droppable. With `cache`, the drag's resolved metadata, the virtual
-   * containers it knows are not looked up in the DOM again: this runs on every frame of a drag
-   * over a list without a registered strategy.
-   */
-  #getTotalItemCount(
-    droppableElement: HTMLElement,
-    draggedItemHeight: number,
-    cache?: DroppableCache,
-  ): number {
-    // Check if a registered strategy exists
-    const droppableId = this.#positionCalculator.getDroppableId(droppableElement);
-    const strategy = this.#virtualListOf(droppableId)?.strategy;
-    const strategyItemCount = strategy?.getItemCount();
-    if (strategyItemCount !== undefined && Number.isFinite(strategyItemCount)) {
-      return Math.max(0, strategyItemCount);
-    }
-
-    // Check for embedded virtual scroll component
-    const virtualScroll = cache ? cache.virtualScrollElement : listVirtualScroll(droppableElement);
-    if (virtualScroll) {
-      // Use data-total-items attribute if available (always the true N)
-      const totalItemsAttr = virtualScroll.getAttribute('data-total-items');
-      if (totalItemsAttr) {
-        const count = parseInt(totalItemsAttr, 10);
-        if (Number.isFinite(count)) {
-          return count;
-        }
-      }
-
-      // Fallback: Use the spacer's height, NOT scrollHeight, to determine item count.
-      // scrollHeight can be inflated by absolutely-positioned elements like the placeholder.
-      const spacer = virtualScroll.querySelector(
-        '.vdnd-virtual-scroll-spacer',
-      ) as HTMLElement | null;
-      const configuredHeight = virtualScroll.getAttribute('data-item-height');
-      const itemHeight = configuredHeight
-        ? parseInt(configuredHeight, 10)
-        : this.#getDraggedItemHeightFallback(draggedItemHeight, 50);
-
-      let totalHeight: number;
-      if (spacer) {
-        // Get the spacer's explicit height, without the space reserved around the rows
-        totalHeight =
-          (parseFloat(spacer.style.height) || 0) -
-          readScrollInset(virtualScroll, 'top') -
-          readScrollInset(virtualScroll, 'bottom');
-      } else {
-        // Fallback: use scrollHeight if spacer not found
-        totalHeight = (virtualScroll as HTMLElement).scrollHeight;
-      }
-
-      // When strategy exists, spacer height already accounts for exclusion.
-      // Don't apply same-list +1 adjustment — strategy handles it.
-      if (strategy) {
-        const count = Math.round(totalHeight / itemHeight);
-        return count;
-      }
-
-      // Spacer height reflects full N items (getTotalHeight no longer excludes)
-      const count = Math.floor(totalHeight / itemHeight);
-      return count;
-    }
-
-    // Check for page-level scroll (vdnd-virtual-content)
-    const virtualContent = cache
-      ? cache.virtualContentElement
-      : this.#findVirtualContent(droppableElement);
-    if (virtualContent) {
-      // Prefer explicit total items attribute (works for both fixed and dynamic heights)
-      const totalItemsAttr = (virtualContent as HTMLElement).getAttribute('data-total-items');
-      if (totalItemsAttr) {
-        const count = parseInt(totalItemsAttr, 10);
-        if (Number.isFinite(count)) {
-          // data-total-items is the true total N (derived from strategy item count)
-          return count;
-        }
-      }
-
-      // Fallback: use spacer height to determine total items
-      const spacer = virtualContent.querySelector('.vdnd-content-spacer') as HTMLElement | null;
-      if (spacer) {
-        const totalHeight = parseFloat(spacer.style.height) || 0;
-        const configuredHeight = virtualContent.getAttribute('data-item-height');
-        const itemHeight = configuredHeight
-          ? parseInt(configuredHeight, 10)
-          : this.#getDraggedItemHeightFallback(draggedItemHeight, 72);
-        return Math.floor(totalHeight / itemHeight);
-      }
-    }
-
-    // Fallback for non-virtual scroll — all N items are rendered (the hidden dragged item too),
-    // so no adjustment needed. Not those of a list nested in a row, nor a vdnd-placeholder.
-    return listItems(droppableElement).length;
   }
 
   /**

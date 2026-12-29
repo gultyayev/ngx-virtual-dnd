@@ -618,67 +618,6 @@ describe('KeyboardDragService', () => {
     });
   });
 
-  describe('placeholder revealers', () => {
-    it('should reveal the active droppable on every keyboard move', () => {
-      const reveal = vi.fn();
-      service.registerRevealer('list-1', reveal);
-      service.startKeyboardDrag(createMockItem(), 2, 10, 'list-1');
-
-      service.moveDown();
-      service.moveToIndex(5);
-
-      expect(reveal).toHaveBeenCalledTimes(2);
-    });
-
-    it('should reveal only the droppable the drag moves into', () => {
-      const revealSource = vi.fn();
-      const revealTarget = vi.fn();
-      service.registerRevealer('list-1', revealSource);
-      service.registerRevealer('list-2', revealTarget);
-      service.startKeyboardDrag(createMockItem(), 2, 10, 'list-1');
-
-      service.moveToDroppable('list-2', 0, 5);
-
-      expect(revealTarget).toHaveBeenCalledTimes(1);
-      expect(revealSource).not.toHaveBeenCalled();
-    });
-
-    it('should not reveal during a pointer drag', () => {
-      const reveal = vi.fn();
-      service.registerRevealer('list-1', reveal);
-      startPointerDrag();
-
-      service.moveDown();
-
-      expect(reveal).not.toHaveBeenCalled();
-    });
-
-    it('should stop revealing after unregistering', () => {
-      const reveal = vi.fn();
-      service.registerRevealer('list-1', reveal);
-      service.unregisterRevealer('list-1', reveal);
-      service.startKeyboardDrag(createMockItem(), 2, 10, 'list-1');
-
-      service.moveDown();
-
-      expect(reveal).not.toHaveBeenCalled();
-    });
-
-    it('should keep a newer revealer when an older one unregisters', () => {
-      const older = vi.fn();
-      const newer = vi.fn();
-      service.registerRevealer('list-1', older);
-      service.registerRevealer('list-1', newer);
-      service.unregisterRevealer('list-1', older);
-      service.startKeyboardDrag(createMockItem(), 2, 10, 'list-1');
-
-      service.moveDown();
-
-      expect(newer).toHaveBeenCalledTimes(1);
-      expect(older).not.toHaveBeenCalled();
-    });
-  });
-
   describe('cross-list drag scenario', () => {
     it('should handle a full cross-list drag workflow', () => {
       const item = createMockItem({ droppableId: 'list-1' });
@@ -833,42 +772,31 @@ describe('KeyboardDragService', () => {
       expect(dragState.cursorPosition()).toBeNull();
     });
 
-    it('should leave a list with its own reveal to it', () => {
-      const reveal = vi.fn();
-      service.registerRevealer('list', reveal);
-      start(0);
+    it('should scroll the placeholder into view in the list the drag moves into', () => {
+      service.startKeyboardDrag(createMockItem({ droppableId: 'other' }), 10, 20, 'other');
 
-      service.moveToIndex(10);
+      service.moveToDroppable('list', 10, 100);
 
-      expect(reveal).toHaveBeenCalled();
-      expect(list.scrollTop).toBe(0);
-      service.unregisterRevealer('list', reveal);
+      // The placeholder before row 10 at [500, 550)
+      expect(list.scrollTop).toBe(550 - 270);
     });
 
-    it.each([{ ownReveal: false }, { ownReveal: true }])(
-      'should scroll a board sideways to the list (own reveal: $ownReveal)',
-      ({ ownReveal }) => {
-        // Shows 150px of the 200px wide list
-        const board = document.createElement('div');
-        board.style.cssText = 'width:150px; height:300px; overflow-x:auto';
-        list.style.cssText = 'margin-left:400px; width:200px; height:300px';
-        board.getBoundingClientRect = () => new DOMRect(0, 0, 150, 300);
-        list.replaceWith(board);
-        board.append(list);
-        list.getBoundingClientRect = () => new DOMRect(400 - board.scrollLeft, 0, 200, 300);
-        const reveal = vi.fn();
-        if (ownReveal) {
-          service.registerRevealer('list', reveal);
-        }
-        start(0);
+    it('should scroll a board sideways to the list', () => {
+      // Shows 150px of the 200px wide list
+      const board = document.createElement('div');
+      board.style.cssText = 'width:150px; height:300px; overflow-x:auto';
+      list.style.cssText = 'margin-left:400px; width:200px; height:300px';
+      board.getBoundingClientRect = () => new DOMRect(0, 0, 150, 300);
+      list.replaceWith(board);
+      board.append(list);
+      list.getBoundingClientRect = () => new DOMRect(400 - board.scrollLeft, 0, 200, 300);
+      start(0);
 
-        service.moveDown();
+      service.moveDown();
 
-        expect(board.scrollLeft).toBe(400);
-        service.unregisterRevealer('list', reveal);
-        board.remove();
-      },
-    );
+      expect(board.scrollLeft).toBe(400);
+      board.remove();
+    });
   });
 
   describe('position of the drag', () => {
@@ -1288,8 +1216,7 @@ describe('KeyboardDragService', () => {
     });
   });
 
-  // A list without a reveal of its own scrolls the slot a live update moves into view, as it does
-  // for a key (vdnd-virtual-scroll reveals its placeholder itself)
+  // The list scrolls the slot a live update moves into view, as it does for a key
   describe('when the items of a plain list move the slot', () => {
     let fixture: ComponentFixture<PlainLiveLists>;
     let revealSlot: Mock;

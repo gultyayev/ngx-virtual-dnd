@@ -326,17 +326,14 @@ describe('VdndScrollable around a list in a row of a page list', () => {
   });
 
   // The list in the row is its own, not the rows of the page list around it
-  it('leaves the page list its items and its rows box, during a drag into the inner list too', () => {
+  it('leaves the page list its rows box, during a drag into the inner list too', () => {
     const appRef = TestBed.inject(ApplicationRef);
     const fixture = TestBed.createComponent(NestedListHostComponent);
     fixture.detectChanges();
     appRef.tick();
     const content = (fixture.nativeElement as HTMLElement).querySelector('vdnd-virtual-content')!;
-    const page = () => ({
-      items: content.getAttribute('data-total-items'),
-      height: content.querySelector<HTMLElement>(':scope > .vdnd-virtual-area')?.style.height,
-    });
-    expect(page()).toEqual({ items: '30', height: '1500px' });
+    const rowsBox = content.querySelector<HTMLElement>(':scope > .vdnd-virtual-area')!;
+    expect(rowsBox.style.height).toBe('1500px');
 
     TestBed.inject(DragStateService).startDrag(
       {
@@ -355,7 +352,7 @@ describe('VdndScrollable around a list in a row of a page list', () => {
     );
     appRef.tick();
 
-    expect(page()).toEqual({ items: '30', height: '1500px' });
+    expect(rowsBox.style.height).toBe('1500px');
     TestBed.inject(DragStateService).endDrag();
   });
 });

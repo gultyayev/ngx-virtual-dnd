@@ -49,21 +49,11 @@ function isOwnDraggable(list: HTMLElement, draggable: HTMLElement): boolean {
  * rows. Null when it has none, and for another element that is no list (no `data-droppable-id`).
  */
 export function listViewport(list: Element): HTMLElement | null {
-  return list.matches('[data-virtual-viewport]')
-    ? (list as HTMLElement)
-    : ownScroller(list, '[data-virtual-viewport]');
-}
-
-/** The `vdnd-virtual-scroll` that scrolls a list's rows, as `listViewport` finds a viewport. */
-export function listVirtualScroll(list: Element): HTMLElement | null {
-  return ownScroller(list, 'vdnd-virtual-scroll');
-}
-
-function ownScroller(list: Element, selector: string): HTMLElement | null {
-  for (const scroller of Array.from(list.querySelectorAll<HTMLElement>(selector))) {
-    if (scroller.closest('[data-droppable-id], [data-draggable-id]') === list) {
-      return scroller;
-    }
+  if (list.matches('[data-virtual-viewport]')) {
+    return list as HTMLElement;
   }
-  return null;
+  const viewports = list.querySelectorAll<HTMLElement>('[data-virtual-viewport]');
+  const isOwn = (viewport: HTMLElement): boolean =>
+    viewport.closest('[data-droppable-id], [data-draggable-id]') === list;
+  return Array.from(viewports).find(isOwn) ?? null;
 }

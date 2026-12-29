@@ -6,6 +6,7 @@ import { KeyboardDragSession } from './keyboard-drag.session';
 import { PositionCalculatorService } from '../services/position-calculator.service';
 import { DragIndexCalculatorService } from '../services/drag-index-calculator.service';
 import { DroppableRegistryService } from '../services/droppable-registry.service';
+import { FixedHeightStrategy } from '../strategies/fixed-height.strategy';
 
 describe('KeyboardDragSession', () => {
   let session: KeyboardDragSession;
@@ -342,9 +343,7 @@ describe('KeyboardDragSession', () => {
         'test-group',
       );
       // The item count comes from DragIndexCalculatorService, not findAdjacentDroppable.
-      expect(mockDragIndexCalculator.getTotalItemCount).toHaveBeenCalledWith(
-        expect.objectContaining({ droppableElement: element }),
-      );
+      expect(mockDragIndexCalculator.getTotalItemCount).toHaveBeenCalledWith(element);
       expect(mockKeyboardDrag.moveToDroppable).toHaveBeenCalledWith('list-2', 0, 3);
     });
 
@@ -908,48 +907,21 @@ describe('KeyboardDragSession', () => {
       created.length = 0;
     });
 
-    it('clamps to the true item count for a dynamic-height list, not spacer/itemHeight division', () => {
-      // Models a dynamic-height list: it publishes its true N via data-total-items (12) while
-      // data-item-height is only a nominal estimate. The old duplicated logic ignored
-      // data-total-items and divided spacer height (900) by data-item-height (50) = 18, which
-      // overshoots when rows vary in height. The fix reads data-total-items instead.
-      const target = makeDroppable('dynamic-list', 200);
-      const virtualScroll = document.createElement('vdnd-virtual-scroll');
-      virtualScroll.setAttribute('data-item-height', '50');
-      virtualScroll.setAttribute('data-total-items', '12');
-      const spacer = document.createElement('div');
-      spacer.className = 'vdnd-virtual-scroll-spacer';
-      spacer.style.height = '900px';
-      virtualScroll.appendChild(spacer);
-      target.appendChild(virtualScroll);
-
-      localSession.handleKey(new KeyboardEvent('keydown', { key: 'ArrowRight' }));
-
-      expect(mockKeyboardDrag.moveToDroppable).toHaveBeenCalledWith('dynamic-list', 12, 12);
-    });
-
-    it('clamps to the true item count for a vdnd-virtual-content list, not the rendered DOM count', () => {
-      // True N = 20 (data-total-items), but only 4 items are rendered in the virtual window.
-      const target = document.createElement('vdnd-virtual-content');
-      target.setAttribute('data-droppable-id', 'content-list');
-      target.setAttribute('data-droppable-group', 'test-group');
-      target.setAttribute('data-item-height', '40');
-      target.setAttribute('data-total-items', '20');
-      stubRect(target, 200);
+    it('clamps to the item count of a virtual list, not to the rows it renders', () => {
+      // 20 items, of which 4 are rendered
+      const target = makeDroppable('virtual-list', 200);
       for (let i = 0; i < 4; i++) {
-        const child = document.createElement('div');
-        child.setAttribute('data-draggable-id', `rendered-${i}`);
-        target.appendChild(child);
+        const row = document.createElement('div');
+        row.setAttribute('data-draggable-id', `rendered-${i}`);
+        target.appendChild(row);
       }
-      document.body.appendChild(target);
-      created.push(target);
-      unregisters.push(
-        TestBed.inject(DroppableRegistryService).register(target, 'content-list', 'test-group'),
-      );
+      const strategy = new FixedHeightStrategy(40);
+      strategy.setItemCount(20);
+      unregisters.push(realIndexCalc.registerStrategy('virtual-list', strategy));
 
       localSession.handleKey(new KeyboardEvent('keydown', { key: 'ArrowRight' }));
 
-      expect(mockKeyboardDrag.moveToDroppable).toHaveBeenCalledWith('content-list', 20, 20);
+      expect(mockKeyboardDrag.moveToDroppable).toHaveBeenCalledWith('virtual-list', 20, 20);
     });
   });
 });

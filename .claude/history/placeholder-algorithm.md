@@ -42,7 +42,7 @@ When dragging within the same list, apply +1 adjustment when the probed index is
 
 ## Virtual Scroll Integration
 
-During same-list drag, the strategy's excluded index (`setExcludedIndex`) closes up the offsets after the dragged item, which is why `isSourceIndexExcluded` (in `placeholder-probe.ts`) skips the +1 adjustment once exclusion is applied. The total height keeps all N items, and `getTotalItemCount()` returns the logical N (strategy item count or `data-total-items`).
+During same-list drag, the strategy's excluded index (`setExcludedIndex`) closes up the offsets after the dragged item, which is why `isSourceIndexExcluded` (in `placeholder-probe.ts`) skips the +1 adjustment once exclusion is applied. The total height keeps all N items, and `getTotalItemCount()` returns the logical N (the strategy's item count).
 
 ## Reading State After the Drag Ends
 

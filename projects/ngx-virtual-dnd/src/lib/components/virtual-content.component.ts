@@ -85,7 +85,6 @@ import {
     class: 'vdnd-virtual-content',
     '[attr.data-content-offset]': 'effectiveContentOffset()',
     '[attr.data-item-height]': 'itemHeight()',
-    '[attr.data-total-items]': 'totalItems()',
   },
   styles: `
     :host {
@@ -209,13 +208,6 @@ export class VdndVirtualContent implements VdndInFlowViewport, VdndScrollContain
   }
 
   // ========== Computed Values ==========
-
-  /** Total item count, derived from strategy (populated by VdndVirtualFor) */
-  readonly totalItems = computed(() => {
-    const s = this.#strategy();
-    s.version();
-    return s.getItemCount();
-  });
 
   /** Total height of all items (for scroll height) */
   readonly totalHeight = computed(() => {

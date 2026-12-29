@@ -71,9 +71,6 @@ export class KeyboardDragService {
    */
   readonly #totalItemCount = signal<number>(0);
 
-  /** Per-droppable callbacks that scroll the placeholder into view (see `registerRevealer`) */
-  readonly #revealers = new Map<string, () => void>();
-
   /** Whether to keep the slot in view: from each key on, until the user scrolls */
   #keepsSlotInView = false;
 
@@ -215,25 +212,6 @@ export class KeyboardDragService {
     const clampedIndex = Math.max(0, Math.min(targetIndex, this.#maxTargetIndex(droppableId)));
     this.#dragState.setKeyboardActiveDroppable(droppableId, clampedIndex);
     this.#revealActivePlaceholder();
-  }
-
-  /**
-   * Register the callback that scrolls a droppable's placeholder into view. It runs
-   * synchronously on every keyboard move into or within that droppable, so a drop that
-   * follows before the next render still lands inside the rendered range.
-   */
-  registerRevealer(droppableId: string, reveal: () => void): void {
-    this.#revealers.set(droppableId, reveal);
-  }
-
-  /**
-   * Unregister a droppable's reveal callback. Ignored if another callback has since been
-   * registered under the same ID.
-   */
-  unregisterRevealer(droppableId: string, reveal: () => void): void {
-    if (this.#revealers.get(droppableId) === reveal) {
-      this.#revealers.delete(droppableId);
-    }
   }
 
   /**
@@ -553,26 +531,21 @@ export class KeyboardDragService {
     }
   }
 
-  /** Through the list's own reveal (`vdnd-virtual-scroll` registers one), or that of every other. */
+  /** Scroll the slot the drag is in into view, and note where that leaves the list. */
   #revealSlot(): void {
     const droppableId = this.activeDroppableId();
-    if (droppableId === null) {
+    const list = droppableId !== null ? this.#registry.getById(droppableId) : null;
+    if (!list) {
       return;
     }
-    const list = this.#registry.getById(droppableId);
-    const reveal = this.#revealers.get(droppableId);
     const index = this.#dragState.placeholderIndex();
     const draggedHeight = this.#dragState.draggedItem()?.height ?? 0;
-    if (reveal) {
-      reveal();
-    } else if (list && index !== null && draggedHeight > 0) {
+    if (index !== null && draggedHeight > 0) {
       const height = this.#dragIndexCalculator.getSlotHeight(list, draggedHeight);
       this.#dragIndexCalculator.revealSlot(list, index, height);
     }
-    if (list) {
-      const scroller = this.#dragIndexCalculator.getScrollElement(list);
-      this.#isAsRevealed = noteScrollPositions(scroller, list);
-    }
+    const scroller = this.#dragIndexCalculator.getScrollElement(list);
+    this.#isAsRevealed = noteScrollPositions(scroller, list);
   }
 
   /**
@@ -583,7 +556,7 @@ export class KeyboardDragService {
   #maxTargetIndex(droppableId: string | null): number {
     const isSourceList =
       droppableId !== null && droppableId === this.#dragState.sourceDroppableId();
-    const totalItems = this.#itemCount(droppableId, isSourceList);
+    const totalItems = this.#itemCount(droppableId);
     return isSourceList ? Math.max(0, totalItems - 1) : totalItems;
   }
 
@@ -592,15 +565,8 @@ export class KeyboardDragService {
    * renders) rather than the count given when the drag got there: its data can change during
    * the drag. Falls back to that count when the list is not registered.
    */
-  #itemCount(droppableId: string | null, isSameList: boolean): number {
-    const element = droppableId !== null ? this.#registry.getById(droppableId) : null;
-    if (!element) {
-      return this.#totalItemCount();
-    }
-    return this.#dragIndexCalculator.getTotalItemCount({
-      droppableElement: element,
-      isSameList,
-      draggedItemHeight: this.#dragState.draggedItem()?.height ?? 0,
-    });
+  #itemCount(droppableId: string | null): number {
+    const list = droppableId !== null ? this.#registry.getById(droppableId) : null;
+    return list ? this.#dragIndexCalculator.getTotalItemCount(list) : this.#totalItemCount();
   }
 }

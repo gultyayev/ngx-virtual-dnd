@@ -94,34 +94,23 @@ describe('DragIndexCalculatorService', () => {
     service = TestBed.inject(DragIndexCalculatorService);
   });
 
-  function createVirtualDroppable(
-    id: string,
-    opts: { itemHeight: number; totalItems: number; containerHeight?: number },
-  ): HTMLElement {
-    const droppable = document.createElement('div');
-    droppable.setAttribute('data-droppable-id', id);
-    droppable.setAttribute('data-droppable-group', 'test-group');
+  /** The vdnd-virtual-viewport that scrolls a list's rows, at the top of the page */
+  function createViewportElement(height: number): HTMLElement {
+    const viewport = document.createElement('vdnd-virtual-viewport');
+    viewport.setAttribute('data-virtual-viewport', '');
+    vi.spyOn(viewport, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 300, height));
+    return viewport;
+  }
 
-    const virtualScroll = document.createElement('vdnd-virtual-scroll');
-    virtualScroll.setAttribute('data-item-height', String(opts.itemHeight));
-    virtualScroll.setAttribute('data-total-items', String(opts.totalItems));
-
-    const containerHeight = opts.containerHeight ?? 500;
-    Object.defineProperty(virtualScroll, 'scrollTop', { value: 0, writable: true });
-    vi.spyOn(virtualScroll, 'getBoundingClientRect').mockReturnValue({
-      x: 0,
-      y: 0,
-      width: 300,
-      height: containerHeight,
-      top: 0,
-      right: 300,
-      bottom: containerHeight,
-      left: 0,
-      toJSON: () => ({}),
-    } as DOMRect);
-
-    droppable.appendChild(virtualScroll);
-    return droppable;
+  /** A droppable around the viewport that scrolls its rows, as a board's column is */
+  function createColumn(id: string, height = 500): { column: HTMLElement; viewport: HTMLElement } {
+    const column = document.createElement('div');
+    column.setAttribute('data-droppable-id', id);
+    column.setAttribute('data-droppable-group', 'test-group');
+    vi.spyOn(column, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 300, height));
+    const viewport = createViewportElement(height);
+    column.appendChild(viewport);
+    return { column, viewport };
   }
 
   function createDroppable(id: string, itemCount = 5, constrained = false): HTMLElement {
@@ -325,31 +314,34 @@ describe('DragIndexCalculatorService', () => {
     expect(index).toBe(8);
   });
 
-  it('snaps to the top of the part of a constrained sortable list its rows are not covered in', () => {
-    // vdnd-sortable-list: the droppable wraps the vdnd-virtual-scroll, which a header overlaid on
-    // its rows covers 100px of
-    const droppable = createVirtualDroppable('list-1', { itemHeight: 50, totalItems: 12 });
-    droppable.setAttribute('data-constrain-to-container', '');
-    vi.spyOn(droppable, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 300, 500));
-    droppable.querySelector('vdnd-virtual-scroll')!.setAttribute('data-scroll-inset-top', '100');
+  it('snaps to the top of the part of a constrained column its rows are not covered in', () => {
+    // A header overlaid on the rows covers 100px of the viewport, whose rows start below it. The
+    // first one is only 20px tall: the probe, half a row below the preview's top, is past it
+    const { column, viewport } = createColumn('list-1');
+    column.setAttribute('data-constrain-to-container', '');
+    viewport.setAttribute('data-scroll-inset-top', '100');
+    viewport.setAttribute('data-content-offset', '100');
     service.registerStrategy(
       'list-1',
-      new MockStrategy([0, 50, 100, 150, 200, 250, 300, 350, 400, 450, 500, 550, 600], (offset) =>
-        Math.floor(offset / 50),
+      new MockStrategy([0, 20, 70, 120, 170, 220, 270, 320, 370, 420, 470, 520, 570], (offset) =>
+        offset < 20 ? 0 : 1 + Math.floor((offset - 20) / 50),
       ),
+      { itemHeight: () => 50 },
     );
+    const indexAt = (y: number): number =>
+      service.calculatePlaceholderIndex({
+        droppableElement: column,
+        position: { x: 20, y },
+        grabOffset: { x: 20, y: 120 },
+        draggedItemHeight: 240,
+        sourceDroppableId: null,
+        sourceIndex: null,
+      });
 
-    const index = service.calculatePlaceholderIndex({
-      droppableElement: droppable,
-      // Clamped below the header: preview top 101
-      position: { x: 20, y: 221 },
-      grabOffset: { x: 20, y: 120 },
-      draggedItemHeight: 240,
-      sourceDroppableId: null,
-      sourceIndex: null,
-    });
-
-    expect(index).toBe(0);
+    // Clamped below the header: preview top 101
+    expect(indexAt(221)).toBe(0);
+    // 3px further down it is not at that edge
+    expect(indexAt(224)).toBe(1);
   });
 
   describe('revealSlot', () => {
@@ -658,9 +650,9 @@ describe('DragIndexCalculatorService', () => {
       Object.defineProperty(element, 'scrollHeight', { value: ROWS * ROW, configurable: true });
     }
 
-    /** A constrained droppable whose rows scroll in its own element or an inner virtual scroll. */
+    /** A constrained droppable whose rows scroll in its own element, or in a viewport inside it. */
     function createScrolledDroppable(
-      container: 'viewport' | 'virtualScroll',
+      container: 'viewport' | 'column',
       scrollTop: number,
       firstRowHeight = ROW,
     ): HTMLElement {
@@ -674,12 +666,9 @@ describe('DragIndexCalculatorService', () => {
         droppable.setAttribute('data-virtual-viewport', '');
         mockScroll(droppable, scrollTop);
       } else {
-        const virtualScroll = document.createElement('vdnd-virtual-scroll');
-        virtualScroll.setAttribute('data-item-height', String(ROW));
-        virtualScroll.setAttribute('data-total-items', String(ROWS));
-        mockRect(virtualScroll);
-        mockScroll(virtualScroll, scrollTop);
-        droppable.appendChild(virtualScroll);
+        const viewport = createViewportElement(LIST_HEIGHT);
+        mockScroll(viewport, scrollTop);
+        droppable.appendChild(viewport);
       }
 
       const offsets = Array.from({ length: ROWS + 1 }, (_, i) =>
@@ -697,7 +686,7 @@ describe('DragIndexCalculatorService', () => {
     }
 
     function indexFor(args: {
-      container: 'viewport' | 'virtualScroll';
+      container: 'viewport' | 'column';
       scrollTop: number;
       previewTop: number;
       previewHeight?: number;
@@ -834,7 +823,7 @@ describe('DragIndexCalculatorService', () => {
       });
     });
 
-    describe.each(['viewport', 'virtualScroll'] as const)('in a %s', (container) => {
+    describe.each(['viewport', 'column'] as const)('in a %s', (container) => {
       it('keeps the visible top row when the preview is pinned at the top of a scrolled list', () => {
         // Preview top 1px below the list top at scrollTop 900: the capped probe is at
         // 26 + 900 = 926 → row 18, the first visible row. Snapping to 0 would drop the item
@@ -1053,11 +1042,8 @@ describe('DragIndexCalculatorService', () => {
       60,
     );
 
-    const droppable = createVirtualDroppable('list-v', {
-      itemHeight: 60,
-      totalItems: 9,
-    });
-    service.registerStrategy('list-v', strategy);
+    const { column: droppable } = createColumn('list-v');
+    service.registerStrategy('list-v', strategy, { itemHeight: () => 60 });
 
     // Preview is 120px, grabbed at center (grabOffset.y = 60).
     // Cursor at y=123: tiny movement from item-1's original position.
@@ -1096,11 +1082,8 @@ describe('DragIndexCalculatorService', () => {
       [150, 60, 60, 60, 0, 60],
     );
 
-    const droppable = createVirtualDroppable('list-v2', {
-      itemHeight: 80,
-      totalItems: 6,
-    });
-    service.registerStrategy('list-v2', strategy);
+    const { column: droppable } = createColumn('list-v2');
+    service.registerStrategy('list-v2', strategy, { itemHeight: () => 80 });
 
     // Preview top at 119: 31px into the 150px item, midpoint is at 75.
     // Preview top (119) > midpoint (75) → should NOT displace (placeholder = 1).
@@ -1150,8 +1133,8 @@ describe('DragIndexCalculatorService', () => {
     );
 
     const grabOffset = { x: 20, y: 60 };
-    // The droppable declares no data-item-height, so the probe cap uses the dragged item
-    // height (120) — the strategy's own item height is not consulted.
+    // The list registers no itemHeight, so the probe cap uses the dragged item height (120): the
+    // strategy's own item height is not consulted.
     // At y=250: preview top = 190 (in item 1, 150-210), center = 250,
     // capped center = min(250, 190 + 120/2) = 250 (in item 2, 210-270) → index 2.
     // Midpoint of item 2 = 240; preview top 190 < 240 → stays at 2.
@@ -1233,13 +1216,7 @@ describe('DragIndexCalculatorService', () => {
       placeholder.setAttribute('data-draggable-id', 'placeholder');
       droppable.insertBefore(placeholder, droppable.lastElementChild);
 
-      expect(
-        service.getTotalItemCount({
-          droppableElement: droppable,
-          isSameList: true,
-          draggedItemHeight: 50,
-        }),
-      ).toBe(2);
+      expect(service.getTotalItemCount(droppable)).toBe(2);
       expect(service.calculatePlaceholderIndex(atBottomEdge(droppable))).toBe(2);
     });
 
@@ -1281,25 +1258,14 @@ describe('DragIndexCalculatorService', () => {
   describe('vdnd-virtual-viewport droppable', () => {
     /** A viewport droppable (300px tall, at the top of the page) with 30 rows of 50px. */
     function createViewport(contentOffset: number): HTMLElement {
-      const viewport = document.createElement('vdnd-virtual-viewport');
-      viewport.setAttribute('data-virtual-viewport', '');
+      const viewport = createViewportElement(300);
       viewport.setAttribute('data-droppable-id', 'viewport');
       viewport.setAttribute('data-droppable-group', 'test-group');
       viewport.setAttribute('data-content-offset', String(contentOffset));
-      vi.spyOn(viewport, 'getBoundingClientRect').mockReturnValue({
-        x: 0,
-        y: 0,
-        width: 300,
-        height: 300,
-        top: 0,
-        right: 300,
-        bottom: 300,
-        left: 0,
-        toJSON: () => ({}),
-      } as DOMRect);
       service.registerStrategy(
         'viewport',
         new MockStrategy([0, 50, 100, 150, 200], (offset) => Math.floor(offset / 50), 30),
+        { itemHeight: () => 50 },
       );
       return viewport;
     }
@@ -1321,11 +1287,8 @@ describe('DragIndexCalculatorService', () => {
     // A tall card among 50px rows (dynamic heights): the probe reaches half a row below the
     // preview's top, as in the other virtual lists, so the first slots stay within reach
     it("caps the probe at half the list's row height for a preview taller than its rows", () => {
-      const viewport = createViewport(0);
-      viewport.setAttribute('data-item-height', '50');
-
       const result = service.calculatePlaceholderIndex({
-        droppableElement: viewport,
+        droppableElement: createViewport(0),
         position: { x: 10, y: 30 },
         grabOffset: { x: 10, y: 20 },
         draggedItemHeight: 200,
@@ -1346,9 +1309,12 @@ describe('DragIndexCalculatorService', () => {
     it('measures the viewport itself even when a row holds another virtual list', () => {
       const viewport = createViewport(0);
       Object.defineProperty(viewport, 'scrollTop', { value: 200 });
-      const nested = document.createElement('vdnd-virtual-scroll');
+      const row = document.createElement('div');
+      row.setAttribute('data-draggable-id', 'row');
+      const nested = createViewportElement(100);
       Object.defineProperty(nested, 'scrollTop', { value: 30 });
-      viewport.appendChild(nested);
+      row.appendChild(nested);
+      viewport.appendChild(row);
 
       expect(service.getScrollGeometry(viewport).scrollTop).toBe(200);
     });
@@ -1375,35 +1341,28 @@ describe('DragIndexCalculatorService', () => {
       room: number;
     }
 
-    /** A vdnd-virtual-scroll of fixed rows, which makes room for one row */
+    /** A column of fixed rows, which makes room for one row */
     function createRowList(): TestList {
-      const droppable = createVirtualDroppable('virtual-scroll', {
-        itemHeight: 50,
-        totalItems: 30,
-        containerHeight: 300,
-      });
+      const { column, viewport } = createColumn('column', 300);
       service.registerStrategy(
-        'virtual-scroll',
+        'column',
         new MockStrategy(rowOffsets, (offset) => Math.floor(offset / 50), 30),
-        { placeholderHeight: () => 50 },
+        { itemHeight: () => 50, placeholderHeight: () => 50 },
       );
-      const scroller = droppable.querySelector<HTMLElement>('vdnd-virtual-scroll')!;
-      return { name: 'vdnd-virtual-scroll', droppable, scroller, room: 50 };
+      return { name: 'column', droppable: column, scroller: viewport, room: 50 };
     }
 
-    /** A vdnd-virtual-viewport, which makes room for the whole card */
+    /** A vdnd-virtual-viewport of measured rows, which makes room for the whole card */
     function createCardList(): TestList {
-      const viewport = document.createElement('vdnd-virtual-viewport');
-      viewport.setAttribute('data-virtual-viewport', '');
+      const viewport = createViewportElement(300);
       viewport.setAttribute('data-droppable-id', 'viewport');
       viewport.setAttribute('data-droppable-group', 'test-group');
-      viewport.setAttribute('data-item-height', '50');
-      vi.spyOn(viewport, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 300, 300));
       service.registerStrategy(
         'viewport',
         new MockStrategy(rowOffsets, (offset) => Math.floor(offset / 50), 30),
+        { itemHeight: () => 50 },
       );
-      return { name: 'vdnd-virtual-viewport', droppable: viewport, scroller: viewport, room: 200 };
+      return { name: 'viewport', droppable: viewport, scroller: viewport, room: 200 };
     }
 
     const indexAt = (droppable: HTMLElement, pointerY: number, grabY: number, height = 200) =>
@@ -1514,7 +1473,6 @@ describe('DragIndexCalculatorService', () => {
       const content = document.createElement('vdnd-virtual-content');
       content.setAttribute('data-droppable-id', 'page');
       content.setAttribute('data-droppable-group', 'test-group');
-      content.setAttribute('data-item-height', '50');
       content.setAttribute('data-content-offset', '0');
       vi.spyOn(content, 'getBoundingClientRect').mockReturnValue(
         new DOMRect(0, -scrollTop, 300, 1700),
@@ -1524,6 +1482,7 @@ describe('DragIndexCalculatorService', () => {
       service.registerStrategy(
         'page',
         new MockStrategy(rowOffsets, (offset) => Math.floor(offset / 50), 30),
+        { itemHeight: () => 50 },
       );
       try {
         return indexAt(content, pointerY, 180);
@@ -1582,11 +1541,8 @@ describe('DragIndexCalculatorService', () => {
 
     it('are reachable in a list of rows shorter than its height estimate', () => {
       // 30 rows of 40px, estimated at 120px, scrolled to the end: rows 22.5-30 show
-      const viewport = document.createElement('vdnd-virtual-viewport');
-      viewport.setAttribute('data-virtual-viewport', '');
+      const viewport = createViewportElement(300);
       viewport.setAttribute('data-droppable-id', 'dynamic');
-      viewport.setAttribute('data-item-height', '120');
-      vi.spyOn(viewport, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 300, 300));
       Object.defineProperty(viewport, 'scrollTop', { value: 900, writable: true });
       Object.defineProperty(viewport, 'scrollHeight', { value: 1200 });
       Object.defineProperty(viewport, 'clientHeight', { value: 300 });
@@ -1594,6 +1550,7 @@ describe('DragIndexCalculatorService', () => {
       service.registerStrategy(
         'dynamic',
         new MockStrategy(rowOffsets, (offset) => Math.floor(offset / 40), 30),
+        { itemHeight: () => 120 },
       );
 
       // The middle of rows 26, 27 and 28, with the item held by its middle
@@ -1612,16 +1569,6 @@ describe('DragIndexCalculatorService', () => {
     });
   });
 
-  it('measures the rows of a vdnd-virtual-scroll from below its top inset', () => {
-    // The rows start 40px down its scroll area: scrolled 120px, they are scrolled 80px
-    const droppable = createVirtualDroppable('inset-list', { itemHeight: 50, totalItems: 20 });
-    const virtualScroll = droppable.querySelector('vdnd-virtual-scroll')!;
-    virtualScroll.setAttribute('data-scroll-inset-top', '40');
-    virtualScroll.scrollTop = 120;
-
-    expect(service.getScrollGeometry(droppable).scrollTop).toBe(80);
-  });
-
   describe('a plain list whose rows hold virtual lists', () => {
     /** A plain list of 2 rows, each wrapping a nested list that scrolls 100 rows of its own. */
     function createBoard(): HTMLElement {
@@ -1631,9 +1578,7 @@ describe('DragIndexCalculatorService', () => {
         row.setAttribute('data-draggable-id', `column-${i}`);
         const column = document.createElement('div');
         column.setAttribute('data-droppable-id', `column-list-${i}`);
-        const nested = document.createElement('vdnd-virtual-scroll');
-        nested.setAttribute('data-item-height', '20');
-        nested.setAttribute('data-total-items', '100');
+        const nested = createViewportElement(100);
         Object.defineProperty(nested, 'scrollTop', { value: 30 });
         const card = document.createElement('div');
         card.setAttribute('data-draggable-id', `card-${i}`);
@@ -1646,94 +1591,42 @@ describe('DragIndexCalculatorService', () => {
     }
 
     it('measures the list itself, not the virtual list in a row', () => {
-      expect(service.getScrollGeometry(createBoard())).toEqual(
-        expect.objectContaining({ scrollTop: 0, isVirtual: false }),
-      );
+      const board = createBoard();
+
+      expect(service.getScrollElement(board)).toBe(board);
+      expect(service.getScrollGeometry(board).scrollTop).toBe(0);
     });
 
     it('counts its own rows, not those of the lists nested in them', () => {
-      expect(
-        service.getTotalItemCount({
-          droppableElement: createBoard(),
-          isSameList: false,
-          draggedItemHeight: 50,
-        }),
-      ).toBe(2);
+      expect(service.getTotalItemCount(createBoard())).toBe(2);
     });
 
     it('measures the list itself when a row scrolls content of its own', () => {
-      // A card that is no list but scrolls its content in a vdnd-virtual-scroll
+      // A card that is no list but scrolls its content in a vdnd-virtual-viewport
       const board = createDroppable('cards', 3);
       const card = board.querySelector('[data-draggable-id="item-1"]')!;
-      const scroller = document.createElement('vdnd-virtual-scroll');
-      scroller.setAttribute('data-total-items', '100');
-      Object.defineProperty(scroller, 'scrollTop', { value: 30 });
-      card.appendChild(scroller);
+      card.appendChild(createViewportElement(100));
 
-      expect(service.getScrollGeometry(board)).toEqual(
-        expect.objectContaining({ scrollTop: 0, isVirtual: false }),
-      );
-      expect(
-        service.getTotalItemCount({
-          droppableElement: board,
-          isSameList: false,
-          draggedItemHeight: 50,
-        }),
-      ).toBe(3);
+      expect(service.getScrollElement(board)).toBe(board);
     });
 
-    it('counts the rows of a vdnd-virtual-scroll from its spacer without its insets', () => {
-      // No item count to read: 40 + 20 rows of 50px + 30
-      const droppable = createDroppable('spacer-list', 0);
-      const scroller = document.createElement('vdnd-virtual-scroll');
-      scroller.setAttribute('data-item-height', '50');
-      scroller.setAttribute('data-scroll-inset-top', '40');
-      scroller.setAttribute('data-scroll-inset-bottom', '30');
-      const spacer = document.createElement('div');
-      spacer.className = 'vdnd-virtual-scroll-spacer';
-      spacer.style.height = '1070px';
-      scroller.appendChild(spacer);
-      droppable.appendChild(scroller);
-
-      expect(
-        service.getTotalItemCount({
-          droppableElement: droppable,
-          isSameList: false,
-          draggedItemHeight: 50,
-        }),
-      ).toBe(20);
-    });
-
-    it('still finds its own vdnd-virtual-scroll inside layout wrappers', () => {
+    it('still finds its own vdnd-virtual-viewport inside layout wrappers', () => {
       const droppable = createDroppable('wrapped', 0);
       const layout = document.createElement('div');
-      const scroller = document.createElement('vdnd-virtual-scroll');
-      scroller.setAttribute('data-total-items', '40');
-      Object.defineProperty(scroller, 'scrollTop', { value: 120 });
-      layout.appendChild(scroller);
+      const viewport = createViewportElement(300);
+      layout.appendChild(viewport);
       droppable.appendChild(layout);
 
-      expect(service.getScrollGeometry(droppable)).toEqual(
-        expect.objectContaining({ scrollTop: 120, isVirtual: true }),
-      );
-      expect(
-        service.getTotalItemCount({
-          droppableElement: droppable,
-          isSameList: false,
-          draggedItemHeight: 50,
-        }),
-      ).toBe(40);
+      expect(service.getScrollElement(droppable)).toBe(viewport);
     });
   });
 
   describe('a plain list in a row of a vdnd-virtual-content list', () => {
-    /** A page-scroll list of 100 rows of 50px; its rendered row holds a plain list of 3 cards */
+    /** A page-scroll list; its rendered row holds a plain list of 3 cards */
     function createNestedList(): HTMLElement {
       const content = document.createElement('vdnd-virtual-content');
       content.setAttribute('data-droppable-id', 'board');
       content.setAttribute('data-droppable-group', 'test-group');
-      content.setAttribute('data-item-height', '50');
-      content.setAttribute('data-total-items', '100');
       const row = document.createElement('div');
       row.setAttribute('data-draggable-id', 'column-0');
       const column = createDroppable('column-list', 3);
@@ -1743,37 +1636,22 @@ describe('DragIndexCalculatorService', () => {
     }
 
     it('measures the list itself, not the page-scroll list around it', () => {
-      expect(service.getScrollGeometry(createNestedList())).toEqual(
-        expect.objectContaining({ isVirtual: false }),
-      );
-    });
+      const list = createNestedList();
 
-    it('counts its own rows, not those of the page-scroll list', () => {
-      expect(
-        service.getTotalItemCount({
-          droppableElement: createNestedList(),
-          isSameList: false,
-          draggedItemHeight: 50,
-        }),
-      ).toBe(3);
+      expect(service.getScrollElement(list)).toBe(list);
     });
 
     it('still measures a list wrapped in layout markup inside the vdnd-virtual-content as its rows', () => {
+      const scrollable = document.createElement('div');
+      scrollable.className = 'vdnd-scrollable';
       const content = document.createElement('vdnd-virtual-content');
-      content.setAttribute('data-total-items', '100');
       const wrapper = document.createElement('div');
       const list = createDroppable('wrapped-list', 3);
       wrapper.appendChild(list);
       content.appendChild(wrapper);
+      scrollable.appendChild(content);
 
-      expect(service.getScrollGeometry(list)).toEqual(expect.objectContaining({ isVirtual: true }));
-      expect(
-        service.getTotalItemCount({
-          droppableElement: list,
-          isSameList: false,
-          draggedItemHeight: 50,
-        }),
-      ).toBe(100);
+      expect(service.getScrollElement(list)).toBe(scrollable);
     });
   });
 
@@ -1796,6 +1674,18 @@ describe('DragIndexCalculatorService', () => {
     }
   });
 
+  it('measures a vdnd-virtual-content in a scroll container of the app from its own top', () => {
+    // 80px of the app's own are above it in the page, which is scrolled to 30px below its top
+    const content = document.createElement('vdnd-virtual-content');
+    content.setAttribute('data-droppable-id', 'page');
+    content.setAttribute('data-content-offset', '80');
+    vi.spyOn(content, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, -30, 300, 5000));
+
+    const { rect, scrollTop } = service.getScrollGeometry(content);
+
+    expect(scrollTop - rect.top).toBe(30);
+  });
+
   it('finds the vdnd-virtual-content around a droppable inside a shadow root', () => {
     const scrollable = document.createElement('div');
     scrollable.className = 'vdnd-scrollable';
@@ -1812,9 +1702,8 @@ describe('DragIndexCalculatorService', () => {
 
     try {
       // Measured as page-level content scrolled by the vdndScrollable, not as a plain list
-      expect(service.getScrollGeometry(droppable)).toEqual(
-        expect.objectContaining({ scrollTop: 200, isVirtual: true }),
-      );
+      expect(service.getScrollElement(droppable)).toBe(scrollable);
+      expect(service.getScrollGeometry(droppable).scrollTop).toBe(200);
     } finally {
       scrollable.remove();
     }
@@ -1825,13 +1714,7 @@ describe('DragIndexCalculatorService', () => {
     const strategy = new MockStrategy([0, 50, 100, 150], (offset) => Math.floor(offset / 50), 100);
     service.registerStrategy('list-direct', strategy);
 
-    const totalCount = service.getTotalItemCount({
-      droppableElement: droppable,
-      isSameList: false,
-      draggedItemHeight: 50,
-    });
-
-    expect(totalCount).toBe(100);
+    expect(service.getTotalItemCount(droppable)).toBe(100);
   });
 
   describe('a list whose row height changes during a drag', () => {
@@ -1846,33 +1729,31 @@ describe('DragIndexCalculatorService', () => {
         sourceIndex: 0,
       });
 
-    const fixedStrategy = (itemHeight: number): FixedHeightStrategy => {
+    /** Registers 30 rows of `itemHeight` px. Returns the function that unregisters them */
+    const registerRows = (itemHeight: number): (() => void) => {
       const strategy = new FixedHeightStrategy(itemHeight);
       strategy.setItemCount(30);
-      return strategy;
+      return service.registerStrategy('list-h', strategy, { itemHeight: () => itemHeight });
     };
 
     it('uses the strategy that replaced the one the drag started with', () => {
-      const droppable = createVirtualDroppable('list-h', { itemHeight: 50, totalItems: 30 });
-      service.registerStrategy('list-h', fixedStrategy(50));
-      expect(indexAt210(droppable)).toBe(4);
+      const { column } = createColumn('list-h');
+      registerRows(50);
+      expect(indexAt210(column)).toBe(4);
 
-      droppable.querySelector('vdnd-virtual-scroll')!.setAttribute('data-item-height', '100');
-      service.registerStrategy('list-h', fixedStrategy(100));
+      registerRows(100);
 
-      expect(indexAt210(droppable)).toBe(2);
+      expect(indexAt210(column)).toBe(2);
     });
 
-    it('stops using a strategy once it is unregistered', () => {
-      const droppable = createVirtualDroppable('list-h', { itemHeight: 50, totalItems: 30 });
-      const unregister = service.registerStrategy('list-h', fixedStrategy(50));
-      expect(indexAt210(droppable)).toBe(4);
+    it('goes by the rows it renders once its strategy is unregistered', () => {
+      const list = createDroppable('list-h', 3);
+      const unregister = registerRows(50);
+      expect(indexAt210(list)).toBe(4);
 
       unregister();
-      droppable.querySelector('vdnd-virtual-scroll')!.setAttribute('data-item-height', '100');
 
-      // The configured height alone places the slots now
-      expect(indexAt210(droppable)).toBe(2);
+      expect(indexAt210(list)).toBe(3);
     });
   });
 
@@ -2083,13 +1964,7 @@ describe('DragIndexCalculatorService (over a plain list in the header of vdnd-vi
 
     // The last row's is within a row of the end of the list
     expect(slots).toEqual([0, 1, 3]);
-    expect(
-      service.getTotalItemCount({
-        droppableElement: pinned,
-        isSameList: false,
-        draggedItemHeight: 40,
-      }),
-    ).toBe(3);
+    expect(service.getTotalItemCount(pinned)).toBe(3);
   });
 });
 

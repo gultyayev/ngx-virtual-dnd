@@ -30,7 +30,7 @@ export interface HeightBinding {
 /**
  * Keep `scrollTop` in step with the element's scroll position: committed in the scroll event
  * itself, after a move of a few pixels, and handed to `onCommit` right away. `onMove` hears of each
- * position before that, and of the first one: a list goes by it without tracking the signal.
+ * position before that: a list goes by it without tracking the signal.
  *
  * Browsers dispatch scroll events once per frame, in the frame whose scroll position they report,
  * before its animation frame callbacks, layout and paint. Whatever `onCommit` renders therefore
@@ -70,7 +70,6 @@ export function bindScrollTopSignal(options: {
   });
 
   scrollTop.set(committed);
-  onMove?.();
 
   return () => {
     element.removeEventListener('scroll', onScroll);

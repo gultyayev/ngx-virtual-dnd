@@ -1,5 +1,5 @@
 import { closestAcrossShadow, parentAcrossShadow } from './composed-dom';
-import { listViewport, listVirtualScroll } from './list-draggables';
+import { listViewport } from './list-draggables';
 import { scrollAtOnce } from './scroll-at-once';
 
 /**
@@ -139,7 +139,7 @@ export function ownUncoveredRect(
   read: RectReader = readRect,
 ): DOMRect | null {
   const uncovered = uncoveredRect(element, rect ?? read(element));
-  const scroller = listViewport(element) ?? listVirtualScroll(element);
+  const scroller = listViewport(element);
   if (!uncovered || !scroller || scroller === element || !hasScrollInsets(scroller)) {
     return uncovered;
   }

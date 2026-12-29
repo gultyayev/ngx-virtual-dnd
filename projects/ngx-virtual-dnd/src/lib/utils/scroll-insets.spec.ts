@@ -81,10 +81,16 @@ describe('visible part of an element', () => {
     parent: Node,
     top: number,
     bottom: number,
-    options: { tag?: string; scroller?: boolean; insetTop?: number; insetBottom?: number } = {},
+    options: {
+      scroller?: boolean;
+      viewport?: boolean;
+      insetTop?: number;
+      insetBottom?: number;
+    } = {},
   ): HTMLElement {
-    const el = document.createElement(options.tag ?? 'div');
+    const el = document.createElement('div');
     if (options.scroller) el.classList.add('vdnd-scrollable');
+    if (options.viewport) el.setAttribute('data-virtual-viewport', '');
     if (options.insetTop) el.setAttribute('data-scroll-inset-top', String(options.insetTop));
     if (options.insetBottom)
       el.setAttribute('data-scroll-inset-bottom', String(options.insetBottom));
@@ -124,48 +130,47 @@ describe('visible part of an element', () => {
     expect(edges(visibleRect(scroller))).toEqual([60, 360]);
   });
 
-  it('should take the covered space of the vdnd-virtual-scroll inside it', () => {
-    // vdnd-sortable-list's droppable wraps the vdnd-virtual-scroll that scrolls its rows
+  it('should take the covered space of the vdnd-virtual-viewport inside it', () => {
     const droppable = box(document.body, 0, 400);
     droppable.setAttribute('data-droppable-id', 'list');
-    box(droppable, 0, 400, { tag: 'vdnd-virtual-scroll', insetTop: 40 });
+    box(droppable, 0, 400, { viewport: true, insetTop: 40 });
 
     expect(edges(visibleRect(droppable))).toEqual([40, 400]);
   });
 
-  it('should take the covered space of a vdnd-virtual-scroll inside layout wrappers', () => {
+  it('should take the covered space of a vdnd-virtual-viewport inside layout wrappers', () => {
     const droppable = box(document.body, 0, 400);
     droppable.setAttribute('data-droppable-id', 'list');
     const layout = box(droppable, 0, 400);
-    box(layout, 0, 400, { tag: 'vdnd-virtual-scroll', insetTop: 40 });
+    box(layout, 0, 400, { viewport: true, insetTop: 40 });
 
     expect(edges(visibleRect(droppable))).toEqual([40, 400]);
   });
 
-  it('should ignore the covered space of a vdnd-virtual-scroll inside one of its rows', () => {
+  it('should ignore the covered space of a vdnd-virtual-viewport inside one of its rows', () => {
     // A plain list of cards, one of which scrolls content of its own
     const board = box(document.body, 0, 1000);
     board.setAttribute('data-droppable-id', 'board');
     const card = box(board, 300, 400);
     card.setAttribute('data-draggable-id', 'card-3');
-    box(card, 300, 400, { tag: 'vdnd-virtual-scroll', insetTop: 40 });
+    box(card, 300, 400, { viewport: true, insetTop: 40 });
 
     expect(edges(visibleRect(board))).toEqual([0, 1000]);
   });
 
-  it('should ignore the covered space of a vdnd-virtual-scroll in no list at all', () => {
+  it('should ignore the covered space of a vdnd-virtual-viewport in no list at all', () => {
     // A vdndScrollable is no list: a scroller in it covers nothing of it
     const scroller = box(document.body, 0, 800, { scroller: true });
-    box(scroller, 0, 200, { tag: 'vdnd-virtual-scroll', insetTop: 40 });
+    box(scroller, 0, 200, { viewport: true, insetTop: 40 });
 
     expect(edges(visibleRect(scroller))).toEqual([0, 800]);
   });
 
-  it('should move only the edges its vdnd-virtual-scroll covers', () => {
-    // A droppable with a title bar (0..100) above the vdnd-virtual-scroll (100..500) it wraps
+  it('should move only the edges its vdnd-virtual-viewport covers', () => {
+    // A droppable with a title bar (0..100) above the vdnd-virtual-viewport (100..500) it wraps
     const droppable = box(document.body, 0, 500);
     droppable.setAttribute('data-droppable-id', 'list');
-    const scroller = box(droppable, 100, 500, { tag: 'vdnd-virtual-scroll', insetBottom: 20 });
+    const scroller = box(droppable, 100, 500, { viewport: true, insetBottom: 20 });
 
     // A footer over the rows covers nothing of the title bar
     expect(edges(visibleRect(droppable))).toEqual([0, 480]);
@@ -175,14 +180,14 @@ describe('visible part of an element', () => {
     expect(edges(visibleRect(droppable))).toEqual([140, 480]);
   });
 
-  it('should ignore the covered space of a vdnd-virtual-scroll in a list nested inside it', () => {
+  it('should ignore the covered space of a vdnd-virtual-viewport in a list nested inside it', () => {
     const droppable = box(document.body, 0, 400);
     droppable.setAttribute('data-droppable-id', 'outer');
     const row = box(droppable, 0, 200);
     const nested = box(row, 0, 200);
     nested.setAttribute('data-droppable-id', 'inner');
-    box(nested, 0, 200, { tag: 'vdnd-virtual-scroll', insetTop: 40 });
-    const nestedScroller = box(row, 0, 200, { tag: 'vdnd-virtual-scroll', insetTop: 30 });
+    box(nested, 0, 200, { viewport: true, insetTop: 40 });
+    const nestedScroller = box(row, 0, 200, { viewport: true, insetTop: 30 });
     nestedScroller.setAttribute('data-droppable-id', 'scroller');
 
     expect(edges(visibleRect(droppable))).toEqual([0, 400]);
@@ -523,7 +528,7 @@ describe('visible part of an element', () => {
     const page = box(document.body, 0, 800, { scroller: true });
     const column = box(page, 0, 800, { scroller: true });
     const plain = box(column, 0, 800);
-    const inset = box(plain, 0, 800, { tag: 'vdnd-virtual-viewport', insetTop: 10 });
+    const inset = box(plain, 0, 800, { viewport: true, insetTop: 10 });
     const list = box(inset, 0, 800);
 
     expect(scrollAncestors(list)).toEqual([inset, column, page]);

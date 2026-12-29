@@ -28,12 +28,7 @@ export class KeyboardDragSession extends DragSession {
       return false;
     }
 
-    const totalItemCount = dragIndexCalculator.getTotalItemCount({
-      droppableElement,
-      isSameList: false,
-      draggedItemHeight: rect.height,
-    });
-
+    const totalItemCount = dragIndexCalculator.getTotalItemCount(droppableElement);
     const item = createDraggedItem(services, host, source);
     keyboardDrag.startKeyboardDrag(item, sourceIndex, totalItemCount, droppableId);
     this.begin(source);
@@ -127,12 +122,7 @@ export class KeyboardDragSession extends DragSession {
       return;
     }
 
-    const itemCount = dragIndexCalculator.getTotalItemCount({
-      droppableElement: adjacent.element,
-      // The way back leads to the source list again
-      isSameList: adjacent.id === dragState.sourceDroppableId(),
-      draggedItemHeight: dragState.draggedItem()?.height ?? 0,
-    });
+    const itemCount = dragIndexCalculator.getTotalItemCount(adjacent.element);
     // At the same index, as far as the list goes
     const targetIndex = Math.min(keyboardDrag.targetIndex() ?? 0, itemCount);
     keyboardDrag.moveToDroppable(adjacent.id, targetIndex, itemCount);

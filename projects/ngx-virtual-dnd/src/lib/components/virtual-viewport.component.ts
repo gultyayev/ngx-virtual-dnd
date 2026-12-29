@@ -98,7 +98,7 @@ export const VIEWPORT_STYLES = `
     // data-content-offset px below the top of the scroll area
     'data-virtual-viewport': '',
     '[attr.data-content-offset]': 'rowsOffset()',
-    // Caps how deep a preview taller than the rows reaches into them
+    // For tests of a page: the library doesn't read it
     '[attr.data-item-height]': 'itemHeight()',
     '[attr.data-scroll-inset-top]': 'rowsTopSpace() || null',
     '[attr.data-scroll-inset-bottom]': 'rowsBottomSpace() || null',

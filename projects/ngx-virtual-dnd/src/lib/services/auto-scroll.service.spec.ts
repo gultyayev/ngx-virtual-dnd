@@ -1753,7 +1753,7 @@ describe('AutoScrollService', () => {
     });
 
     it('should scroll a container in the target that grows scrollable while the cursor rests', () => {
-      // The droppable wraps the scroller of its rows (vdnd-sortable-list's vdnd-virtual-scroll)
+      // The droppable wraps the scroller of its rows, as a board's column does
       const list = document.createElement('div');
       const cleanup = renderDroppable(list, 'sortable');
       const { el: scroller, grow } = makeGrowable();
