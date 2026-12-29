@@ -1,7 +1,6 @@
 import { Component, provideZonelessChangeDetection, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { VirtualScrollContainerComponent } from '../components/virtual-scroll-container.component';
 import { VdndSortableList } from '../components/virtual-sortable-list.component';
 import { VdndVirtualViewport } from '../components/virtual-viewport.component';
 import { VdndVirtualFor } from '../directives/virtual-for.directive';
@@ -64,34 +63,6 @@ class VirtualForRows extends Rows {}
 })
 class SortableListRows extends Rows {}
 
-@Component({
-  template: `
-    <ng-template #tpl let-row>
-      <div class="row" style="height: 50px">{{ row }}</div>
-    </ng-template>
-    @if (own() === undefined) {
-      <vdnd-virtual-scroll
-        [items]="rows"
-        [itemHeight]="50"
-        [containerHeight]="200"
-        [itemIdFn]="rowId"
-        [itemTemplate]="tpl"
-      />
-    } @else {
-      <vdnd-virtual-scroll
-        [items]="rows"
-        [itemHeight]="50"
-        [containerHeight]="200"
-        [itemIdFn]="rowId"
-        [itemTemplate]="tpl"
-        [recycleRows]="own()!"
-      />
-    }
-  `,
-  imports: [VirtualScrollContainerComponent],
-})
-class VirtualScrollRows extends Rows {}
-
 describe('recycleRows', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({ providers: [provideZonelessChangeDetection()] });
@@ -100,7 +71,6 @@ describe('recycleRows', () => {
   for (const [name, host, scrollerSelector] of [
     ['*vdndVirtualFor', VirtualForRows, '.scroller'],
     ['vdnd-sortable-list', SortableListRows, 'vdnd-sortable-list'],
-    ['vdnd-virtual-scroll', VirtualScrollRows, 'vdnd-virtual-scroll'],
   ] as const) {
     describe(name, () => {
       /** Whether a scroll past every rendered row shows the new ones in elements of the old ones */

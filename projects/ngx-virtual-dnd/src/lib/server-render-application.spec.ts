@@ -20,7 +20,6 @@ import {
   VdndVirtualContent,
   VdndVirtualFor,
   VdndVirtualViewport,
-  VirtualScrollContainerComponent,
 } from 'ngx-virtual-dnd';
 
 /**
@@ -42,14 +41,13 @@ let scrollsTo: number | null = null;
 
 abstract class RowsHost implements AfterViewInit {
   @ViewChild(VdndSortableList) sortable?: VdndSortableList<Row>;
-  @ViewChild(VirtualScrollContainerComponent) scroll?: VirtualScrollContainerComponent<Row>;
   @ViewChild(VdndVirtualFor) virtualFor?: VdndVirtualFor<Row>;
   readonly rows: Row[] = Array.from({ length: ROW_COUNT }, (_, i) => ({ id: `row-${i}` }));
   readonly rowId = (row: Row): string => row.id;
 
   ngAfterViewInit(): void {
     if (scrollsTo !== null) {
-      (this.sortable ?? this.scroll ?? this.virtualFor)!.scrollToIndex(scrollsTo);
+      (this.sortable ?? this.virtualFor)!.scrollToIndex(scrollsTo);
     }
   }
 }
@@ -133,30 +131,6 @@ function standaloneHost(dynamic: boolean): Type<unknown> {
   return StandaloneHostComponent;
 }
 
-function scrollContainerHost(dynamic: boolean): Type<unknown> {
-  @Component({
-    selector: 'vdnd-server-root',
-    template: `
-      <ng-template #row let-row>
-        <div data-row>{{ row.id }}</div>
-      </ng-template>
-      <vdnd-virtual-scroll
-        [items]="rows"
-        [itemHeight]="50"
-        [containerHeight]="300"
-        [dynamicItemHeight]="dynamic"
-        [itemIdFn]="rowId"
-        [itemTemplate]="row"
-      />
-    `,
-    imports: [VirtualScrollContainerComponent],
-  })
-  class ScrollContainerHostComponent extends RowsHost {
-    readonly dynamic = dynamic;
-  }
-  return ScrollContainerHostComponent;
-}
-
 function sortableListHost(dynamic: boolean): Type<unknown> {
   @Component({
     selector: 'vdnd-server-root',
@@ -231,7 +205,6 @@ describe('Server rendering with renderApplication', () => {
   it.each([
     ['vdnd-virtual-content', contentHost, 'vdnd-virtual-area'],
     ['vdnd-virtual-viewport', viewportHost, 'vdnd-viewport-spacer'],
-    ['vdnd-virtual-scroll', scrollContainerHost, 'vdnd-virtual-scroll-spacer'],
     ['vdnd-sortable-list', sortableListHost, 'vdnd-viewport-spacer'],
   ])('renders %s as tall as all its rows', async (_name, host, className) => {
     const html = await render(host(true));
@@ -244,7 +217,6 @@ describe('Server rendering with renderApplication', () => {
     ['vdnd-virtual-viewport', viewportHost],
     ['vdnd-virtual-content (page scroll)', contentHost],
     ['*vdndVirtualFor in a vdndScrollable', standaloneHost],
-    ['vdnd-virtual-scroll', scrollContainerHost],
     ['vdnd-sortable-list', sortableListHost],
   ])('%s', (_name, host) => {
     it.each([false, true])('renders its first rows (dynamicItemHeight %s)', async (dynamic) => {

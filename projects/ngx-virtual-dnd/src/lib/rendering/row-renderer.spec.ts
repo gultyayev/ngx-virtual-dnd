@@ -12,11 +12,17 @@ interface LabelContext {
     <ng-template #row let-label>
       <div class="row">{{ label }}</div>
     </ng-template>
+    <ng-template #conditionalRow let-label>
+      @if (label) {
+        <div class="row">{{ label }}</div>
+      }
+    </ng-template>
     <ng-container #outlet />
   `,
 })
 class RowsHostComponent {
   readonly template = viewChild.required<TemplateRef<LabelContext>>('row');
+  readonly conditionalTemplate = viewChild.required<TemplateRef<LabelContext>>('conditionalRow');
   readonly outlet = viewChild.required('outlet', { read: ViewContainerRef });
 }
 
@@ -27,11 +33,13 @@ describe('RowRenderer', () => {
 
   const rows = (): HTMLElement[] => [...root.querySelectorAll<HTMLElement>('.row')];
 
-  /** Render a recycled row per key, which it shows */
-  const render = (keys: string[]): void => {
+  const labels = (): (string | null)[] =>
+    rows().map(({ textContent }) => textContent?.trim() ?? null);
+
+  /** Render a row per key, which it shows: recycled ones, unless told otherwise */
+  const render = (keys: string[], { recycle = true, template = host.template() } = {}): void => {
     const entries = keys.map((key, index) => ({ key, context: { $implicit: key, index } }));
-    const options = { recycle: true, viewCheckPending: false };
-    renderer.render(host.outlet(), host.template(), entries, options);
+    renderer.render(host.outlet(), template, entries, { recycle, viewCheckPending: false });
   };
 
   beforeEach(() => {
@@ -64,6 +72,63 @@ describe('RowRenderer', () => {
     expect(rows().map((row) => rendered.indexOf(row))).toEqual([2, 0, 1]);
   });
 
+  // Removals, insertions and moves, the same ones in every run
+  it.each([true, false])('renders any mix of rows in their order (recycled: %s)', (recycle) => {
+    let seed = 7;
+    const random = (count: number): number => {
+      seed = (seed * 1103515245 + 12345) % 2147483648;
+      return seed % count;
+    };
+    let keys = ['a', 'b', 'c', 'd', 'e', 'f'];
+    render(keys, { recycle });
+
+    for (let step = 0; step < 60; step++) {
+      const before = new Map(keys.map((key, i) => [key, rows()[i]]));
+      const next = [...keys];
+      if (next.length > 2 && random(3) === 0) next.splice(random(next.length), 1);
+      if (next.length < 8 && random(2) === 0) next.splice(random(next.length + 1), 0, `${step}`);
+      const [moved] = next.splice(random(next.length), 1);
+      next.splice(random(next.length + 1), 0, moved);
+      render(next, { recycle });
+
+      expect(labels()).toEqual(next);
+      // Those that were there before still have their elements
+      expect(rows().every((row, i) => row === (before.get(next[i]) ?? row))).toBe(true);
+      keys = next;
+    }
+  });
+
+  // Angular plays the leave and enter animations of a row that moves
+  it.each([true, false])(
+    'moves no row that stays as others come and go (recycled: %s)',
+    (recycle) => {
+      render(['a', 'b', 'c', 'd'], { recycle });
+      const [a, b] = rows();
+      const changes = new MutationObserver(() => undefined);
+      changes.observe(root, { childList: true, subtree: true });
+
+      // As in a list that scrolls while row a is dragged
+      render(['a', 'c', 'd', 'e'], { recycle });
+
+      const removed = changes.takeRecords().flatMap(({ removedNodes }) => [...removedNodes]);
+      expect(removed.length).toBe(1);
+      expect(removed[0]).toBe(b);
+      expect(rows()[0]).toBe(a);
+      expect(rows()[3] === b).toBe(recycle);
+    },
+  );
+
+  it('renders every row anew from a new template, spare ones too', () => {
+    render(['a', 'b', 'c']);
+    const views = renderer.rows.map(({ view }) => view);
+    render(['a', 'b']);
+
+    render(['a', 'b', 'c'], { template: host.conditionalTemplate() });
+
+    expect(views.map(({ destroyed }) => destroyed)).toEqual([true, true, true]);
+    expect(labels()).toEqual(['a', 'b', 'c']);
+  });
+
   it('takes over the rows of a render that a failing row cut short', () => {
     const outlet = host.outlet();
     const create = outlet.createEmbeddedView.bind(outlet);
@@ -74,13 +139,12 @@ describe('RowRenderer', () => {
       },
     );
     render(['b']);
-    const texts = (): (string | null)[] => rows().map((row) => row.textContent);
 
     expect(() => render(['a', 'bad', 'b'])).toThrow('bad row');
-    expect(texts()).toEqual(['a', 'b']);
+    expect(labels()).toEqual(['a', 'b']);
 
     render(['b', 'c']);
-    expect(texts()).toEqual(['b', 'c']);
+    expect(labels()).toEqual(['b', 'c']);
   });
 
   it('hands each row to the measurer by its draggable, or by its first element without one', () => {
@@ -109,6 +173,17 @@ describe('RowRenderer', () => {
     renderer.placePlaceholder(host.outlet(), 1, placeholder);
 
     expect(changes.takeRecords()).toEqual([]);
+  });
+
+  // Angular puts the comment it marks the block with after what it renders, and lists it first
+  it('puts the placeholder before a row whose root is in a control flow block', () => {
+    render(['a', 'b'], { template: host.conditionalTemplate() });
+    const placeholder = document.createElement('div');
+
+    renderer.placePlaceholder(host.outlet(), 1, placeholder);
+
+    expect(placeholder.previousElementSibling).toBe(rows()[0]);
+    expect(placeholder.nextElementSibling).toBe(rows()[1]);
   });
 
   it('hands the placeholder to the shift animations while it is among the rows', () => {

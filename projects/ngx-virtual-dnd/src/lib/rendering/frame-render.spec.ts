@@ -1,7 +1,7 @@
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { VdndVirtualContent } from '../components/virtual-content.component';
-import { VirtualScrollContainerComponent } from '../components/virtual-scroll-container.component';
+import { VdndSortableList } from '../components/virtual-sortable-list.component';
 import { VdndVirtualViewport } from '../components/virtual-viewport.component';
 import { VdndDraggable } from '../directives/draggable.directive';
 import { VdndDroppable } from '../directives/droppable.directive';
@@ -11,7 +11,7 @@ import { VdndVirtualFor } from '../directives/virtual-for.directive';
 import { DragStateService } from '../services/drag-state.service';
 
 const LISTS = [
-  'vdnd-virtual-scroll',
+  'vdnd-sortable-list',
   'vdndScrollable',
   'vdnd-virtual-viewport',
   'vdnd-virtual-content',
@@ -25,10 +25,10 @@ const LISTS = [
         <div class="row" [vdndDraggable]="id">{{ id }}</div>
       </ng-template>
       @switch (list()) {
-        @case ('vdnd-virtual-scroll') {
-          <vdnd-virtual-scroll
+        @case ('vdnd-sortable-list') {
+          <vdnd-sortable-list
             class="scroller"
-            vdndDroppable="list"
+            droppableId="list"
             [items]="ids"
             [itemHeight]="40"
             [itemIdFn]="idOf"
@@ -83,12 +83,12 @@ const LISTS = [
     VdndScrollable,
     VdndVirtualContent,
     VdndVirtualFor,
-    VirtualScrollContainerComponent,
+    VdndSortableList,
     VdndVirtualViewport,
   ],
 })
 class ListHostComponent {
-  readonly list = signal<(typeof LISTS)[number]>('vdnd-virtual-scroll');
+  readonly list = signal<(typeof LISTS)[number]>('vdnd-sortable-list');
   readonly ids = Array.from({ length: 100 }, (_, i) => `${i}`);
   readonly idOf = (id: string): string => id;
 }

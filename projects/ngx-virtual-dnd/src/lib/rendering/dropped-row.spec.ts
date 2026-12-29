@@ -161,21 +161,18 @@ describe.each(['vdnd-sortable-list', 'vdnd-virtual-viewport'])(
       expect(scroller().scrollTop).toBe(0);
     });
 
-    it.runIf(kind === 'vdnd-virtual-viewport')(
-      'stays where the app scrolls it in its drop handler',
-      async () => {
-        const list = await render(kind);
-        // A call from before the drag does not count
-        list.scrollToIndex(5);
-        await settle();
-        expect(await drag(list, { scrollTop: 0, to: 4 })).toBe(50);
+    it('stays where the app scrolls it in its drop handler', async () => {
+      const list = await render(kind);
+      // A call from before the drag does not count
+      list.scrollToIndex(5);
+      await settle();
+      expect(await drag(list, { scrollTop: 0, to: 4 })).toBe(50);
 
-        const thenDo = (): void => list.scrollToIndex(0);
+      const thenDo = (): void => list.scrollToIndex(0);
 
-        expect(await drag(list, { scrollTop: 0, to: 4, thenDo })).toBe(0);
-        expect(await drag(list, { scrollTop: 100, to: 6, thenDo })).toBe(0);
-      },
-    );
+      expect(await drag(list, { scrollTop: 0, to: 4, thenDo })).toBe(0);
+      expect(await drag(list, { scrollTop: 100, to: 6, thenDo })).toBe(0);
+    });
 
     it('shows the row also when the app scrolled the list during the drag', async () => {
       const list = await render(kind);

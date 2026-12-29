@@ -1,50 +1,22 @@
 import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { VdndVirtualContent } from '../components/virtual-content.component';
-import { VirtualScrollContainerComponent } from '../components/virtual-scroll-container.component';
 import { VdndVirtualViewport } from '../components/virtual-viewport.component';
 import { VdndScrollable } from '../directives/scrollable.directive';
 import { VdndVirtualFor } from '../directives/virtual-for.directive';
 import { DragStateService } from '../services/drag-state.service';
 
-const LISTS = [
-  'vdnd-virtual-scroll',
-  'vdndScrollable',
-  'vdnd-virtual-viewport',
-  'vdnd-virtual-content',
-] as const;
+const LISTS = ['vdndScrollable', 'vdnd-virtual-viewport', 'vdnd-virtual-content'] as const;
 
 /** 100 rows of 50px, 6 in view, each with a field */
 @Component({
   template: `
-    <ng-template #row let-id>
-      <div class="row" [attr.data-draggable-id]="id"><input /></div>
-    </ng-template>
-    <!-- Its root is there once the row is checked -->
-    <ng-template #controlFlowRow let-id>
-      @if (id) {
-        <div class="row" [attr.data-draggable-id]="id"></div>
-      }
-    </ng-template>
     @switch (list()) {
-      @case ('vdnd-virtual-scroll') {
-        <vdnd-virtual-scroll
-          class="scroller"
-          droppableId="list"
-          [items]="ids"
-          [itemHeight]="estimate() ?? 50"
-          [dynamicItemHeight]="estimate() !== null"
-          [itemIdFn]="idOf"
-          [itemTemplate]="controlFlow() ? controlFlowRow : row"
-          [stickyItemIds]="stickyIds()"
-          [recycleRows]="true"
-        />
-      }
       @case ('vdndScrollable') {
         <div class="scroller" vdndScrollable>
           <div
             *vdndVirtualFor="
-              let id of ids;
+              let id of ids();
               let first = first;
               let last = last;
               itemHeight: estimate() ?? 50;
@@ -67,18 +39,21 @@ const LISTS = [
           [itemHeight]="estimate() ?? 50"
           [dynamicItemHeight]="estimate() !== null"
         >
-          <div
+          <ng-container
             *vdndVirtualFor="
-              let id of ids;
+              let id of ids();
               itemIdFn: idOf;
               stickyItemIds: stickyIds();
               droppableId: 'list'
             "
-            class="row"
-            [attr.data-draggable-id]="id"
           >
-            <input />
-          </div>
+            <!-- The root of the row is there once the row is checked -->
+            @if (id) {
+              <div class="row" [attr.data-draggable-id]="id">
+                <input />
+              </div>
+            }
+          </ng-container>
         </vdnd-virtual-viewport>
       }
       @case ('vdnd-virtual-content') {
@@ -89,7 +64,7 @@ const LISTS = [
           >
             <div
               *vdndVirtualFor="
-                let id of ids;
+                let id of ids();
                 itemIdFn: idOf;
                 stickyItemIds: stickyIds();
                 droppableId: 'list'
@@ -113,20 +88,13 @@ const LISTS = [
       height: 50px;
     }
   `,
-  imports: [
-    VdndScrollable,
-    VdndVirtualContent,
-    VdndVirtualFor,
-    VirtualScrollContainerComponent,
-    VdndVirtualViewport,
-  ],
+  imports: [VdndScrollable, VdndVirtualContent, VdndVirtualFor, VdndVirtualViewport],
 })
 class StickyRowsHostComponent {
-  readonly list = signal<(typeof LISTS)[number]>('vdnd-virtual-scroll');
-  readonly ids = Array.from({ length: 100 }, (_, i) => `${i}`);
+  readonly list = signal<(typeof LISTS)[number]>('vdnd-virtual-viewport');
+  readonly ids = signal(Array.from({ length: 100 }, (_, i) => `${i}`));
   readonly idOf = (id: string): string => id;
   readonly stickyIds = signal(['22']);
-  readonly controlFlow = signal(false);
   /** The list measures its rows, and counts those it has not rendered yet at this height */
   readonly estimate = signal<number | null>(null);
 }
@@ -206,7 +174,6 @@ describe.each(LISTS)('sticky rows (%s)', (list) => {
   });
 
   it('come in at their own places, clear of the rows in view', async () => {
-    fixture.componentInstance.controlFlow.set(true);
     await scrollTo(40, 22);
 
     fixture.componentInstance.stickyIds.set(['70', '3', '22', 'none']);
@@ -232,15 +199,30 @@ describe.each(LISTS)('sticky rows (%s)', (list) => {
     });
   }
 
+  it('go to the new places of their items', async () => {
+    await scrollTo(40, 22);
+
+    // As when row 0 is dropped at the end
+    fixture.componentInstance.ids.update(([first, ...others]) => [...others, first]);
+    await fixture.whenStable();
+
+    expect(rows()[0]).toEqual(['22', 21 * 50]);
+  });
+
   /** Drag an item over the list, with the placeholder before row 32 */
-  const startDrag = async (draggableId: string, droppableId: string): Promise<void> => {
+  const startDrag = async (
+    draggableId: string,
+    droppableId: string,
+    { height = 50, before = 32 } = {},
+  ): Promise<void> => {
     TestBed.inject(DragStateService).startDrag(
-      { draggableId, droppableId, element: scroller, height: 50, width: 100 },
+      { draggableId, droppableId, element: scroller, height, width: 100 },
       undefined,
       undefined,
       null,
       'list',
-      32,
+      before,
+      droppableId === 'list' ? Number(draggableId) : null,
     );
     await fixture.whenStable();
   };
@@ -253,6 +235,19 @@ describe.each(LISTS)('sticky rows (%s)', (list) => {
 
     expect(row('21')).toBeNull();
     expect(scroller.querySelectorAll('[data-draggable-id="22"]').length).toBe(1);
+  });
+
+  // Its gap pushes down the rows below it, those out of view too
+  it.each([
+    ['another list', 'x', 'other', 22 * 50 + 250],
+    // It fills the slot the dragged row leaves
+    ['this list', '2', 'list', 21 * 50 + 250],
+  ])('are below the slot of a tall row dragged from %s', async (_from, id, droppableId, top) => {
+    fixture.componentInstance.estimate.set(50);
+    await scrollTo(0, 22);
+    await startDrag(id, droppableId, { height: 250, before: 3 });
+
+    await expect.poll(() => topOf(row('22')!)).toBe(top);
   });
 
   it('leave the placeholder in its slot among the rows in view', async () => {
@@ -272,32 +267,14 @@ describe.each(LISTS)('sticky rows (%s)', (list) => {
 /** Rows that fade out once their item is deleted, not when they scroll away */
 @Component({
   template: `
-    <ng-template #row let-id>
+    <vdnd-virtual-viewport class="scroller" [itemHeight]="50">
       <div
+        *vdndVirtualFor="let id of ids(); itemIdFn: idOf; stickyItemIds: stickyIds()"
         class="row"
         [attr.data-draggable-id]="id"
         [animate.leave]="deleted() === id ? 'fade' : ''"
       ></div>
-    </ng-template>
-    @if (list() === 'vdnd-virtual-scroll') {
-      <vdnd-virtual-scroll
-        class="scroller"
-        [items]="ids()"
-        [itemHeight]="50"
-        [itemIdFn]="idOf"
-        [itemTemplate]="row"
-        [stickyItemIds]="stickyIds()"
-      />
-    } @else {
-      <vdnd-virtual-viewport class="scroller" [itemHeight]="50">
-        <div
-          *vdndVirtualFor="let id of ids(); itemIdFn: idOf; stickyItemIds: stickyIds()"
-          class="row"
-          [attr.data-draggable-id]="id"
-          [animate.leave]="deleted() === id ? 'fade' : ''"
-        ></div>
-      </vdnd-virtual-viewport>
-    }
+    </vdnd-virtual-viewport>
   `,
   styles: `
     .scroller {
@@ -316,39 +293,34 @@ describe.each(LISTS)('sticky rows (%s)', (list) => {
       }
     }
   `,
-  imports: [VdndVirtualFor, VirtualScrollContainerComponent, VdndVirtualViewport],
+  imports: [VdndVirtualFor, VdndVirtualViewport],
 })
 class FadingRowsHostComponent {
-  readonly list = signal('');
   readonly ids = signal(Array.from({ length: 100 }, (_, i) => `${i}`));
   readonly stickyIds = signal(['2']);
   readonly deleted = signal('');
   readonly idOf = (id: string): string => id;
 }
 
-it.each(['vdnd-virtual-scroll', 'vdnd-virtual-viewport'])(
-  'a deleted sticky row fades out where it is, not among the rows in view (%s)',
-  async (list) => {
-    TestBed.configureTestingModule({ animationsEnabled: true });
-    const fixture = TestBed.createComponent(FadingRowsHostComponent);
-    const host = fixture.componentInstance;
-    host.list.set(list);
-    fixture.autoDetectChanges();
-    await fixture.whenStable();
-    const scroller: HTMLElement = fixture.nativeElement.querySelector('.scroller');
-    const topOf = (id: string): number =>
-      scroller.querySelector(`[data-draggable-id="${id}"]`)!.getBoundingClientRect().top -
-      scroller.getBoundingClientRect().top;
-    scroller.scrollTop = 2000;
-    await expect.poll(() => scroller.querySelector('[data-draggable-id="49"]')).not.toBeNull();
+it('a deleted sticky row fades out where it is, not among the rows in view', async () => {
+  TestBed.configureTestingModule({ animationsEnabled: true });
+  const fixture = TestBed.createComponent(FadingRowsHostComponent);
+  const host = fixture.componentInstance;
+  fixture.autoDetectChanges();
+  await fixture.whenStable();
+  const scroller: HTMLElement = fixture.nativeElement.querySelector('.scroller');
+  const topOf = (id: string): number =>
+    scroller.querySelector(`[data-draggable-id="${id}"]`)!.getBoundingClientRect().top -
+    scroller.getBoundingClientRect().top;
+  scroller.scrollTop = 2000;
+  await expect.poll(() => scroller.querySelector('[data-draggable-id="49"]')).not.toBeNull();
 
-    host.deleted.set('2');
-    host.stickyIds.set([]);
-    host.ids.update((ids) => ids.filter((id) => id !== '2'));
-    await fixture.whenStable();
+  host.deleted.set('2');
+  host.stickyIds.set([]);
+  host.ids.update((ids) => ids.filter((id) => id !== '2'));
+  await fixture.whenStable();
 
-    expect(scroller.querySelector('.fade')).not.toBeNull();
-    expect([topOf('2'), topOf('41')]).toEqual([2 * 50 - 2000, 0]);
-    fixture.destroy();
-  },
-);
+  expect(scroller.querySelector('.fade')).not.toBeNull();
+  expect([topOf('2'), topOf('41')]).toEqual([2 * 50 - 2000, 0]);
+  fixture.destroy();
+});

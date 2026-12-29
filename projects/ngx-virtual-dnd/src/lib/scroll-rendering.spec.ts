@@ -1,6 +1,6 @@
 import { Component, signal, WritableSignal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { VirtualScrollContainerComponent } from './components/virtual-scroll-container.component';
+import { VdndSortableList } from './components/virtual-sortable-list.component';
 import { VdndVirtualViewport } from './components/virtual-viewport.component';
 import { VdndVirtualContent } from './components/virtual-content.component';
 import { VdndScrollable } from './directives/scrollable.directive';
@@ -82,32 +82,18 @@ let viewportHeight = 300;
     <ng-template #row let-row>
       <div class="row" [attr.data-id]="row.id">{{ row.id }}</div>
     </ng-template>
-    <vdnd-virtual-scroll
+    <vdnd-sortable-list
       [items]="rows()"
       [itemHeight]="50"
-      [containerHeight]="300"
+      style="height: 300px"
       [itemIdFn]="rowId"
       [itemTemplate]="row"
     />
   `,
-  imports: [VirtualScrollContainerComponent],
+  imports: [VdndSortableList],
 })
-class VirtualScrollHostComponent {
+class SortableListHostComponent {
   readonly rows = signal(ROWS);
-  readonly rowId = (row: Row): string => row.id;
-}
-
-@Component({
-  template: `
-    <ng-template #row let-row>
-      <div class="row" [attr.data-id]="row.id">{{ row.id }}</div>
-    </ng-template>
-    <vdnd-virtual-scroll [items]="rows" [itemHeight]="50" [itemIdFn]="rowId" [itemTemplate]="row" />
-  `,
-  imports: [VirtualScrollContainerComponent],
-})
-class MeasuredVirtualScrollHostComponent {
-  readonly rows = ROWS;
   readonly rowId = (row: Row): string => row.id;
 }
 
@@ -123,18 +109,18 @@ class MeasuredVirtualScrollHostComponent {
         {{ row.id }}
       </div>
     </ng-template>
-    <vdnd-virtual-scroll
+    <vdnd-sortable-list
       [items]="rows"
       [itemHeight]="50"
       [dynamicItemHeight]="true"
-      [containerHeight]="height()"
+      [style.height.px]="height()"
       [itemIdFn]="rowId"
       [itemTemplate]="row"
     />
   `,
-  imports: [VirtualScrollContainerComponent, VdndDraggable],
+  imports: [VdndSortableList, VdndDraggable],
 })
-class DynamicVirtualScrollHostComponent {
+class DynamicSortableListHostComponent {
   readonly rows = ROWS;
   readonly height = signal(300);
   /** As high as its text until it is set */
@@ -147,19 +133,19 @@ class DynamicVirtualScrollHostComponent {
     <ng-template #row let-row>
       <div class="row" [attr.data-id]="row.id" [vdndDraggable]="row.id">{{ row.id }}</div>
     </ng-template>
-    <vdnd-virtual-scroll
+    <vdnd-sortable-list
       [items]="rows"
       [itemHeight]="50"
       [dynamicItemHeight]="true"
       [recycleRows]="true"
-      [containerHeight]="300"
+      style="height: 300px"
       [itemIdFn]="rowId"
       [itemTemplate]="row"
     />
   `,
-  imports: [VirtualScrollContainerComponent, VdndDraggable],
+  imports: [VdndSortableList, VdndDraggable],
 })
-class RecyclingVirtualScrollHostComponent {
+class RecyclingSortableListHostComponent {
   readonly rows = ROWS;
   readonly rowId = (row: Row): string => row.id;
 }
@@ -306,16 +292,14 @@ const query = (fixture: ComponentFixture<unknown>, selector: string): HTMLElemen
 };
 
 describe('rendering a scroll in its scroll event', () => {
-  it('renders the rows and the offset of vdnd-virtual-scroll', () => {
-    const fixture = setUp(VirtualScrollHostComponent);
+  it('renders the rows and the offset of vdnd-sortable-list', () => {
+    const fixture = setUp(SortableListHostComponent);
     expect(renderedIds(fixture)).toEqual(rowIds(0, 9));
 
-    scroll(query(fixture, 'vdnd-virtual-scroll'), 5000);
+    scroll(query(fixture, 'vdnd-sortable-list'), 5000);
 
     expect(renderedIds(fixture)).toEqual(rowIds(97, 109));
-    expect(query(fixture, '.vdnd-virtual-scroll-content-wrapper').style.transform).toBe(
-      'translateY(4850px)',
-    );
+    expect(query(fixture, '.vdnd-viewport-content').style.transform).toBe('translateY(4850px)');
     fixture.destroy();
   });
 
@@ -367,8 +351,8 @@ describe('rendering a scroll in its scroll event', () => {
   });
 
   it('leaves the rows as they are for a scroll that brings no row into range', () => {
-    const fixture = setUp(VirtualScrollHostComponent);
-    const scroller = query(fixture, 'vdnd-virtual-scroll');
+    const fixture = setUp(SortableListHostComponent);
+    const scroller = query(fixture, 'vdnd-sortable-list');
     const firstRow = query(fixture, '[data-id="row-0"]');
 
     // 20px down: rows 0-6 are in view, and rows 0-9 still cover them with the overscan below
@@ -426,7 +410,7 @@ describe('reconciling the rows of *vdndVirtualFor', () => {
 describe('rendering a resize in its resize observer callback', () => {
   // 300px to 700px tall at the top of the list: rows 0-13 in view, rows 0-17 render
   for (const [name, host, scrollerSelector] of [
-    ['vdnd-virtual-scroll', MeasuredVirtualScrollHostComponent, 'vdnd-virtual-scroll'],
+    ['vdnd-sortable-list', SortableListHostComponent, 'vdnd-sortable-list'],
     ['*vdndVirtualFor in vdnd-virtual-viewport', ViewportHostComponent, 'vdnd-virtual-viewport'],
     ['*vdndVirtualFor in vdndScrollable', ScrollableHostComponent, '.scroller'],
     ['vdnd-virtual-content in vdndScrollable', VirtualContentHostComponent, '.scroller'],
@@ -446,7 +430,7 @@ describe('rendering a resize in its resize observer callback', () => {
   // A list shown again (display: none on an ancestor, a tab switched back) or put back in the
   // page gets its scroll position restored without a scroll event: only the resize tells
   for (const [name, host, scrollerSelector] of [
-    ['vdnd-virtual-scroll', VirtualScrollHostComponent, 'vdnd-virtual-scroll'],
+    ['vdnd-sortable-list', SortableListHostComponent, 'vdnd-sortable-list'],
     ['*vdndVirtualFor in vdnd-virtual-viewport', ViewportHostComponent, 'vdnd-virtual-viewport'],
     ['*vdndVirtualFor in vdndScrollable', ScrollableHostComponent, '.scroller'],
   ] as const) {
@@ -464,11 +448,11 @@ describe('rendering a resize in its resize observer callback', () => {
 
   // A window made larger both ways: the text of the rows wraps less often
   it('renders the rows a taller list shows once they are lower, in the same frame', () => {
-    const fixture = setUp(DynamicVirtualScrollHostComponent);
+    const fixture = setUp(DynamicSortableListHostComponent);
     const { height, rowHeight } = fixture.componentInstance;
     /** Lay the rows out, and have one observer after the other report, the oldest first. */
     const layOut = (): void => {
-      const scroller = query(fixture, 'vdnd-virtual-scroll');
+      const scroller = query(fixture, 'vdnd-sortable-list');
       const elements = [...scroller.querySelectorAll('[data-draggable-id]'), scroller];
       for (const observer of MockResizeObserver.instances) {
         for (const element of elements) observer.report(element, viewportHeight);
@@ -485,22 +469,22 @@ describe('rendering a resize in its resize observer callback', () => {
     height.set(600);
     rowHeight.set(50);
     fixture.detectChanges();
-    // Angular renders them by the heights of before: rows 0-6 would be in view
-    expect(renderedIds(fixture)).toEqual(rowIds(0, 9));
+    // Neither the list's new height nor that of its rows is known yet
+    expect(renderedIds(fixture)).toEqual(rowIds(0, 6));
     layOut();
 
-    // Rows 0-12 are in view
-    expect(renderedIds(fixture)).toEqual(rowIds(0, 15));
+    // Rows 7-9 still count at their height of before: rows 0-9 would be in view. They cover it
+    expect(renderedIds(fixture)).toEqual(rowIds(0, 13));
     fixture.destroy();
   });
 
   it('stops measuring the rows the render takes out of the DOM, in that render', () => {
     // A row out of the DOM reports a size of 0, at a depth the browser can't deliver while it is
     // still reporting resizes: measured in a resize render, it raises a ResizeObserver loop error
-    const fixture = setUp(DynamicVirtualScrollHostComponent);
+    const fixture = setUp(DynamicSortableListHostComponent);
     fixture.componentInstance.rowHeight.set(50);
     fixture.detectChanges();
-    const scroller = query(fixture, 'vdnd-virtual-scroll');
+    const scroller = query(fixture, 'vdnd-sortable-list');
     const rowObserver = MockResizeObserver.instances.find((observer) =>
       [...observer.targets].some((target) => target.hasAttribute('data-draggable-id')),
     );
@@ -520,9 +504,9 @@ describe('rendering a resize in its resize observer callback', () => {
   // list's height changing after a scroll) and the resizes the browser reports in that frame: a
   // recycled row must be measured as the row of its new item
   it('measures a recycled row as the row of the item it renders now, in that render', () => {
-    const fixture = setUp(RecyclingVirtualScrollHostComponent);
+    const fixture = setUp(RecyclingSortableListHostComponent);
     fixture.detectChanges();
-    const scroller = query(fixture, 'vdnd-virtual-scroll');
+    const scroller = query(fixture, 'vdnd-sortable-list');
     const before = Array.from(
       scroller.querySelectorAll<HTMLElement>('[data-draggable-id]'),
       (row) => [row, row.getAttribute('data-draggable-id')] as const,
@@ -572,7 +556,7 @@ describe('rendering items that end above the scroll position', () => {
   // scroll position to 2,200px when it lays the shorter list out, and the scroll event of that
   // arrives a frame later. Rows 44-49 are in view there: rows 41 to 49 render
   for (const [name, host, scrollerSelector] of [
-    ['vdnd-virtual-scroll', VirtualScrollHostComponent, 'vdnd-virtual-scroll'],
+    ['vdnd-sortable-list', SortableListHostComponent, 'vdnd-sortable-list'],
     ['*vdndVirtualFor in vdnd-virtual-viewport', ViewportHostComponent, 'vdnd-virtual-viewport'],
     ['*vdndVirtualFor in vdndScrollable', ScrollableHostComponent, '.scroller'],
     ['vdnd-virtual-content in vdndScrollable', VirtualContentHostComponent, '.scroller'],
@@ -591,8 +575,8 @@ describe('rendering items that end above the scroll position', () => {
   }
 
   it('renders the rows of the scroll position when the items still reach past it', () => {
-    const fixture = setUp(VirtualScrollHostComponent);
-    scroll(query(fixture, 'vdnd-virtual-scroll'), 5000);
+    const fixture = setUp(SortableListHostComponent);
+    scroll(query(fixture, 'vdnd-sortable-list'), 5000);
 
     // 200 items (10,000px) still reach past 5,300px: nothing to clamp
     fixture.componentInstance.rows.set(ROWS.slice(0, 200));

@@ -14,7 +14,6 @@ import {
   VdndVirtualContent,
   VdndVirtualFor,
   VdndVirtualViewport,
-  VirtualScrollContainerComponent,
 } from 'ngx-virtual-dnd';
 
 /**
@@ -39,45 +38,6 @@ abstract class RowsHost {
   readonly rows: Row[] = Array.from({ length: ROW_COUNT }, (_, i) => ({ id: `row-${i}` }));
   readonly rowId = (row: Row): string => row.id;
 }
-
-@Component({
-  selector: 'vdnd-hydration-root',
-  template: `
-    <p data-static>Static</p>
-    <ng-template #row let-row>
-      <div data-row>{{ row.id }}</div>
-    </ng-template>
-    <vdnd-virtual-scroll
-      [items]="rows"
-      [itemHeight]="50"
-      [containerHeight]="300"
-      [itemIdFn]="rowId"
-      [itemTemplate]="row"
-    />
-  `,
-  imports: [VirtualScrollContainerComponent],
-})
-class ScrollContainerHostComponent extends RowsHost {}
-
-@Component({
-  selector: 'vdnd-hydration-root',
-  template: `
-    <ng-template #row let-row>
-      <div data-row>{{ row.id }}</div>
-    </ng-template>
-    <vdnd-virtual-scroll
-      data-scroller
-      [items]="rows"
-      [itemHeight]="50"
-      [containerHeight]="300"
-      [itemIdFn]="rowId"
-      [itemTemplate]="row"
-      [stickyItemIds]="['row-15']"
-    />
-  `,
-  imports: [VirtualScrollContainerComponent],
-})
-class StickyRowHostComponent extends RowsHost {}
 
 @Component({
   selector: 'vdnd-hydration-root',
@@ -295,7 +255,6 @@ describe('Client hydration of server-rendered rows', () => {
   }
 
   it.each([
-    ['vdnd-virtual-scroll', ScrollContainerHostComponent],
     ['vdnd-sortable-list', SortableListHostComponent],
     ['*vdndVirtualFor in vdnd-virtual-viewport', ViewportHostComponent],
     ['*vdndVirtualFor in vdnd-virtual-content', ContentHostComponent],
@@ -305,23 +264,23 @@ describe('Client hydration of server-rendered rows', () => {
   });
 
   // Placed by the server, it would keep those styles as if they were the app's own
-  it.each([
-    ['vdnd-virtual-scroll', StickyRowHostComponent],
-    ['*vdndVirtualFor in vdnd-virtual-viewport', ViewportStickyRowHostComponent],
-  ])('%s lays out a sticky row with the others once it scrolls into view', async (_name, host) => {
-    const { document: doc, serverTexts } = await hydrate(host);
-    expect(serverTexts).toEqual(serverTexts.map((_, i) => `row-${i}`));
-    expect(serverTexts).not.toContain('row-15');
-    const row = Array.from(doc.querySelectorAll<HTMLElement>('[data-row]')).at(-1)!;
-    expect(rowText(row)).toBe('row-15');
-    expect([row.style.position, row.style.top]).toEqual(['absolute', '750px']);
+  it.each([['*vdndVirtualFor in vdnd-virtual-viewport', ViewportStickyRowHostComponent]])(
+    '%s lays out a sticky row with the others once it scrolls into view',
+    async (_name, host) => {
+      const { document: doc, serverTexts } = await hydrate(host);
+      expect(serverTexts).toEqual(serverTexts.map((_, i) => `row-${i}`));
+      expect(serverTexts).not.toContain('row-15');
+      const row = Array.from(doc.querySelectorAll<HTMLElement>('[data-row]')).at(-1)!;
+      expect(rowText(row)).toBe('row-15');
+      expect([row.style.position, row.style.top]).toEqual(['absolute', '750px']);
 
-    const scroller = doc.querySelector('[data-scroller]')!;
-    scroller.scrollTop = 700;
-    scroller.dispatchEvent(new doc.defaultView!.Event('scroll'));
-    await appRef!.whenStable();
+      const scroller = doc.querySelector('[data-scroller]')!;
+      scroller.scrollTop = 700;
+      scroller.dispatchEvent(new doc.defaultView!.Event('scroll'));
+      await appRef!.whenStable();
 
-    expect(rowText(row)).toBe('row-15');
-    expect(row.style.cssText).toBe('');
-  });
+      expect(rowText(row)).toBe('row-15');
+      expect(row.style.cssText).toBe('');
+    },
+  );
 });

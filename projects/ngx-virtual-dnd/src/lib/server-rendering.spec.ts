@@ -9,7 +9,7 @@ import { VdndGroup } from './directives/droppable-group.directive';
 import { VdndScrollable } from './directives/scrollable.directive';
 import { VdndVirtualFor } from './directives/virtual-for.directive';
 import { VdndVirtualContent } from './components/virtual-content.component';
-import { VirtualScrollContainerComponent } from './components/virtual-scroll-container.component';
+import { VdndSortableList } from './components/virtual-sortable-list.component';
 import { VdndVirtualViewport } from './components/virtual-viewport.component';
 import { VdndDragPreview } from './components/drag-preview.component';
 
@@ -89,18 +89,18 @@ class StandaloneVirtualForHostComponent {
     <ng-template #row let-row>
       <div [attr.data-row]="row.id">{{ row.id }}</div>
     </ng-template>
-    <vdnd-virtual-scroll
+    <vdnd-sortable-list
       [items]="rows"
       [itemHeight]="50"
-      [containerHeight]="300"
+      style="height: 300px"
       [dynamicItemHeight]="true"
       [itemIdFn]="rowId"
       [itemTemplate]="row"
     />
   `,
-  imports: [VirtualScrollContainerComponent],
+  imports: [VdndSortableList],
 })
-class VirtualScrollHostComponent {
+class SortableListHostComponent {
   readonly rows = rows;
   readonly rowId = (row: Row): string => row.id;
 }
@@ -143,7 +143,7 @@ describe('Server rendering', () => {
     ['vdnd-virtual-viewport with *vdndVirtualFor and draggables', ViewportHostComponent],
     ['vdnd-virtual-content with a header', PageScrollHostComponent],
     ['*vdndVirtualFor directly in a vdndScrollable', StandaloneVirtualForHostComponent],
-    ['vdnd-virtual-scroll', VirtualScrollHostComponent],
+    ['vdnd-sortable-list', SortableListHostComponent],
   ])('should render %s with dynamic heights without errors', (_name, host) => {
     expect(() => render(host)).not.toThrow();
     expect(consoleError).not.toHaveBeenCalled();

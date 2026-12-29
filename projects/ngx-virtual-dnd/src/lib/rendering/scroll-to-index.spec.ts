@@ -20,11 +20,9 @@ import {
   viewChild,
   viewChildren,
 } from '@angular/core';
-import { NgTemplateOutlet } from '@angular/common';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { bootstrapApplication } from '@angular/platform-browser';
 import { VdndVirtualContent } from '../components/virtual-content.component';
-import { VirtualScrollContainerComponent } from '../components/virtual-scroll-container.component';
 import { VdndSortableList } from '../components/virtual-sortable-list.component';
 import { VdndVirtualViewport } from '../components/virtual-viewport.component';
 import { VdndContentHeader } from '../directives/content-header.directive';
@@ -37,7 +35,6 @@ import { VdndGroup } from '../directives/droppable-group.directive';
 
 const LISTS = [
   'vdnd-sortable-list',
-  'vdnd-virtual-scroll',
   'vdnd-virtual-viewport',
   'vdnd-virtual-content',
   'vdndScrollable',
@@ -104,9 +101,7 @@ let thenDoes: () => void = () => undefined;
 class EarlyDirective implements OnInit, AfterViewInit {
   /** The estimated height of the rows, and the rows */
   readonly vdndEarly = input.required<readonly unknown[]>();
-  readonly #list =
-    inject(VdndSortableList, { optional: true, self: true }) ??
-    inject(VirtualScrollContainerComponent, { optional: true, self: true });
+  readonly #list = inject(VdndSortableList, { optional: true, self: true });
   protected readonly virtualFor = contentChild(VdndVirtualFor);
 
   constructor() {
@@ -151,19 +146,6 @@ class EarlyDirective implements OnInit, AfterViewInit {
             [itemHeight]="estimate()"
             [dynamicItemHeight]="measured()"
             [style.height.px]="view()"
-            [scrollInsetTop]="covered()"
-            [itemIdFn]="idOf"
-            [itemTemplate]="row"
-          />
-        }
-        @case ('vdnd-virtual-scroll') {
-          <vdnd-virtual-scroll
-            [vdndEarly]="[estimate(), rows()]"
-            droppableId="list"
-            [style.height.px]="view()"
-            [items]="rows()"
-            [itemHeight]="estimate()"
-            [dynamicItemHeight]="measured()"
             [scrollInsetTop]="covered()"
             [itemIdFn]="idOf"
             [itemTemplate]="row"
@@ -253,7 +235,6 @@ class EarlyDirective implements OnInit, AfterViewInit {
     VdndScrollable,
     VdndVirtualContent,
     VdndVirtualFor,
-    VirtualScrollContainerComponent,
     VdndSortableList,
     VdndVirtualViewport,
     VdndGroup,
@@ -276,24 +257,22 @@ class Lists {
   readonly changeDetector = inject(ChangeDetectorRef);
 
   private readonly sortable = viewChild(VdndSortableList);
-  readonly scroll = viewChild(VirtualScrollContainerComponent);
   private readonly virtualFor = viewChild(VdndVirtualFor);
   private readonly viewport = viewChild(VdndVirtualViewport);
   private readonly content = viewChild(VdndVirtualContent);
   readonly containers = viewChildren(VdndScrollable);
   readonly droppable = viewChild(VdndDroppable);
-  readonly list = computed(() => this.sortable() ?? this.scroll() ?? this.virtualFor()!);
+  readonly list = computed(() => this.sortable() ?? this.virtualFor()!);
 
-  /** Scroll with the method of the list's own, which vdnd-sortable-list doesn't have. */
+  /** Scroll with the method of what scrolls the list. */
   scrollTo(top: number): void {
-    const container = this.viewport() ?? this.content() ?? this.containers().at(-1)!;
-    if (this.scroll()) this.scroll()!.scrollTo(top);
-    else container.scrollTo({ top });
+    const container = this.sortable() ?? this.viewport() ?? this.content();
+    (container ?? this.containers().at(-1)!).scrollTo({ top });
   }
 
   /** As scrollTo(), but by a distance. A vdnd-virtual-content leaves that to what scrolls it. */
   scrollBy(delta: number): void {
-    (this.scroll() ?? this.viewport() ?? this.containers().at(-1)!).scrollBy(delta);
+    (this.sortable() ?? this.viewport() ?? this.containers().at(-1)!).scrollBy(delta);
   }
 }
 
@@ -393,47 +372,6 @@ class ListInOwnScroll {
   }
 }
 
-/** A subclass of the list that renders its rows in a template of its own */
-@Component({
-  selector: 'vdnd-test-own-template',
-  template: `
-    <div [style.height.px]="totalHeight()">
-      <div [style.transform]="contentTransform()">
-        @for (entry of renderedItems(); track trackEntry($index, entry)) {
-          <ng-container
-            *ngTemplateOutlet="
-              itemTemplate();
-              context: { $implicit: entry.data, index: entry.index, isSticky: entry.isSticky }
-            "
-          />
-        }
-      </div>
-    </div>
-  `,
-  styles: ':host { display: block; height: 200px; overflow: auto }',
-  imports: [NgTemplateOutlet],
-})
-class OwnTemplateListComponent<T> extends VirtualScrollContainerComponent<T> {}
-
-@Component({
-  template: `
-    <ng-template #row let-id><div style="height: 50px" [attr.data-row]="id"></div></ng-template>
-    <vdnd-test-own-template
-      class="vdnd-virtual-scroll"
-      [items]="rows"
-      [itemHeight]="50"
-      [itemIdFn]="idOf"
-      [itemTemplate]="row"
-    />
-  `,
-  imports: [OwnTemplateListComponent],
-})
-class ListWithOwnTemplate {
-  readonly rows = Array.from({ length: 60 }, (_, i) => `row-${i}`);
-  readonly idOf = (id: string): string => id;
-  readonly list = viewChild.required(OwnTemplateListComponent);
-}
-
 describe('scrollToIndex', () => {
   let fixture: ComponentFixture<Lists>;
 
@@ -485,7 +423,7 @@ describe('scrollToIndex', () => {
   };
 
   const viewOf = (row: Element): HTMLElement =>
-    row.closest('.vdnd-virtual-scroll, .vdnd-virtual-viewport, .vdnd-scrollable')!;
+    row.closest('.vdnd-virtual-viewport, .vdnd-scrollable')!;
 
   const rowAt = (index: number): Element | null =>
     fixture.nativeElement.querySelector(`[data-row="row-${index}"]`);
@@ -541,31 +479,6 @@ describe('scrollToIndex', () => {
 
     expect(tops).toEqual(Array(8).fill(0));
   });
-
-  it.each(['a listener', 'a render hook'])(
-    'has the row there for them in a list with a template of its own, called in %s',
-    async (caller) => {
-      const page = TestBed.createComponent(ListWithOwnTemplate);
-      page.autoDetectChanges();
-      await settle();
-      const { list } = page.componentInstance;
-      const { nativeElement, injector } = page.debugElement;
-      const looked = vi.fn(() => nativeElement.querySelector('[data-row="row-30"]') !== null);
-      const show30 = (): void => {
-        list().scrollToIndex(30);
-        afterNextRender(looked, { injector });
-      };
-      // The list knows that hooks can call it from its first call on
-      list().scrollToIndex(0);
-      TestBed.tick();
-
-      if (caller === 'a listener') show30();
-      else afterNextRender(show30, { injector });
-      TestBed.tick();
-
-      expect(looked).toHaveReturnedWith(true);
-    },
-  );
 
   // Rows that measure their text and then write its width. More of them fit in than estimated
   it.each(LISTS)(
@@ -652,7 +565,7 @@ describe('scrollToIndex', () => {
           [2800, 70],
         ].map(([from, rowHeight]) => [kind, way, from as number, rowHeight] as const),
       ),
-    ).filter(([kind, way]) => way === 'scrollTop' || kind !== 'vdnd-sortable-list'),
+    ),
   )(
     'leaves %s where a later %s takes it, with new rows (from %i, rows of %s)',
     async (kind, way, from, rowHeight) => {
@@ -678,7 +591,7 @@ describe('scrollToIndex', () => {
 
   // As above, back to where it is, in an effect that runs before the list renders the new rows
   it.each([
-    ...LISTS.slice(1).map((kind) => [kind, 'scrollTo()'] as const),
+    ...LISTS.map((kind) => [kind, 'scrollTo()'] as const),
     ['vdndScrollable', 'scrollBy() of its droppable'] as const,
   ])('leaves %s where %s takes it before it renders', async (kind, way) => {
     await render(kind);
@@ -756,7 +669,7 @@ describe('scrollToIndex', () => {
     expect(view.scrollTop).toBe(500);
   });
 
-  it.each(LISTS.slice(1))('renders where scrollTo() of %s goes, checked by hand', async (kind) => {
+  it.each(LISTS)('renders where scrollTo() of %s goes, checked by hand', async (kind) => {
     await render(kind);
     fixture.componentInstance.changeDetector.detach();
 
@@ -987,13 +900,13 @@ describe('scrollToIndex', () => {
 
   // The browser reports the size of the list after the app's animation frame, and then paints
   it('shows the rows scrollTo() goes to in the frame that first shows the list', async () => {
-    renderFirst('vdnd-virtual-scroll', { hidden: true });
+    renderFirst('vdnd-sortable-list', { hidden: true });
     await settle();
 
     const painted = await new Promise<number | null>((resolve) =>
       requestAnimationFrame(() => {
         fixture.nativeElement.style.display = '';
-        fixture.componentInstance.scroll()!.scrollTo(1500);
+        fixture.componentInstance.scrollTo(1500);
         // Told after the list's own observer
         new ResizeObserver((_entries, observer) => {
           observer.disconnect();
@@ -1059,28 +972,29 @@ describe('scrollToIndex', () => {
     expect(topOf(change === 'other rows' ? 49 : 50)).toBe(0);
   });
 
-  // A chat that goes to its newest message. vdnd-sortable-list only hands the rows on later
-  it.each(
-    LISTS.slice(1).flatMap((kind) => [false, true].map((measured) => [kind, measured] as const)),
-  )('goes to a row that has just come in in %s (measured: %s)', async (kind, measured) => {
-    await render(kind, measured ? { rowHeight: 70 } : {});
-    scrollsIn = 'an effect';
-    scrollsTo = 63;
+  // A chat that goes to its newest message
+  it.each(LISTS.flatMap((kind) => [false, true].map((measured) => [kind, measured] as const)))(
+    'goes to a row that has just come in in %s (measured: %s)',
+    async (kind, measured) => {
+      await render(kind, measured ? { rowHeight: 70 } : {});
+      scrollsIn = 'an effect';
+      scrollsTo = 63;
 
-    fixture.componentInstance.rows.update((rows) => [
-      ...rows,
-      ...['row-60', 'row-61', 'row-62', 'row-63'],
-    ]);
-    TestBed.tick();
+      fixture.componentInstance.rows.update((rows) => [
+        ...rows,
+        ...['row-60', 'row-61', 'row-62', 'row-63'],
+      ]);
+      TestBed.tick();
 
-    const top = measured ? 130 : 150;
-    expect(topOf(63)).toBe(top);
-    await settle();
-    expect(topOf(63)).toBe(top);
-  });
+      const top = measured ? 130 : 150;
+      expect(topOf(63)).toBe(top);
+      await settle();
+      expect(topOf(63)).toBe(top);
+    },
+  );
 
-  // The user has scrolled on in between. vdnd-sortable-list only hands the rows on later
-  it.each(LISTS.slice(1))('goes back to the row %s was at, with new rows', async (kind) => {
+  // The user has scrolled on in between
+  it.each(LISTS)('goes back to the row %s was at, with new rows', async (kind) => {
     await render(kind);
     show(30);
     await settle();
@@ -1169,11 +1083,8 @@ describe('scrollToIndex', () => {
     expect(topOf(30)).toBe(0);
   });
 
-  // An app that keeps its place in the list while it makes the rows higher or lower.
-  // vdnd-sortable-list only hands the height on later
-  it.each(
-    LISTS.slice(1).flatMap((kind) => [false, true].map((measured) => [kind, measured] as const)),
-  )(
+  // An app that keeps its place in the list while it makes the rows higher or lower
+  it.each(LISTS.flatMap((kind) => [false, true].map((measured) => [kind, measured] as const)))(
     'goes by the new height of the rows before %s renders them (measured: %s)',
     async (kind, measured) => {
       await render(kind, measured ? { rowHeight: 50 } : {});
@@ -1360,7 +1271,7 @@ describe('scrollToIndex', () => {
   it.each(['earlyRead', 'write', 'mixedReadWrite', 'read'])(
     'lets the page come to rest when it is called in %s after every render',
     async (phase) => {
-      await render('vdnd-virtual-scroll', { rowHeight: 70 });
+      await render('vdnd-sortable-list', { rowHeight: 70 });
       const view = viewOf(rowAt(0)!);
       show(10);
       const show30 = (): void => {
@@ -1395,10 +1306,10 @@ describe('scrollToIndex', () => {
     'lets the page come to rest when a hook from before the list asks for a row in %s',
     async (phase) => {
       const showLast = vi.fn(() => {
-        if (fixture?.componentInstance.scroll()) scrollToIndex(59);
+        if (fixture?.componentInstance.list()) scrollToIndex(59);
       });
       afterEveryRender({ [phase]: showLast }, { injector: TestBed.inject(Injector) });
-      await render('vdnd-virtual-scroll', { rowHeight: 70 });
+      await render('vdnd-sortable-list', { rowHeight: 70 });
       expect(topOf(59)).toBe(130);
       showLast.mockClear();
 
@@ -1705,7 +1616,7 @@ describe('scrollToIndex', () => {
       ['up', 'down'].flatMap((direction) =>
         ['scrollToIndex()', 'scrollTo()'].map((call) => [kind, direction, call] as const),
       ),
-    ).filter(([kind, , call]) => call === 'scrollToIndex()' || kind !== 'vdnd-sortable-list'),
+    ),
   )('goes where a row that leaves %s sends it (scrolled %s, by %s)', async (kind, way, call) => {
     await render(kind);
     show(30);

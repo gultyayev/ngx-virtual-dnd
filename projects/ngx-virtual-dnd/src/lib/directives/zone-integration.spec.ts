@@ -25,7 +25,7 @@ import { DragSchedulerService } from '../services/drag-scheduler.service';
 import { DragStateService } from '../services/drag-state.service';
 import { VDND_SCROLL_CONTAINER } from '../tokens/scroll-container.token';
 import { VDND_VIRTUAL_VIEWPORT } from '../tokens/virtual-viewport.token';
-import { VirtualScrollContainerComponent } from '../components/virtual-scroll-container.component';
+import { VdndSortableList } from '../components/virtual-sortable-list.component';
 import { VdndVirtualViewport } from '../components/virtual-viewport.component';
 import { VdndGroup } from './droppable-group.directive';
 
@@ -94,21 +94,21 @@ const CLICK_ROWS: ClickRow[] = Array.from({ length: 1000 }, (_, i) => ({ id: `ro
         {{ row.id }}
       </button>
     </ng-template>
-    <vdnd-virtual-scroll
+    <vdnd-sortable-list
+      style="height: 300px"
       [items]="rows"
       [itemHeight]="50"
-      [containerHeight]="300"
       [itemIdFn]="rowId"
       [itemTemplate]="row"
     />
     <p data-testid="clicks">{{ clicks }}</p>
   `,
-  imports: [VirtualScrollContainerComponent],
+  imports: [VdndSortableList],
 })
 class ScrolledRowsHostComponent implements DoCheck {
   readonly rows = CLICK_ROWS;
   readonly rowId = (row: ClickRow): string => row.id;
-  readonly list = viewChild.required(VirtualScrollContainerComponent);
+  readonly list = viewChild.required(VdndSortableList);
   // A plain field, not a signal: with zone.js only a render triggered by the zone shows it
   clicks = 0;
   checks = 0;
@@ -294,13 +294,13 @@ class BelowHeaderContentHostComponent {
 @Component({
   template: `
     <ng-template #row><div class="row" [style.height.px]="rowHeight()"></div></ng-template>
-    @if (kind() === 'vdnd-virtual-scroll') {
-      <vdnd-virtual-scroll
+    @if (kind() === 'vdnd-sortable-list') {
+      <vdnd-sortable-list
         class="scroller"
+        [style.height.px]="height()"
         [items]="rows"
         [itemHeight]="50"
         [dynamicItemHeight]="true"
-        [containerHeight]="height()"
         [itemIdFn]="idOf"
         [itemTemplate]="row"
       />
@@ -319,7 +319,7 @@ class BelowHeaderContentHostComponent {
       </vdnd-virtual-viewport>
     }
   `,
-  imports: [VdndVirtualFor, VirtualScrollContainerComponent, VdndVirtualViewport],
+  imports: [VdndVirtualFor, VdndSortableList, VdndVirtualViewport],
 })
 class GrowingListHostComponent {
   readonly kind = signal('');
@@ -408,7 +408,7 @@ describe('rows rendered by a scroll in a zone.js app', () => {
   // The rows render in the scroll event, which reaches the library outside Angular's zone. A row
   // created there would run its listeners outside the zone, and nothing would render what they do.
   for (const [name, host, scrollerSelector] of [
-    ['vdnd-virtual-scroll', ScrolledRowsHostComponent, 'vdnd-virtual-scroll'],
+    ['vdnd-sortable-list', ScrolledRowsHostComponent, 'vdnd-sortable-list'],
     ['*vdndVirtualFor', ScrolledVirtualForHostComponent, '.scroller'],
   ] as const) {
     it(`runs the listeners of the rows a scroll renders in the zone (${name})`, async () => {
@@ -471,7 +471,7 @@ describe('rows rendered by a scroll in a zone.js app', () => {
 
   // Each check goes through every component of the app that isn't OnPush
   it.each([
-    ['vdnd-virtual-scroll', ScrolledRowsHostComponent, 'vdnd-virtual-scroll', ''],
+    ['vdnd-sortable-list', ScrolledRowsHostComponent, 'vdnd-sortable-list', ''],
     ['*vdndVirtualFor', ScrolledVirtualForHostComponent, '.scroller', ''],
     ['vdnd-virtual-viewport', ScrolledViewportHostComponent, '.scroller', ''],
     ['vdnd-virtual-content', ScrolledBoardHostComponent, '.scroller', 'b-'],
@@ -553,7 +553,7 @@ describe('rows rendered by a scroll in a zone.js app', () => {
 
 // Scrolled to its end, a list has no other rows to bring in, only its scroll range to shorten
 it.each(
-  ['vdnd-virtual-scroll', 'vdnd-virtual-viewport'].flatMap((kind) =>
+  ['vdnd-sortable-list', 'vdnd-virtual-viewport'].flatMap((kind) =>
     [true, false].map((hasZone) => [kind, hasZone] as const),
   ),
 )(
