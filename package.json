@@ -10,7 +10,7 @@
     "ng": "ng",
     "start": "ng serve",
     "build": "ng build",
-    "build:lib": "ng build ngx-virtual-dnd && tsc -p projects/ngx-virtual-dnd/tsconfig.migrations.json",
+    "build:lib": "ng build ngx-virtual-dnd && tsc -p projects/ngx-virtual-dnd/tsconfig.migrations.json && node scripts/copy-package-assets.js",
     "build:demo:pages": "ng build --base-href /ngx-virtual-dnd/demo/",
     "docs:dev": "rspress dev --config docs/rspress.config.ts",
     "docs:build": "tsc -p docs/tsconfig.json && rspress build --config docs/rspress.config.ts",

@@ -23,7 +23,7 @@
  */
 
 import { execSync } from 'node:child_process';
-import { copyFileSync, existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 const DIST_PATH = 'dist/ngx-virtual-dnd';
@@ -156,16 +156,17 @@ function main() {
   console.log('\n=== Rebuilding library (with new version) ===');
   run('npm run build:lib');
 
-  // Copy README and LICENSE to dist
-  console.log('\n=== Copying assets to dist ===');
-  copyFileSync('README.md', resolve(distPath, 'README.md'));
-  copyFileSync('LICENSE', resolve(distPath, 'LICENSE'));
-  console.log('Copied README.md and LICENSE to dist');
-
   // Step 8: Push to origin
   console.log('\n=== Pushing to origin ===');
   const branch = runWithOutput('git branch --show-current');
   run(`git push --follow-tags origin ${branch}`);
+
+  // Check the final package after the push, including any local hooks.
+  for (const file of ['README.md', 'LICENSE']) {
+    if (!readFileSync(resolve(distPath, file)).equals(readFileSync(file))) {
+      throw new Error(`The packaged ${file} differs from the repository copy.`);
+    }
+  }
 
   // Step 9: npm login, unless the current session is still valid (tokens are short-lived)
   console.log('\n=== Checking npm auth ===');

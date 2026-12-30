@@ -306,6 +306,8 @@ The primary human-facing documentation. See `.claude/DOCS_SITE.md`.
 
 ### README.md (`/README.md`)
 
+`npm run build:lib` copies the root README and LICENSE into the package on every package build. Keep packaging independent of tests. Pre-push runs source tests and leaves the package alone.
+
 A short landing page (also the npm README): pitch, install, one example, links to the docs. Update it only when the install steps, the example, or the docs structure it links to changes.
 
 ### CHANGELOG.md
