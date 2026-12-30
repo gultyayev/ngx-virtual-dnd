@@ -8,6 +8,8 @@ export default defineConfig({
   },
   test: {
     globals: true,
+    silent: 'passed-only',
+    reporters: ['dot'],
     environment: 'node',
     include: [
       'projects/ngx-virtual-dnd/src/lib/{server-render-application,server-teardown,hydration}.spec.ts',

@@ -1,8 +1,9 @@
 {
   "extends": "./tsconfig.json",
   "compilerOptions": {
+    "paths": { "ngx-virtual-dnd": ["./projects/ngx-virtual-dnd/src/public-api.ts"] },
     "outDir": "./out-tsc/spec",
-    "types": ["vitest/globals", "@vitest/browser-playwright"]
+    "types": ["vitest/globals"]
   },
   "include": ["src/**/*.spec.ts", "src/**/*.d.ts"]
 }

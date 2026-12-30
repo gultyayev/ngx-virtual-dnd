@@ -12,8 +12,8 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  build-and-unit:
-    name: Lint, Build & Unit Tests
+  build:
+    name: Lint, Build & Package Tests
     runs-on: ubuntu-latest
     steps:
       # The default ref is the merge commit this run was triggered for (github.sha), so the
@@ -42,8 +42,7 @@ jobs:
       - name: Build Angular Library
         run: npm run build:lib
 
-      # Specs, E2E tests and the perf tooling are not part of any build, so nothing else
-      # type-checks them. After the library build: the app specs import ngx-virtual-dnd from dist.
+      # Type-check tests and performance tooling separately from the production build.
       - name: Type-check tests
         run: npm run typecheck
 
@@ -52,11 +51,8 @@ jobs:
       - name: Build Angular App
         run: npm run build:demo:pages
 
-      - name: Install Playwright browser
-        run: npx playwright install --with-deps chromium
-
-      - name: Run unit tests
-        run: npm run test:built
+      - name: Test server rendering, hydration and packaged migrations
+        run: npm run test:ssr
 
       # Share the built library and demo so E2E jobs serve the production demo without
       # rebuilding it 5x.
@@ -76,9 +72,37 @@ jobs:
       - name: Assemble GitHub Pages site
         run: node scripts/assemble-site.js
 
+  unit:
+    name: Source unit tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout PR merge commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version: '24'
+          cache: 'npm'
+
+      # CI uses the npm pinned in package.json (packageManager), not the one bundled with Node.
+      - name: Use pinned npm
+        run: npm install -g "$(node -p "require('./package.json').packageManager.split('+')[0]")"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install Playwright browser
+        run: npx playwright install --with-deps chromium
+
+      - name: Run unit tests without a package build
+        run: npm test
+
   e2e:
     name: E2E (${{ matrix.project }})
-    needs: build-and-unit
+    needs: build
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -171,15 +195,16 @@ jobs:
   # Keep the required status name stable for branch protection. Always report a result,
   # including when the build fails and the browser matrix is skipped.
   quality-checks:
-    needs: [build-and-unit, e2e]
+    needs: [build, unit, e2e]
     if: ${{ always() }}
     runs-on: ubuntu-latest
     steps:
       - name: Aggregate required checks
         run: |
-          echo "build-and-unit: ${{ needs.build-and-unit.result }}"
+          echo "build: ${{ needs.build.result }}"
+          echo "unit: ${{ needs.unit.result }}"
           echo "e2e:            ${{ needs.e2e.result }}"
-          if [ "${{ needs.build-and-unit.result }}" != "success" ] || [ "${{ needs.e2e.result }}" != "success" ]; then
+          if [ "${{ needs.build.result }}" != "success" ] || [ "${{ needs.unit.result }}" != "success" ] || [ "${{ needs.e2e.result }}" != "success" ]; then
             echo "::error::One or more required checks did not succeed."
             exit 1
           fi

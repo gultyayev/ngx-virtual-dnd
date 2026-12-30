@@ -36,6 +36,8 @@ describe('DragGestures', () => {
 
   beforeEach(() => {
     services = TestBed.runInInjectionContext(injectDragServices);
+    // This fixture supplies rows directly, without mounting the app's preview.
+    services.overlayContainer.setPreviewMounted(true);
     list = document.body.appendChild(document.createElement('div'));
     list.setAttribute('data-droppable-id', 'list');
     list.setAttribute('data-droppable-group', 'group');

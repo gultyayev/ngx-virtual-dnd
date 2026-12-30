@@ -26,7 +26,7 @@ describe('ExamplesShellComponent', () => {
   };
 
   beforeEach(() => {
-    // Vitest runs each spec in an iframe. Start in standalone mode.
+    // Start in standalone mode before simulating an embedded example.
     vi.spyOn(window, 'parent', 'get').mockReturnValue(window);
     resizeCallback = null;
     disconnect.mockClear();

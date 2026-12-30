@@ -10,7 +10,7 @@ These rules prevent common mistakes that cause hard-to-debug issues:
 
 2. **Never use `allowSignalWrites: true`:** This option is DEPRECATED as of Angular 19. Signal writes are allowed by default in effects.
 
-3. **Run E2E tests before marking work done:** Use `npx playwright test --reporter=dot --max-failures=1` (all browsers, not just Chromium). Without this, broken interactions ship undetected. Exception: Skip for documentation-only or CLAUDE.md-only changes.
+3. **Run E2E tests before marking work done:** Use `npm --silent run e2e:quiet` (all browsers, not just Chromium). Without this, broken interactions ship undetected. Exception: Skip for documentation-only or CLAUDE.md-only changes.
 
 4. **Use data attributes for element identification:** Use `data-*` attributes (`data-draggable-id`, `data-droppable-id`) in both library code and E2E tests — not CSS class selectors, tag names, or component queries.
 
@@ -206,7 +206,7 @@ Lazy-load when: specialized (one subsystem), debugging/troubleshooting, or histo
 
 | Task                           | Load First                                                         | Key Tests                                                                                                |
 | ------------------------------ | ------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------- |
-| New E2E test                   | `.ai/E2E.md`                                                       | All browsers: `npx playwright test --reporter=dot --max-failures=1`                                      |
+| New E2E test                   | `.ai/E2E.md`                                                       | All browsers: `npm --silent run e2e:quiet`                                                               |
 | Modify placeholder calc        | `.claude/history/placeholder-algorithm.md`                         | `placeholder-behavior.spec.ts`, `placeholder-integrity.spec.ts`, `drag-index-calculator.service.spec.ts` |
 | Update skills after API change | `skills/ngx-virtual-dnd/SKILL.md`, `api-reference.md`, `guides.md` | -                                                                                                        |
 | Docs page or live example      | `.claude/DOCS_SITE.md`                                             | `npm run docs:build`, `docs-examples.spec.ts`                                                            |
@@ -214,34 +214,33 @@ Lazy-load when: specialized (one subsystem), debugging/troubleshooting, or histo
 
 ## Testing
 
-- **Unit tests:** Vitest in headless Chromium through Angular CLI, zoneless by default. Server rendering, teardown, hydration and the migrations of `ng update` run separately in Node (`vitest.ssr.config.ts`).
+- **Unit tests:** Angular CLI runs Vitest against source (headless Chromium for the library, jsdom for the demo), zoneless by default. Server rendering, teardown, hydration and the migrations of `ng update` run separately in Node (`vitest.ssr.config.ts`).
 - **E2E tests:** Playwright - **ALWAYS run after code changes**
 - Use Page Object Model pattern for E2E tests
 
 ### Commands
 
-```bash
-# Unit tests (install the browser first with npx playwright install chromium)
-npm test                  # Builds the library, then runs all three suites
-npm run test:lib          # Angular library source in Chromium
-npm run test:demo         # Demo in Chromium, needs the built library
-npm run test:ssr          # Node, needs the library built with npm run build:lib
+Use the quiet commands by default. Success produces no test output. On failure check the exit code and the first diagnostic. Search the saved log for the relevant test or stack if needed. Avoid pasting the entire log into the conversation. Pass filters to the focused commands after `--`.
 
-# Type-check specs, E2E tests and perf tooling (no build covers them; CI runs it).
-# Needs the built library: the demo's specs import ngx-virtual-dnd from dist.
+```bash
+# Source tests, also run by pre-push. No package build required.
+npm --silent run test:quiet
+npm --silent run test:lib:quiet -- --include='**/drag-gestures.spec.ts'
+
+# Package checks (server rendering, hydration and migrations) and demo E2E require dist.
+npm run build:lib
+npm --silent run test:ssr:quiet
 npm run typecheck
 
-# E2E - Chromium only (fast iteration)
-npx playwright test --reporter=dot --max-failures=1 --project=chromium
-
-# E2E - ALL BROWSERS (required before done)
-npx playwright test --reporter=dot --max-failures=1
+# Focused iteration, then all desktop and mobile projects
+npm --silent run e2e:quiet -- --project=chromium
+npm --silent run e2e:quiet
 
 # Docs site
 npm run docs:dev    # :3000 (run `npm start` too for live examples)
 npm run docs:build  # type-check + build; fails on dead links
 
-# Verbose (only when debugging)
+# Interactive debugging only
 npx ng test ngx-virtual-dnd --watch --no-headless
 npx playwright test --reporter=list
 ```

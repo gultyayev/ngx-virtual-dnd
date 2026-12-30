@@ -22,6 +22,7 @@ import { VdndDroppable } from './droppable.directive';
 import { VdndScrollable } from './scrollable.directive';
 import { VdndVirtualViewport } from '../components/virtual-viewport.component';
 import { VdndPlaceholder } from '../components/placeholder.component';
+import { OverlayContainerService } from '../services/overlay-container.service';
 import { DragStateService } from '../services/drag-state.service';
 import { PositionCalculatorService } from '../services/position-calculator.service';
 import { AutoScrollService } from '../services/auto-scroll.service';
@@ -569,6 +570,8 @@ describe('VdndDraggable', () => {
       ],
     });
 
+    // These directive fixtures omit the application shell that hosts the preview.
+    TestBed.inject(OverlayContainerService).setPreviewMounted(true);
     fixture = TestBed.createComponent(TestHostComponent);
     component = fixture.componentInstance;
     fixture.detectChanges();

@@ -90,8 +90,8 @@
           "builder": "@angular/build:unit-test",
           "options": {
             "tsConfig": "tsconfig.spec.json",
-            "browsers": ["chromium"],
-            "headless": true
+            "runnerConfig": "vitest.browser.config.ts",
+            "progress": false
           }
         }
       }
@@ -118,6 +118,7 @@
           "builder": "@angular/build:unit-test",
           "options": {
             "tsConfig": "projects/ngx-virtual-dnd/tsconfig.browser.json",
+            "runnerConfig": "vitest.browser.config.ts",
             "browsers": ["chromium"],
             "headless": true,
             "browserViewport": "1280x800",

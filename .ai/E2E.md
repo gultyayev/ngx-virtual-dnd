@@ -497,15 +497,17 @@ await expect(async () => {
 
 ## Commands
 
+Use quiet runs for agent work. They print nothing on success and retain the failing exit code. Read only the relevant part of the log linked on failure.
+
 ```bash
 # Fast iteration
-npx playwright test --reporter=dot --max-failures=1 --project=chromium
+npm --silent run e2e:quiet -- --project=chromium
 
 # All browsers (required before done)
-npx playwright test --reporter=dot --max-failures=1
+npm --silent run e2e:quiet
 
 # Reproduce CI: production build served by scripts/serve-dist.js, 2 workers, retries
-npm run build:lib && npm run build && CI=1 npx playwright test --reporter=dot
+npm run build:lib && npm run build && CI=1 npm --silent run e2e:quiet
 ```
 
 Local runs use `ng serve` (dev mode keeps Angular's dev-only checks such as
