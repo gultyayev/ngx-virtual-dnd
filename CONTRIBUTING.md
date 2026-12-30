@@ -21,5 +21,6 @@ After `npm run build:lib`, `npm run test:ssr`
 runs the server, hydration and migration specs in Node. The hydration client uses jsdom.
 
 Use `npm --silent run test:quiet` and `npm --silent run e2e:quiet` for failure-only output.
+The latter runs the demo journeys and isolated browser fixtures in Playwright.
 
 Commits follow [Conventional Commits](https://www.conventionalcommits.org/) (`type(scope): description`); a commit-msg hook checks them.

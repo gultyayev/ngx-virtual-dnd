@@ -57,6 +57,16 @@
             "styles": ["src/styles.scss"]
           },
           "configurations": {
+            "fixtures": {
+              "browser": "e2e/angular/main.ts",
+              "tsConfig": "e2e/angular/tsconfig.json",
+              "styles": [],
+              "assets": [],
+              "index": false,
+              "outputPath": "dist/angular-fixtures",
+              "optimization": false,
+              "extractLicenses": false
+            },
             "production": {
               "outputHashing": "all"
             },

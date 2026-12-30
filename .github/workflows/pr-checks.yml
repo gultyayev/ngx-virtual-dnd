@@ -54,6 +54,9 @@ jobs:
       - name: Test server rendering, hydration and packaged migrations
         run: npm run test:ssr
 
+      - name: Build Angular fixtures for Playwright
+        run: npx ng build dnd --configuration fixtures
+
       # Share the built library and demo so E2E jobs serve the production demo without
       # rebuilding it 5x.
       - name: Upload built library and demo
@@ -63,7 +66,7 @@ jobs:
           path: dist/
           retention-days: 1
 
-      # After the upload so the E2E artifact holds only the library and demo. docs:build
+      # After the upload so the E2E artifact holds the library, demo and test fixtures. docs:build
       # type-checks the docs theme and fails on dead links; the assemble step validates the
       # Pages layout.
       - name: Build docs site
@@ -159,6 +162,7 @@ jobs:
       # fails) still fail the job. The github reporter annotates real failures inline in the PR.
       - name: Run E2E tests
         env:
+          VDND_FIXTURES_BUILT: '1'
           PLAYWRIGHT_JSON_OUTPUT_NAME: playwright-report.json
         run: npx playwright test --reporter=dot,github,json --project=${{ matrix.project }}
 

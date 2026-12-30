@@ -19,6 +19,7 @@ const firefoxEnv =
 
 export default defineConfig({
   testDir: './e2e',
+  globalSetup: './e2e/angular/build.ts',
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   // Keep local runs single-shot so flakes are visible; CI still retries for browser variance.

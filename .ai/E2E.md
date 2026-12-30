@@ -1,5 +1,7 @@
 # E2E (Playwright) Best Practices — ngx-virtual-dnd
 
+Follow the testing pyramid in `AGENTS.md`. Check Vitest and Playwright for existing coverage first. Keep calculations and their boundary cases in fast unit tests. Use Playwright for outcomes that depend on the browser, with the shortest interaction that demonstrates the behaviour across engines. Avoid repeating a scenario across list types unless they exercise distinct behaviour.
+
 This repo’s E2E suite exists to catch regressions in hard-to-test behavior:
 
 - Virtual scrolling (DOM is _not_ the source of truth for list contents)
@@ -495,6 +497,12 @@ await expect(async () => {
 
 ---
 
+## Angular fixtures
+
+Use the demo for user journeys. When a regression depends on an Angular hook, an exact frame or a specific consumer template that the demo cannot expose, use the isolated host in `e2e/angular`. Playwright loads the compiled test bundle once per worker. The `app` fixture creates a fresh iframe per case. Use `app.evaluate` to capture a synchronous state inside a render callback. Use Playwright assertions outside the browser whenever a round trip preserves the observation.
+
+The test host builds from source in its own Angular configuration. It is never bundled into the demo or published library. CI shares the compiled host with the desktop projects. Use `npm --silent run e2e:quiet -- e2e/angular` to run the fixture cases across all three desktop engines.
+
 ## Commands
 
 Use quiet runs for agent work. They print nothing on success and retain the failing exit code. Read only the relevant part of the log linked on failure.
@@ -512,4 +520,4 @@ npm run build:lib && npm run build && CI=1 npm --silent run e2e:quiet
 
 Local runs use `ng serve` (dev mode keeps Angular's dev-only checks such as
 `ExpressionChangedAfterItHasBeenChecked`). CI serves the production build from the
-build job's artifact instead, because every test starts with a page load.
+build job's artifact instead, so the demo builds only once.
