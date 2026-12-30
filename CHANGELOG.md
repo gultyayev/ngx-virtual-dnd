@@ -2,6 +2,114 @@
 
 All notable changes to this project will be documented in this file. See [commit-and-tag-version](https://github.com/absolute-version/commit-and-tag-version) for commit guidelines.
 
+## [4.0.0](https://github.com/gultyayev/ngx-virtual-dnd/compare/v3.8.0...v4.0.0) (2026-12-30)
+
+### ⚠ BREAKING CHANGES
+
+- **lib:** `*vdndVirtualFor` creates a new view for a row that scrolls in. Set `recycleRows`
+  on it, or provide `provideVdndRecycleRows(true)`, to reuse the views of the rows that scroll out.
+- **lib:** `dragDelay` is for touch only, and is 200 by default, except on a `dragHandle` that
+  is no link or control. Set it to 0 to have a finger drag a row as soon as it moves, as before.
+- **lib:** `DraggableDirective`, `DroppableDirective`, `DroppableGroupDirective`,
+  `ScrollableDirective`, `VirtualForDirective`, `ContentHeaderDirective`,
+  `VirtualSortableListComponent`, `VirtualViewportComponent`, `VirtualContentComponent`,
+  `DragPreviewComponent` and `PlaceholderComponent` are now `VdndDraggable`, `VdndDroppable`,
+  `VdndGroup`, `VdndScrollable`, `VdndVirtualFor`, `VdndContentHeader`, `VdndSortableList`,
+  `VdndVirtualViewport`, `VdndVirtualContent`, `VdndDragPreview` and `VdndPlaceholder`. The type
+  `VdndVirtualViewport` is now `VdndVirtualViewportContext`.
+- **lib:** `droppableId` in `DragStartEvent` and `DragEndEvent` is now
+  `sourceDroppableId`, and `data` is always there in the type of both.
+- **lib:** `first` and `last` of `*vdndVirtualFor` are true for the first
+  and last item of the list, not for the first and last rendered row.
+- **lib:** `placeholderId` is gone from `DropEvent.destination`,
+  `DragState`, `DragStateService` and `DroppableDirective`, and so are
+  `END_OF_LIST` and `DragStateService.setPlaceholder()`. Use
+  `destination.index`, `placeholderIndex` and the `placeholderMove` output.
+  `startDrag()`, `updateDragPosition()` and `updateScrollOnlyPlaceholder()` of
+  `DragStateService` take no placeholder ID, and
+  `PositionCalculatorService.findDroppableAtPoint()` no dragged element.
+- **lib:** `PositionCalculatorService`, `KeyboardDragService`, `ElementCloneService`,
+  `OverlayContainerService`, `FixedHeightStrategy`, `DynamicHeightStrategy`, `VirtualScrollStrategy`,
+  `VDND_VIRTUAL_VIEWPORT`, `VDND_GROUP_TOKEN`, their types and `INITIAL_DRAG_STATE` are no longer
+  exported. The upgrade guide says what to use instead.
+- **lib:** `trackBy` of `*vdndVirtualFor` is now `itemIdFn`. It takes the item only and
+  returns a string. `trackByFn` of `vdnd-sortable-list` and `vdnd-virtual-scroll` is gone: they track
+  their rows by `itemIdFn`.
+- **lib:** `vdnd-sortable-list` has no `containerHeight`: give it a CSS
+  height, and no `overflow` of its own. Its padding no longer moves the rows. The
+  `vdnd-virtual-scroll` and `.vdnd-sortable-list-droppable` in it are gone. Its
+  item template has the context of `*vdndVirtualFor` (`VirtualForContext`):
+  `first`, `last` and `count`, but no `isSticky`.
+- **lib:** `vdndDraggableGroup`, `vdndDroppableGroup` and the `group` input of
+  `vdnd-sortable-list` are gone. Put `vdndGroup` on the list or around the lists, and import
+  `DroppableGroupDirective` there. It also counts for the lists nested in its element whose
+  templates are declared there. An item can't have another group than the list it is in.
+  `DroppableDirective.effectiveGroup` and `PositionCalculatorService.getDroppableParent()` are gone.
+- **lib:** `VirtualScrollContainerComponent` (`<vdnd-virtual-scroll>`)
+  and `VirtualScrollItemContext` are removed: use `<vdnd-sortable-list>`, or
+  `<vdnd-virtual-viewport>` with `*vdndVirtualFor`. `DragPlaceholderComponent`
+  (`<vdnd-drag-placeholder>`) is removed too: the lists render a `div` with the
+  same classes.
+- **lib:** a click on a row takes the focus, and Space then picks the row up. Styles for
+  `:focus` show on a click too: use `:focus-visible` for the focus ring.
+- **lib:** a row is no longer dragged by a control in the shadow
+  DOM of a web component in it, an element with the role `button`,
+  `checkbox`, `combobox`, `radio`, `searchbox`, `slider`, `spinbutton`,
+  `switch` or `textbox`, or a `<summary>`, nor picked up with Space there.
+  A row that is dragged by one, such as a Material expansion panel, needs
+  it as its `dragHandle`. A handle that is a button now drags with the
+  pointer too.
+- **lib:** draggables no longer have `aria-grabbed`, nor droppables `aria-dropeffect`.
+- **lib:** the output `drop` of `vdndDroppable` and `vdnd-sortable-list` is now `itemDrop`,
+  with the same `DropEvent`. A `(drop)` left in a template listens to the browser's event only.
+
+### Features
+
+- **lib:** drag with a held finger by default, and let a tap click ([8613fd1](https://github.com/gultyayev/ngx-virtual-dnd/commit/8613fd1fcb025ee1a1048954597bb39b0659f108))
+- **lib:** export only what apps use ([f075bfe](https://github.com/gultyayev/ngx-virtual-dnd/commit/f075bfe0cea6647e2778c7760718b12b983bd9d4))
+- **lib:** give a row the focus on a click ([6777e0f](https://github.com/gultyayev/ngx-virtual-dnd/commit/6777e0f14f8e6b92c471a023e44b595c2551f8a0))
+- **lib:** keep chosen rows of *vdndVirtualFor rendered ([efff06e](https://github.com/gultyayev/ngx-virtual-dnd/commit/efff06e68dce92d35f493f95dc0b6957deba49b9))
+- **lib:** let an element around a vdnd-virtual-viewport take the drops for its rows ([877521c](https://github.com/gultyayev/ngx-virtual-dnd/commit/877521cae37e12782d521833ed5f46065610b602))
+- **lib:** make vdnd-sortable-list the element that scrolls its rows ([eae97e1](https://github.com/gultyayev/ngx-virtual-dnd/commit/eae97e18b821b5d964a8f9734dc362a7dae4a716))
+- **lib:** name groups with vdndGroup only, on a list or around lists ([bc9a683](https://github.com/gultyayev/ngx-virtual-dnd/commit/bc9a68309a91845375407d53f014611c1b896583))
+- **lib:** name the classes after their selectors ([479d3a7](https://github.com/gultyayev/ngx-virtual-dnd/commit/479d3a7fe6906f35ad20993f478ef41f4bae96f6))
+- **lib:** name the output of a drop itemDrop ([31cfee6](https://github.com/gultyayev/ngx-virtual-dnd/commit/31cfee68e8e83c228c90bbf5ceb0ae04ca50069e))
+- **lib:** recycle rows only where the app asks for it ([a2ecb30](https://github.com/gultyayev/ngx-virtual-dnd/commit/a2ecb308af268952bf9e85acfd03fdb31ee64427))
+- **lib:** remove the deprecated aria-grabbed and aria-dropeffect ([ed69a7c](https://github.com/gultyayev/ngx-virtual-dnd/commit/ed69a7c830c50388ad21947f4bae6831589e3b7e))
+- **lib:** remove vdnd-virtual-scroll ([a285a8c](https://github.com/gultyayev/ngx-virtual-dnd/commit/a285a8c1a674ad702f4866ce81dc3c3ef052c810))
+- **lib:** tell a row whether it is the first or last of the list ([b8d60ef](https://github.com/gultyayev/ngx-virtual-dnd/commit/b8d60efabd130a014b7231fc2dd6663c11bb78ef))
+- **lib:** tell items apart by itemIdFn in every list ([1abdbf4](https://github.com/gultyayev/ngx-virtual-dnd/commit/1abdbf4b197703bf5481753486ad12a5f2bb4cfd))
+- **lib:** type the data in an item's own events, and name both lists ([f3fb60d](https://github.com/gultyayev/ngx-virtual-dnd/commit/f3fb60d9cd3a8cc448e2db8385644e676e352fad))
+- **lib:** upgrade apps to 4.0 with ng update ([9e34cd7](https://github.com/gultyayev/ngx-virtual-dnd/commit/9e34cd7aaffe24d4794252d188d9cc7023b68a46))
+
+### Bug Fixes
+
+- **lib:** drop a tall item between the last rows of a list in vdndScrollable ([0263ded](https://github.com/gultyayev/ngx-virtual-dnd/commit/0263ded04a92e348e18d70155e68e5ba0cf652f9))
+- **lib:** give a plain list anywhere in a page-scroll list its own slots ([92799ad](https://github.com/gultyayev/ngx-virtual-dnd/commit/92799adb372b0eb5de445a84212e801382ed8c06))
+- **lib:** give a plain list in the header of vdnd-virtual-content its own slots ([38fac4c](https://github.com/gultyayev/ngx-virtual-dnd/commit/38fac4cc3f9391a1ea2debba8c9041bebf9243be))
+- **lib:** go by the rows of a virtual list that comes in or goes during a drag ([0a09caa](https://github.com/gultyayev/ngx-virtual-dnd/commit/0a09caab3546033834352c767615376330e772c7))
+- **lib:** keep a disabled draggable that is a button or a link in the tab order ([e8f1060](https://github.com/gultyayev/ngx-virtual-dnd/commit/e8f1060850c8abd68908190f36df39f8fcdd9080))
+- **lib:** keep a list in place when the dropped item is not in it ([956b0e9](https://github.com/gultyayev/ngx-virtual-dnd/commit/956b0e920da015a9260c5437c3b02f3242ae98c6))
+- **lib:** keep sticky rows in place as the rows before them are measured ([05588ff](https://github.com/gultyayev/ngx-virtual-dnd/commit/05588ff81d92d8117145f77ba1c9ef7d962881be))
+- **lib:** keep the focus of a field in a sticky row that scrolls away ([40c6ae8](https://github.com/gultyayev/ngx-virtual-dnd/commit/40c6ae84e86b6af5051500a643e7fd262217ca93))
+- **lib:** lay out sticky rows with the others after hydration ([daae640](https://github.com/gultyayev/ngx-virtual-dnd/commit/daae640d3455f261428dc39862e44e7e28657a46))
+- **lib:** leave a drag over a list to it when its items show virtual lists ([b073caa](https://github.com/gultyayev/ngx-virtual-dnd/commit/b073caa033f5df11e8b089c0ce556ed556a1d2f3))
+- **lib:** leave no blank space for a frame when a list with measured rows grows ([1356980](https://github.com/gultyayev/ngx-virtual-dnd/commit/135698045f536d8e581a263167479537fd0c88e7))
+- **lib:** leave presses to controls in shadow DOM, ARIA widgets and summary ([5331d35](https://github.com/gultyayev/ngx-virtual-dnd/commit/5331d35517f85298d6851b663635e3a268efafdf))
+- **lib:** open a gap as tall as the rows in lists with fixed heights ([073f546](https://github.com/gultyayev/ngx-virtual-dnd/commit/073f546065b87dc2fc37333b915ef1af849e6a1e))
+- **lib:** show all of a row dropped at the edge of a vdnd-virtual-viewport ([5960f34](https://github.com/gultyayev/ngx-virtual-dnd/commit/5960f34165632123d961e181b215e1eaadbf0330))
+- **lib:** show the row a render hook goes to when only its height changed ([072f4b0](https://github.com/gultyayev/ngx-virtual-dnd/commit/072f4b06b0e5e6bd790fa69ecbaa756d8f252a81))
+
+### Performance
+
+- **lib:** check no component when a drag comes over a list or leaves it ([a768b04](https://github.com/gultyayev/ngx-virtual-dnd/commit/a768b04de8486c59a9952eb4c9f72859d04e0c99))
+- **lib:** check the app only for scrolls that change the rendered rows ([bc5f0b7](https://github.com/gultyayev/ngx-virtual-dnd/commit/bc5f0b7c5c5fcd23a37278da40f8d81ff4d55322))
+- **lib:** check the rows of *vdndVirtualFor once in a check of the view they are in ([c360d93](https://github.com/gultyayev/ngx-virtual-dnd/commit/c360d930280c2658eb11bf681eb85c06aae31584))
+
+### Refactoring
+
+- **lib:** remove the placeholder IDs that 3.x deprecated ([dbb1439](https://github.com/gultyayev/ngx-virtual-dnd/commit/dbb1439af2d6fa9d5519b4189361732668c68489))
+
 ## [3.8.0](https://github.com/gultyayev/ngx-virtual-dnd/compare/v3.7.0...v3.8.0) (2026-12-28)
 
 ### Features
